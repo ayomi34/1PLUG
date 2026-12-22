@@ -169,6 +169,7 @@ export default function DashboardPage() {
   const [kycIdNumber, setKycIdNumber] = useState("");
   const [kycError, setKycError] = useState<string | null>(null);
   const [kycNotice, setKycNotice] = useState<string | null>(null);
+  const [kycConsent, setKycConsent] = useState(false);
 
   // Transaction PIN
   const [pinLoading, setPinLoading] = useState(false);
@@ -808,8 +809,7 @@ export default function DashboardPage() {
     e.preventDefault();
     setKycError(null);
     setKycNotice(null);
-    const sb = supabaseBrowser();
-    if (!sb || !userId) { setKycError("Accounts are not configured on this site yet."); return; }
+    if (!userId) { setKycError("Accounts are not configured on this site yet."); return; }
     if (kycRecord?.status === "verified") { setKycError("Your KYC is already verified."); return; }
     if (kycLegalName.trim().length < 3) { setKycError("Enter your full legal name (as on your BVN/NIN)."); return; }
     if (!kycDob) { setKycError("Enter your date of birth."); return; }
@@ -818,25 +818,31 @@ export default function DashboardPage() {
     const typed = kycIdNumber.replace(/\D/g, "");
     const chosen = typed || String(kycRecord?.id_number || "").replace(/\D/g, "");
     if (!/^\d{11}$/.test(chosen)) { setKycError(`Enter a valid 11-digit ${kycIdType === "bvn" ? "BVN" : "NIN"}.`); return; }
+    if (!kycConsent) { setKycError("Please tick the consent box so we can verify your BVN/NIN."); return; }
     setKycBusy(true);
     try {
-      const payload = {
-        user_id: userId,
-        legal_name: kycLegalName.trim(),
-        dob: kycDob,
-        id_type: kycIdType,
-        id_number: chosen,
-        id_last4: chosen.slice(-4),
-        status: "pending",
-        updated_at: new Date().toISOString(),
-      };
-      const { data, error } = await sb.from("kyc_verifications").upsert(payload, { onConflict: "user_id" }).select().single();
-      if (error) throw error;
-      setKycRecord(data as KycRecord);
+      // Server-side MZ Telecoms check (the MZ key never reaches the browser).
+      // Outcomes: auto-verified, sent to manual review, or number not found.
+      const headers = await authHeaders();
+      const res = await fetch("/api/kyc/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({
+          legalName: kycLegalName.trim(),
+          dob: kycDob,
+          idType: kycIdType,
+          idNumber: chosen,
+          consent: kycConsent,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not verify your KYC. Please try again.");
       setKycIdNumber("");
-      setKycNotice("KYC submitted successfully. Your verification status is now Pending review.");
+      setKycConsent(false);
+      setKycNotice(data.message || "KYC submitted successfully.");
+      void loadKyc();
     } catch (err: any) {
-      setKycError(err?.message || "Could not submit KYC. Please try again.");
+      setKycError(err?.message || "Could not verify your KYC. Please try again.");
     } finally {
       setKycBusy(false);
     }
@@ -1702,7 +1708,7 @@ export default function DashboardPage() {
                       ? "Your previous submission was rejected. Correct the details below and resubmit."
                       : kycRecord
                         ? "Your KYC is pending review. You can still update the details below while it is pending."
-                        : "Submit your BVN or NIN to verify your account and unlock full access."}
+                        : "Submit your BVN or NIN — we verify it automatically with MZ Telecoms where possible, otherwise our team reviews it — to unlock full access."}
                   </p>
                   <div className="field">
                     <label>Legal Full Name</label>
@@ -1724,7 +1730,13 @@ export default function DashboardPage() {
                     <input className="input" required={!kycRecord} inputMode="numeric" maxLength={11} value={kycIdNumber} onChange={(e) => setKycIdNumber(e.target.value.replace(/\D/g, ""))} placeholder={kycRecord ? `Leave blank to keep •••${kycRecord.id_last4}` : "Enter 11-digit number"} />
                     <div className="hint">11 digits. We only show the last 4 digits back to you.</div>
                   </div>
-                  <button className="btn block" disabled={kycBusy}>{kycBusy ? <><Spinner size={16} /> Submitting…</> : kycRecord ? "Update & Resubmit KYC" : "Submit KYC"}</button>
+                  <div className="field">
+                    <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400, lineHeight: 1.5 }}>
+                      <input type="checkbox" checked={kycConsent} onChange={(e) => setKycConsent(e.target.checked)} style={{ marginTop: 3 }} />
+                      <span>I consent to 1PLUG checking my {kycIdType === "bvn" ? "BVN" : "NIN"} with MZ Telecoms to verify my identity.</span>
+                    </label>
+                  </div>
+                  <button className="btn block" disabled={kycBusy}>{kycBusy ? <><Spinner size={16} /> Verifying…</> : kycRecord ? "Re-verify & Submit KYC" : "Verify & Submit KYC"}</button>
                 </form>
               )}
             </>

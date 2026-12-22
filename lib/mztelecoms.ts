@@ -210,3 +210,106 @@ export const MZ_BILL_PROVIDERS: Record<string, string> = {
 };
 
 // Data / cable MZ plan matching lives in lib/mz-plans.ts (name-based).
+
+// ---- Identity verification (NIN / BVN) -------------------------------------
+// Live probes (Dec 2026): POST /nin/ and POST /bvn/ with JSON
+// {"nin"|"bvn": "<11 digits>", "consent": true}. Without boolean consent:true
+// MZ replies "Consent Not Found". With it, MZ attempts the lookup but
+// currently crashes with HTTP 500 (empty body) — like /exam/. Callers must
+// treat that as "unavailable" and fall back to manual KYC review; when MZ
+// fixes the endpoints, found records can auto-verify. The success payload
+// shape is undocumented, so parsing is defensive and keeps only small
+// identity fields (never photos / base64 images).
+export interface MzIdentityRecord {
+  firstName?: string;
+  lastName?: string;
+  fullName?: string;
+  dob?: string;
+  gender?: string;
+  phone?: string;
+}
+
+export interface MzIdentityOutcome {
+  outcome: "found" | "not_found" | "unavailable";
+  message: string;
+  record?: MzIdentityRecord;
+  raw: any;
+}
+
+const IDENTITY_FIELD_PATTERNS: [keyof MzIdentityRecord, RegExp][] = [
+  ["firstName", /^(first_?name|fname|first)$/i],
+  ["lastName", /^(last_?name|surname|family_?name|lname)$/i],
+  ["fullName", /^(full_?name|fullname|name)$/i],
+  ["dob", /^(dob|date_?of_?birth|birth_?date)$/i],
+  ["gender", /^gender$/i],
+  ["phone", /^(phone|phone_?number|mobile)$/i],
+];
+
+function extractIdentityRecord(v: any, depth = 0): MzIdentityRecord {
+  const out: MzIdentityRecord = {};
+  if (!v || depth > 4 || typeof v !== "object") return out;
+  for (const [k, val] of Object.entries(v)) {
+    if (/(photo|image|base64|picture|avatar)/i.test(k)) continue;
+    for (const [field, re] of IDENTITY_FIELD_PATTERNS) {
+      if (!out[field] && re.test(k) && (typeof val === "string" || typeof val === "number")) {
+        const s = String(val).trim();
+        if (s && s.length <= 120) out[field] = s;
+      }
+    }
+    if (val && typeof val === "object") {
+      const inner = extractIdentityRecord(val, depth + 1);
+      for (const [field] of IDENTITY_FIELD_PATTERNS) {
+        if (!out[field] && inner[field]) out[field] = inner[field];
+      }
+    }
+  }
+  return out;
+}
+
+async function mzVerifyIdentity(kind: "nin" | "bvn", value: string): Promise<MzIdentityOutcome> {
+  let status = 0;
+  let data: any = null;
+  try {
+    const res = await fetch(`${mzBaseUrl()}${kind === "nin" ? "/nin/" : "/bvn/"}`, {
+      method: "POST",
+      headers: mzHeaders(),
+      body: JSON.stringify({ [kind]: value, consent: true }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000),
+    });
+    status = res.status;
+    const text = await res.text();
+    try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+  } catch (e: any) {
+    return { outcome: "unavailable", message: e?.message || "MZ verification request failed", raw: null };
+  }
+  if (status < 200 || status >= 300) {
+    return { outcome: "unavailable", message: `MZ ${kind.toUpperCase()} verification unavailable (HTTP ${status})`, raw: data };
+  }
+  // A paid lookup may have debited the float — refresh the cached balance.
+  mzInvalidateBalanceCache();
+  const record = extractIdentityRecord(data);
+  const hasRecord = !!(record.firstName || record.lastName || record.fullName);
+  const msg = String(data?.message || data?.msg || data?.response || "");
+  if (!hasRecord) {
+    if (/not found|no record|does not exist|invalid/i.test(msg)) {
+      return { outcome: "not_found", message: msg || `${kind.toUpperCase()} not found`, raw: data };
+    }
+    return { outcome: "unavailable", message: msg || "MZ returned no identity record", raw: data };
+  }
+  return { outcome: "found", message: msg || "Identity record found", record, raw: data };
+}
+
+export const mzVerifyNin = (nin: string) => mzVerifyIdentity("nin", nin);
+export const mzVerifyBvn = (bvn: string) => mzVerifyIdentity("bvn", bvn);
+
+/** Order-insensitive name comparison: every token of the smaller name set
+ *  must appear in the other (one differing token is tolerated). */
+export function mzNamesMatch(submitted: string, record: MzIdentityRecord): boolean {
+  const norm = (s: string) => s.toUpperCase().replace(/[^A-Z ]/g, " ").split(/\s+/).filter(Boolean);
+  const user = new Set(norm(submitted));
+  const rec = new Set(norm([record.fullName || "", record.firstName || "", record.lastName || ""].join(" ")));
+  if (!user.size || !rec.size) return false;
+  const overlap = [...user].filter((t) => rec.has(t)).length;
+  return overlap >= Math.min(user.size, rec.size) - 1 && overlap >= 1;
+}

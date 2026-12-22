@@ -940,6 +940,7 @@ function KycSection({ notify, fail }: { notify: (m: string) => void; fail: (e: a
                   <td>
                     {String(a.id_type).toUpperCase()} ({a.id_last4 ? `••••${a.id_last4}` : ""})
                     <div style={{ fontFamily: "monospace", fontSize: 12.5 }}>{a.id_number}</div>
+                    {a.provider_status && <div className="muted" style={{ fontSize: 12.5 }}>MZ check: {a.provider_status}</div>}
                   </td>
                   <td>{fmtDate(a.created_at)}</td>
                   <td>
