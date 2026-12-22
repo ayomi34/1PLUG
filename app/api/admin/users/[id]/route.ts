@@ -1,0 +1,108 @@
+// GET  /api/admin/users/[id] — user detail (profile, wallet, auth, recent txs)
+// POST /api/admin/users/[id] — actions: {action:"adjust",amount,note}
+//                               {action:"ban"} | {action:"unban"}
+import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/admin";
+import { supabaseAdmin } from "@/lib/supabase";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const admin = supabaseAdmin();
+  if (!admin) return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
+  const { id } = await ctx.params;
+  if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid user id" }, { status: 400 });
+
+  const [profRes, walletRes, txRes, authRes] = await Promise.all([
+    admin.from("profiles").select("*").eq("id", id).maybeSingle(),
+    admin.from("wallets").select("*").eq("user_id", id).maybeSingle(),
+    admin
+      .from("wallet_transactions")
+      .select("reference,kind,category,amount,status,description,recipient,created_at")
+      .eq("user_id", id)
+      .order("created_at", { ascending: false })
+      .limit(15),
+    admin.auth.admin.getUserById(id).catch(() => null),
+  ]);
+
+  const authUser: any = authRes && !("error" in authRes && authRes.error) ? (authRes as any).data?.user : null;
+
+  return NextResponse.json({
+    profile: profRes.data || null,
+    wallet: walletRes.data || { user_id: id, balance: 0 },
+    auth: authUser
+      ? {
+          email: authUser.email || "",
+          createdAt: authUser.created_at || null,
+          lastSignInAt: authUser.last_sign_in_at || null,
+          bannedUntil: authUser.banned_until || null,
+        }
+      : null,
+    transactions: txRes.data || [],
+  });
+}
+
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const admin = supabaseAdmin();
+  if (!admin) return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
+  const { id } = await ctx.params;
+  if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid user id" }, { status: 400 });
+
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const action = String(body.action || "");
+
+  if (action === "adjust") {
+    const amount = r2(Number(body.amount || 0));
+    const note = String(body.note || "").slice(0, 140);
+    if (!Number.isFinite(amount) || amount === 0)
+      return NextResponse.json({ error: "Enter an amount (positive to credit, negative to debit)" }, { status: 400 });
+    if (Math.abs(amount) > 1_000_000)
+      return NextResponse.json({ error: "Maximum single adjustment is ₦1,000,000" }, { status: 400 });
+    // Never adjust your own admin wallet through this path — use a normal
+    // funding/purchase flow so the audit trail stays clean.
+    if (id === auth.user.id)
+      return NextResponse.json({ error: "You can't adjust your own wallet from the admin panel" }, { status: 400 });
+
+    const reference = `ADM-${Date.now()}-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+    const description = `Admin adjustment ${amount > 0 ? "+" : "-"}₦${Math.abs(amount).toLocaleString()}${note ? ` — ${note}` : ""} (by ${auth.user.email})`;
+    const { data, error } = await admin.rpc("vtu_admin_adjust_wallet", {
+      p_user_id: id,
+      p_amount: amount,
+      p_reference: reference,
+      p_description: description,
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const res: any = data || {};
+    if (!res.ok) {
+      if (res.error === "insufficient_balance")
+        return NextResponse.json({ error: "User balance is too low for that debit" }, { status: 422 });
+      return NextResponse.json({ error: res.error || "Adjustment failed" }, { status: 422 });
+    }
+    return NextResponse.json({ ok: true, balance: Number(res.balance || 0), reference });
+  }
+
+  if (action === "ban" || action === "unban") {
+    if (id === auth.user.id)
+      return NextResponse.json({ error: "You can't ban your own admin account" }, { status: 400 });
+    const { error } = await admin.auth.admin.updateUserById(id, {
+      ban_duration: action === "ban" ? "876000h" : "none",
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, banned: action === "ban" });
+  }
+
+  return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+}

@@ -1,0 +1,50 @@
+// GET /api/admin/users?q=&page= — user list with wallet balances.
+import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/admin";
+import { supabaseAdmin } from "@/lib/supabase";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const PER_PAGE = 25;
+
+export async function GET(req: Request) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const admin = supabaseAdmin();
+  if (!admin) return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
+
+  const url = new URL(req.url);
+  const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+  const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
+
+  const [{ data: profs }, { data: wallets }] = await Promise.all([
+    admin.from("profiles").select("id,full_name,email,phone,created_at").order("created_at", { ascending: false }).limit(1000),
+    admin.from("wallets").select("user_id,balance"),
+  ]);
+  const balById = new Map((wallets || []).map((w) => [w.user_id, Number(w.balance || 0)]));
+
+  const all = (profs || []).filter(
+    (p) =>
+      !q ||
+      (p.email || "").toLowerCase().includes(q) ||
+      (p.full_name || "").toLowerCase().includes(q) ||
+      (p.phone || "").includes(q) ||
+      p.id === q
+  );
+  const slice = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  return NextResponse.json({
+    users: slice.map((p) => ({
+      id: p.id,
+      email: p.email || "",
+      fullName: p.full_name || "",
+      phone: p.phone || "",
+      createdAt: p.created_at,
+      balance: balById.get(p.id) ?? 0,
+    })),
+    total: all.length,
+    page,
+    perPage: PER_PAGE,
+  });
+}

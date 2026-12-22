@@ -1,0 +1,2040 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CATEGORIES, CABLE_PROVIDERS, DISCOS, EXAMS, NETWORKS, NIGERIAN_BANKS,
+  detectNetwork, networkById,
+  type Category, type Plan,
+} from "@/lib/catalog";
+import { formatNgn, SITE_NAME } from "@/lib/site";
+import { supabaseBrowser } from "@/lib/supabase";
+import type { WalletTx } from "@/lib/types";
+import {
+  IconSmartphone, IconSignal, IconBolt, IconTv, IconCap, IconWallet, IconList, IconGrid,
+  IconHome, IconUser, IconCopy, IconCheckCircle, IconArrowLeft, IconChevronRight,
+  IconPlusCircle, IconSearch, IconEye, IconEyeOff, IconBell, IconShield, IconLock, IconKey, IconBank, IconChat, IconHelp, IconFileText, IconCode, IconLogout, IconRefresh, IconReceipt, IconGift, IconCheck, IconChevronLeft, IconChevronDown, IconContact, IconX,
+} from "@/components/icons";
+import { DashboardSkeleton, LoadingRow, PlanSkeleton, Spinner } from "@/components/Loading";
+import ErrorPopup from "@/components/ErrorPopup";
+
+interface Health { vtpassLive: boolean; paystackLive: boolean; supabaseConfigured: boolean; }
+type View = "home" | "buy" | "wallet" | "history" | "more";
+type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api";
+
+interface KycRecord {
+  legal_name: string; dob: string; id_type: string; id_number?: string;
+  id_last4: string; status: "pending" | "verified" | "rejected";
+  review_note?: string | null; created_at: string; updated_at?: string;
+}
+interface PayoutAccountRec {
+  id: string; bank_code: string; bank_name: string; account_number: string;
+  account_name: string; is_default: boolean; created_at: string;
+}
+interface ApiKeyRec {
+  id: string; name: string; prefix: string; scopes: string[];
+  lastUsedAt: string | null; expiresAt: string | null; revokedAt: string | null; createdAt: string;
+}
+interface SupportTicketRec {
+  id: string; category: string; subject: string; message: string;
+  status: string; admin_reply?: string | null; created_at: string;
+}
+
+const newRef = (cat: string) =>
+  `PLUG-${cat.toUpperCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+const CAT_COLOR: Record<string, string> = {
+  airtime: "#a183e0", data: "#2f9df4", cable: "#ff5c7a",
+  electricity: "#ffa902", exam: "#12b981", wallet: "#14b8a6",
+};
+const PROMOS = [
+  { pill: "New User Offer", icon: <IconGift size={11} />, titleA: "Save more on", titleB: "every recharge", sub: "Buy airtime, data & pay bills — delivered in seconds.", tag: "%" },
+  { pill: "Fast Delivery", icon: <IconBolt size={11} />, titleA: "Airtime in", titleB: "seconds", sub: "All networks — MTN, Airtel, Glo & 9mobile, day and night.", tag: "24/7" },
+  { pill: "Bills Made Easy", icon: <IconTv size={11} />, titleA: "Cable & electricity,", titleB: "instantly", sub: "Renew TV subscriptions and pay DISCO bills from one wallet.", tag: "All DISCOs" },
+];
+type PlanTab = "hot" | "sme" | "night" | "daily" | "weekly" | "monthly";
+const PLAN_TABS: { id: PlanTab; label: string }[] = [
+  { id: "hot", label: "HOT" },
+  { id: "sme", label: "SME" },
+  { id: "night", label: "Extra Night" },
+  { id: "daily", label: "Daily" },
+  { id: "weekly", label: "Weekly" },
+  { id: "monthly", label: "Monthly" },
+];
+const catIcon = (cat: string, size = 19) => {
+  switch (cat) {
+    case "airtime": return <IconSmartphone size={size} />;
+    case "data": return <IconSignal size={size} />;
+    case "cable": return <IconTv size={size} />;
+    case "electricity": return <IconBolt size={size} />;
+    case "exam": return <IconCap size={size} />;
+    default: return <IconWallet size={size} />;
+  }
+};
+function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString("en-NG", { day: "numeric", month: "short" });
+}
+function planSize(name: string): { value: string; unit: string } {
+  const m = name.match(/([\d.]+)\s*(GB|MB)/i);
+  if (!m) return { value: "Data", unit: "" };
+  return { value: m[1], unit: m[2].toUpperCase() };
+}
+function planValidity(name: string): string {
+  const low = name.toLowerCase();
+  const months = low.match(/(\d+)\s*-?\s*months?/);
+  if (months) return months[1] === "1" ? "1 Month" : `${months[1]} Months`;
+  if (low.includes("monthly")) return "30 Days";
+  const days = low.match(/(\d+)\s*days?/);
+  if (days) return days[1] === "1" ? "1 Day" : `${days[1]} Days`;
+  const hrs = low.match(/(\d+)\s*(?:hrs?|hours?)/);
+  if (hrs) {
+    const h = Number(hrs[1]);
+    if (h >= 24) { const d = Math.round(h / 24); return d === 1 ? "1 Day" : `${d} Days`; }
+    return h === 1 ? "1 Hour" : `${h} Hours`;
+  }
+  return "";
+}
+function isSmePlan(plan: { name: string; code: string }): boolean {
+  return /sme/i.test(`${plan.name} ${plan.code}`);
+}
+function planBucket(plan: { name: string; code: string }): PlanTab | null {
+  const low = `${plan.name} ${plan.code}`.toLowerCase();
+  if (low.includes("night")) return "night";
+  const months = low.match(/(\d+)\s*-?\s*months?/);
+  if (months) return "monthly";
+  if (low.includes("monthly")) return "monthly";
+  let days: number | null = null;
+  const d = low.match(/(\d+)\s*-?\s*days?/);
+  if (d) days = Number(d[1]);
+  else {
+    const h = low.match(/(\d+)\s*(?:hrs?|hours?)/);
+    if (h) days = Number(h[1]) / 24;
+  }
+  if (days === null) return null;
+  if (days <= 1) return "daily";
+  if (days >= 6 && days <= 8) return "weekly";
+  if (days >= 28) return "monthly";
+  return null;
+}
+
+export default function DashboardPage() {
+  const [ready, setReady] = useState(false);
+  const [view, setView] = useState<View>("home");
+  const [userId, setUserId] = useState("");
+  const [userName, setUserName] = useState("");
+  const [userEmail, setUserEmail] = useState("");
+  const [health, setHealth] = useState<Health>({ vtpassLive: false, paystackLive: false, supabaseConfigured: false });
+  const [isAdminUser, setIsAdminUser] = useState(false);
+
+  const [balance, setBalance] = useState(0);
+  const [showBalance, setShowBalance] = useState(true);
+  const [txs, setTxs] = useState<WalletTx[]>([]);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [tab, setTab] = useState<Category>("airtime");
+
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [balancePopup, setBalancePopup] = useState<{ message: string; ts: number } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const plansInFlight = useRef(0);
+  const [receipt, setReceipt] = useState<WalletTx | null>(null);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [userPhone, setUserPhone] = useState("");
+  const [userUsername, setUserUsername] = useState("");
+  const [userAddress, setUserAddress] = useState("");
+  const [profSheet, setProfSheet] = useState<ProfSheet | null>(null);
+  const [profNewPw, setProfNewPw] = useState("");
+  const [profConfirmPw, setProfConfirmPw] = useState("");
+  const [profShowPw, setProfShowPw] = useState(false);
+  const [profShowConfirm, setProfShowConfirm] = useState(false);
+  const [profBusy, setProfBusy] = useState(false);
+  const [profError, setProfError] = useState<string | null>(null);
+  const [profNotice, setProfNotice] = useState<string | null>(null);
+
+  // KYC verification (submission + status)
+  const [kycLoading, setKycLoading] = useState(false);
+  const [kycBusy, setKycBusy] = useState(false);
+  const [kycRecord, setKycRecord] = useState<KycRecord | null>(null);
+  const [kycLegalName, setKycLegalName] = useState("");
+  const [kycDob, setKycDob] = useState("");
+  const [kycIdType, setKycIdType] = useState<"bvn" | "nin">("bvn");
+  const [kycIdNumber, setKycIdNumber] = useState("");
+  const [kycError, setKycError] = useState<string | null>(null);
+  const [kycNotice, setKycNotice] = useState<string | null>(null);
+
+  // Transaction PIN
+  const [pinLoading, setPinLoading] = useState(false);
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinHas, setPinHas] = useState<boolean | null>(null);
+  const [pinLocked, setPinLocked] = useState(false);
+  const [pinCurrent, setPinCurrent] = useState("");
+  const [pinNew, setPinNew] = useState("");
+  const [pinConfirm, setPinConfirm] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinNotice, setPinNotice] = useState<string | null>(null);
+
+  // Payout accounts
+  const [payoutAccounts, setPayoutAccounts] = useState<PayoutAccountRec[]>([]);
+  const [payoutLoading, setPayoutLoading] = useState(false);
+  const [payoutBusy, setPayoutBusy] = useState(false);
+  const [payoutEditId, setPayoutEditId] = useState<string | null>(null);
+  const [payoutBankCode, setPayoutBankCode] = useState(NIGERIAN_BANKS[0]?.code || "044");
+  const [payoutAccountNumber, setPayoutAccountNumber] = useState("");
+  const [payoutAccountName, setPayoutAccountName] = useState("");
+  const [payoutIsDefault, setPayoutIsDefault] = useState(false);
+  const [payoutError, setPayoutError] = useState<string | null>(null);
+  const [payoutNotice, setPayoutNotice] = useState<string | null>(null);
+
+  // Support tickets
+  const [supportTickets, setSupportTickets] = useState<SupportTicketRec[]>([]);
+  const [supportLoading, setSupportLoading] = useState(false);
+  const [supportBusy, setSupportBusy] = useState(false);
+  const [supportCategory, setSupportCategory] = useState("General");
+  const [supportSubject, setSupportSubject] = useState("");
+  const [supportMessage, setSupportMessage] = useState("");
+  const [supportError, setSupportError] = useState<string | null>(null);
+  const [supportNotice, setSupportNotice] = useState<string | null>(null);
+
+  // Developer API keys
+  const [apiKeys, setApiKeys] = useState<ApiKeyRec[]>([]);
+  const [apiLoading, setApiLoading] = useState(false);
+  const [apiBusy, setApiBusy] = useState(false);
+  const [apiKeyName, setApiKeyName] = useState("");
+  const [createdApiKey, setCreatedApiKey] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiNotice, setApiNotice] = useState<string | null>(null);
+
+  const [copied, setCopied] = useState(false);
+
+  // airtime / data
+  const [networkId, setNetworkId] = useState("mtn");
+  const [phone, setPhone] = useState("");
+  const [airtimeAmount, setAirtimeAmount] = useState("100");
+  const [dataPlans, setDataPlans] = useState<Plan[]>([]);
+  const [planCode, setPlanCode] = useState("");
+
+  // cable
+  const [cableId, setCableId] = useState("dstv");
+  const [iuc, setIuc] = useState("");
+  const [cablePhone, setCablePhone] = useState("");
+  const [cablePlans, setCablePlans] = useState<Plan[]>([]);
+  const [cablePlanCode, setCablePlanCode] = useState("");
+  const [cableCustomer, setCableCustomer] = useState("");
+
+  // electricity
+  const [discoId, setDiscoId] = useState("ibedc");
+  const [meter, setMeter] = useState("");
+  const [meterType, setMeterType] = useState<"prepaid" | "postpaid">("prepaid");
+  const [elecPhone, setElecPhone] = useState("");
+  const [elecAmount, setElecAmount] = useState("1000");
+  const [meterCustomer, setMeterCustomer] = useState("");
+
+  // exam
+  const [examId, setExamId] = useState("waec");
+  const [examRef, setExamRef] = useState("");
+  const [examPhone, setExamPhone] = useState("");
+  const [examPlans, setExamPlans] = useState<Plan[]>([]);
+  const [examPlanCode, setExamPlanCode] = useState("");
+  const [examPlansSource, setExamPlansSource] = useState<"live" | "catalogue" | "">("");
+  const [jambCandidate, setJambCandidate] = useState("");
+  const [jambVerifiedFor, setJambVerifiedFor] = useState("");
+
+  // funding
+  const [fundAmount, setFundAmount] = useState("1000");
+
+  // buy template state
+  const [netMenuOpen, setNetMenuOpen] = useState(false);
+  const [promoIdx, setPromoIdx] = useState(0);
+  const [planTab, setPlanTab] = useState<PlanTab>("hot");
+  const [planView, setPlanView] = useState<"grid" | "list">("grid");
+  const phoneRef = useRef<HTMLInputElement>(null);
+
+  const cableProvider = CABLE_PROVIDERS.find((c) => c.id === cableId) || CABLE_PROVIDERS[0];
+  const disco = DISCOS.find((d) => d.id === discoId) || DISCOS[0];
+  const exam = EXAMS.find((e) => e.id === examId) || EXAMS[0];
+  const selectedDataPlan = dataPlans.find((p) => p.code === planCode);
+  const selectedExamPlan = examPlans.find((p) => p.code === examPlanCode) || examPlans[0];
+  const jambCode = examRef.trim().replace(/\s+/g, "");
+  const airtimeValid = Number(airtimeAmount || 0) >= 50;
+  // SME plans also appear in their validity tab (Daily/Weekly/Monthly/...),
+  // so Monthly SME data is visible under Monthly as well as under SME.
+  const filteredDataPlans = dataPlans.filter((p) =>
+    planTab === "hot" ? true : planTab === "sme" ? isSmePlan(p) : planBucket(p) === planTab
+  );
+  const selectedCablePlan = cablePlans.find((p) => p.code === cablePlanCode);
+  const activeCategory = CATEGORIES.find((c) => c.id === tab) || CATEGORIES[0];
+  const initial = (userName.trim().charAt(0) || "N").toUpperCase();
+  const navActive = { home: view === "home", wallet: view === "wallet", history: view === "history", profile: view === "more" };
+  const filteredTxs = txs.filter((t) => {
+    const q = historyQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (t.description + " " + t.reference + " " + (t.recipient || "")).toLowerCase().includes(q);
+  });
+  const pendingCount = txs.filter((t) => t.status === "pending").length;
+  const supportWhatsApp = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "").replace(/\D/g, "");
+  const supportCommunity = process.env.NEXT_PUBLIC_SUPPORT_COMMUNITY_URL || "";
+  const payoutBank = NIGERIAN_BANKS.find((b) => b.code === payoutBankCode) || NIGERIAN_BANKS[0];
+
+  const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
+    const sb = supabaseBrowser();
+    if (!sb) return {};
+    let { data } = await sb.auth.getSession();
+    let session = data.session;
+    // Supabase access tokens last ~1 hour. If the token is missing or about
+    // to expire, refresh it proactively instead of letting the server
+    // reject the purchase with a 401 ("You must be logged in…").
+    const expiresAt = session?.expires_at ? session.expires_at * 1000 : 0;
+    if (!session || !expiresAt || expiresAt - Date.now() < 120_000) {
+      const refreshed = await sb.auth.refreshSession().catch(() => null);
+      if (refreshed?.data?.session) session = refreshed.data.session;
+    }
+    const token = session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }, []);
+
+  const refreshLive = useCallback(async (uid: string) => {
+    const sb = supabaseBrowser();
+    if (!sb) return;
+    const [{ data: wallet }, { data: rows }] = await Promise.all([
+      sb.from("wallets").select("balance").eq("user_id", uid).maybeSingle(),
+      sb.from("wallet_transactions").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(100),
+    ]);
+    setBalance(Number(wallet?.balance ?? 0));
+    setTxs(
+      (rows || []).map((r: any) => ({
+        id: r.id,
+        reference: r.reference,
+        category: (r.category || "wallet") as WalletTx["category"],
+        description: r.description || "Transaction",
+        amount: Number(r.amount),
+        kind: r.kind,
+        status: r.status,
+        recipient: r.recipient || "",
+        token: r.category === "exam" ? undefined : r.token || undefined,
+        pin: r.category === "exam" ? r.token || undefined : undefined,
+        createdAt: r.created_at,
+      }))
+    );
+  }, []);
+
+  const refresh = useCallback(async () => {
+    await refreshLive(userId);
+  }, [userId, refreshLive]);
+
+  const fetchPlans = useCallback(async (serviceID: string, apply: (plans: Plan[], source: string) => void) => {
+    plansInFlight.current += 1; setPlansLoading(true);
+    try {
+      const res = await fetch(`/api/vtpass/variations?serviceID=${encodeURIComponent(serviceID)}`);
+      const data = await res.json();
+      if (Array.isArray(data.variations) && data.variations.length) {
+        apply(data.variations, data.source || "");
+        return;
+      }
+      throw new Error("empty");
+    } catch {
+      apply([], "");
+    } finally {
+      plansInFlight.current = Math.max(0, plansInFlight.current - 1);
+      if (plansInFlight.current === 0) setPlansLoading(false);
+    }
+  }, []);
+
+  const goView = (v: View) => { setView(v); };
+  const goBuy = (cat: Category) => { setTab(cat); setView("buy"); };
+
+  useEffect(() => { if (ready) window.scrollTo({ top: 0 }); }, [view, ready]);
+
+  // ---- init ---------------------------------------------------------------
+  useEffect(() => {
+    (async () => {
+      try {
+        const h = await fetch("/api/health").then((r) => r.json()).catch(() => null);
+        if (h) setHealth({ vtpassLive: !!h.vtpassLive, paystackLive: !!h.paystackLive, supabaseConfigured: !!h.supabaseConfigured });
+      } catch { /* ignore */ }
+
+      const params = new URLSearchParams(window.location.search);
+      const svc = params.get("service") as Category | null;
+      if (svc && CATEGORIES.some((c) => c.id === svc)) { setTab(svc); setView("buy"); }
+      else if (window.location.hash === "#fund") setView("wallet");
+      else if (window.location.hash === "#history") setView("history");
+
+      const sb = supabaseBrowser();
+      if (sb) {
+        // Zombie-tab guard: if the session dies while this dashboard is
+        // open (refresh token rotated by a sign-in in another tab/device,
+        // or auto-refresh fails), Supabase clears it locally. Without this
+        // the UI keeps showing a logged-in dashboard whose purchases all
+        // fail with "no token". Bounce to login the moment that happens.
+        sb.auth.onAuthStateChange((_event, session) => {
+          if (!session) window.location.href = "/login";
+        });
+        const { data } = await sb.auth.getSession();
+        const user = data.session?.user;
+        if (!user) { window.location.href = "/login"; return; }
+        setUserId(user.id);
+        setUserEmail(user.email || "");
+        setUserPhone(String(user.user_metadata?.phone || ""));
+        setUserUsername(String(user.user_metadata?.username || ""));
+        setUserAddress(String(user.user_metadata?.address || ""));
+        const { data: profile } = await sb.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+        setUserName(profile?.full_name || user.email || "there");
+        // Admin Panel entry (owner only) — server decides via allowlist.
+        try {
+          const meRes = await fetch("/api/admin/me", { headers: await authHeaders() });
+          const me = await meRes.json().catch(() => ({}));
+          setIsAdminUser(!!me.isAdmin);
+        } catch { /* non-admins simply don't see the row */ }
+        await refreshLive(user.id);
+
+        if (params.get("funded") === "1" && params.get("reference")) {
+          const reference = params.get("reference") as string;
+          try {
+            const headers = await authHeaders();
+            const res = await fetch("/api/paystack/verify", {
+              method: "POST", headers: { "Content-Type": "application/json", ...headers },
+              body: JSON.stringify({ reference }),
+            });
+            const data = await res.json();
+            if (data.success) setNotice(`Wallet funded successfully — ${formatNgn(Number(data.amountNaira || 0))} added.`);
+            else setError(data.error || "We could not confirm that payment. If you were charged, it will still be credited by webhook.");
+          } catch { setError("Could not verify the payment. Please refresh in a moment — webhooks credit automatically."); }
+          await refreshLive(user.id);
+          window.history.replaceState({}, "", "/dashboard");
+        }
+      } else {
+        window.location.href = "/login"; return;
+      }
+      setReady(true);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ---- plan loading ---------------------------------------------------------
+  useEffect(() => {
+    if (!ready) return;
+    fetchPlans(networkById(networkId).dataServiceId, (plans) => {
+      const list = plans;
+      setDataPlans(list);
+      setPlanCode((prev) => (list.some((p) => p.code === prev) ? prev : list[0]?.code || ""));
+    });
+  }, [ready, networkId, fetchPlans]);
+
+  useEffect(() => {
+    if (!ready) return;
+    fetchPlans(cableProvider.serviceId, (plans) => {
+      const list = plans;
+      setCablePlans(list);
+      setCablePlanCode((prev) => (list.some((p) => p.code === prev) ? prev : list[0]?.code || ""));
+    });
+    setCableCustomer("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, cableId, fetchPlans]);
+
+  useEffect(() => {
+    if (!ready) return;
+    setExamPlans([]);
+    setExamPlanCode("");
+    setExamPlansSource("");
+    fetchPlans(exam.serviceId, (plans, source) => {
+      if (source === "live") {
+        setExamPlans(plans);
+        setExamPlanCode(plans[0]?.code || "");
+        setExamPlansSource("live");
+      } else {
+        // No live VTPass variation for this exam body right now — sell nothing
+        // at a made-up catalogue price; the form shows "unavailable".
+        setExamPlans([]);
+        setExamPlanCode("");
+        setExamPlansSource("catalogue");
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, examId, fetchPlans]);
+
+  useEffect(() => {
+    const id = setInterval(() => setPromoIdx((i) => (i + 1) % PROMOS.length), 4500);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => { setPlanTab("hot"); }, [networkId]);
+  useEffect(() => {
+    if (!balancePopup) return;
+    const t = setTimeout(() => setBalancePopup(null), 4000);
+    return () => clearTimeout(t);
+  }, [balancePopup]);
+
+  // ---- helpers ---------------------------------------------------------------
+  function flashError(msg: string) { setError(msg); setNotice(null); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function flashNotice(msg: string) { setNotice(msg); setError(null); }
+  function showBalancePopup() {
+    setError(null); setNotice(null);
+    setBalancePopup({ message: `Insufficient wallet balance (${formatNgn(balance)}). Fund your wallet and try again.`, ts: Date.now() });
+  }
+
+  function onPhoneChange(v: string, setter: (s: string) => void, setNet?: (s: string) => void) {
+    setter(v);
+    if (setNet) { const d = detectNetwork(v); if (d) setNet(d); }
+  }
+
+  async function copyInvite() {
+    const link = `${window.location.origin}/register?ref=${userId}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      flashNotice("Invite link copied — share it with friends.");
+    } catch {
+      flashError(`Copy your invite link: ${link}`);
+    }
+  }
+
+  async function buy(payload: Record<string, any>, category: Category, description: string, recipient: string, serviceLabel: string) {
+    setError(null); setNotice(null);
+    const reference = newRef(category);
+    setBusy(category);
+    try {
+      const postPurchase = async () => {
+        const headers = await authHeaders();
+        // No token at all (session died in this tab — e.g. refresh token
+        // rotated by a newer sign-in elsewhere): fail loudly into the
+        // session-expired path below instead of a doomed server round-trip.
+        if (!headers.Authorization) throw new Error("You must be logged in to make a purchase");
+        return fetch("/api/vtpass/pay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...headers },
+          body: JSON.stringify({ ...payload, category, description, reference }),
+        });
+      };
+      let res = await postPurchase();
+      if (res.status === 401) {
+        // Token rejected (expired/rotated): force a refresh and retry ONCE
+        // with the same reference — the server 401s before any debit, so
+        // this can never double-charge.
+        const sb = supabaseBrowser();
+        if (sb) await sb.auth.refreshSession().catch(() => null);
+        res = await postPurchase();
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Purchase failed. Please try again.");
+
+      const tx: WalletTx = {
+        id: reference,
+        reference: data.reference || reference,
+        category,
+        description,
+        amount: Number(data.chargedAmount || 0),
+        kind: "purchase",
+        status: data.status,
+        recipient,
+        serviceLabel,
+        token: data.token,
+        pin: data.pin,
+        serial: data.serial,
+        createdAt: new Date().toISOString(),
+      };
+
+      await refreshLive(userId);
+
+      if (tx.status === "failed") {
+        flashError(`${description} failed — wallet refunded automatically. (${data.message || "provider error"})`);
+      } else {
+        setReceipt(tx);
+        setCopied(false);
+        flashNotice(tx.status === "pending" ? "Purchase is processing — we’ll confirm delivery shortly. Check history to requery." : "Purchase delivered successfully.");
+      }
+    } catch (e: any) {
+      const msg = String(e?.message || "");
+      if (msg.includes("Insufficient wallet balance")) showBalancePopup();
+      else if (msg.includes("logged in")) {
+        // Session truly expired (refresh failed too): send the user to
+        // log in again instead of leaving them on a dead dashboard.
+        flashError("Your session has expired. Please log in again to continue.");
+        setTimeout(async () => {
+          const sb = supabaseBrowser();
+          if (sb) await sb.auth.signOut().catch(() => {});
+          window.location.href = "/login";
+        }, 1800);
+      }
+      else flashError(msg || "Purchase failed. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function checkBalance(amount: number): boolean {
+    if (!amount || amount < 50) { flashError("Enter an amount of at least ₦50."); return false; }
+    if (amount > balance) {
+      showBalancePopup();
+      return false;
+    }
+    return true;
+  }
+
+  async function verify(serviceID: string, billersCode: string, setter: (s: string) => void, type?: string) {
+    setError(null);
+    if (!billersCode.trim()) { flashError("Enter the number first, then tap Verify."); return false; }
+    setBusy("verify");
+    try {
+      const res = await fetch("/api/vtpass/verify", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ serviceID, billersCode: billersCode.trim(), type }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || data.error || "Verification failed — check the number and try again.");
+      setter(data.customerName || "Verified");
+      flashNotice(`Verified: ${data.customerName || "customer found"}`);
+      return true;
+    } catch (e: any) {
+      setter("");
+      flashError(e?.message || "Verification failed.");
+      return false;
+    } finally { setBusy(null); }
+  }
+
+  async function verifyJamb() {
+    const code = jambCode;
+    if (!code) { flashError("Enter your JAMB Profile Code first, then tap “Verify Profile Code”."); return; }
+    if (!selectedExamPlan) { flashError("JAMB PIN options are still loading — try again in a moment."); return; }
+    const variation = selectedExamPlan.code;
+    const ok = await verify("jamb", code, setJambCandidate, variation);
+    if (ok) setJambVerifiedFor(`${code}|${variation}`);
+    else setJambVerifiedFor("");
+  }
+
+  async function fundWallet() {
+    setError(null); setNotice(null);
+    const amount = Number(fundAmount);
+    if (!amount || amount < 100) { flashError("Minimum wallet funding is ₦100."); return; }
+    setBusy("fund");
+    try {
+      const headers = await authHeaders();
+      const res = await fetch("/api/paystack/initialize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ amount, email: userEmail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not start payment.");
+
+      if (data.authorization_url) window.location.href = data.authorization_url;
+      else throw new Error("Payment link was not returned. Please try again.");
+    } catch (e: any) {
+      flashError(e?.message || "Funding failed. Please try again.");
+    } finally { setBusy(null); }
+  }
+
+  async function requery(tx: WalletTx): Promise<string> {
+    setBusy("requery-" + tx.reference);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch("/api/vtpass/requery", {
+        method: "POST", headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ request_id: tx.reference }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Requery failed.");
+      await refresh();
+      flashNotice(`Transaction ${tx.reference} status: ${data.status}`);
+      return data.status as string;
+    } catch (e: any) { flashError(e?.message || "Requery failed."); return tx.status; }
+    finally { setBusy(null); }
+  }
+
+  function openProfSheet(k: ProfSheet) {
+    setProfSheet(k);
+    setProfError(null);
+    setProfNotice(null);
+    setProfNewPw("");
+    setProfConfirmPw("");
+    setProfShowPw(false);
+    setProfShowConfirm(false);
+    setKycError(null);
+    setKycNotice(null);
+    setPinCurrent("");
+    setPinNew("");
+    setPinConfirm("");
+    setPinError(null);
+    setPinNotice(null);
+    setPayoutEditId(null);
+    setPayoutBankCode(NIGERIAN_BANKS[0]?.code || "044");
+    setPayoutAccountNumber("");
+    setPayoutAccountName("");
+    setPayoutIsDefault(false);
+    setPayoutError(null);
+    setPayoutNotice(null);
+    setSupportError(null);
+    setSupportNotice(null);
+    setApiError(null);
+    setApiNotice(null);
+    setCreatedApiKey(null);
+  }
+
+  async function changePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setProfError(null);
+    setProfNotice(null);
+    if (profNewPw.length < 8) { setProfError("Password must be at least 8 characters (e.g. musa1234)."); return; }
+    if (profNewPw !== profConfirmPw) { setProfError("Passwords do not match."); return; }
+    setProfBusy(true);
+    try {
+      const sb = supabaseBrowser();
+      if (!sb) throw new Error("Accounts are not configured on this site yet.");
+      const { error } = await sb.auth.updateUser({ password: profNewPw });
+      if (error) throw error;
+      setProfNotice("Password updated successfully.");
+      setProfNewPw("");
+      setProfConfirmPw("");
+    } catch (err: any) {
+      setProfError(err?.message || "Could not update your password. Please try again.");
+    } finally {
+      setProfBusy(false);
+    }
+  }
+
+
+  async function loadKyc() {
+    const sb = supabaseBrowser();
+    if (!sb || !userId) return;
+    setKycLoading(true);
+    setKycError(null);
+    try {
+      const { data, error } = await sb.from("kyc_verifications").select("*").eq("user_id", userId).maybeSingle();
+      if (error) throw error;
+      const rec = (data as KycRecord | null) || null;
+      setKycRecord(rec);
+      setKycLegalName(rec?.legal_name || userName || "");
+      setKycDob(rec?.dob ? String(rec.dob).slice(0, 10) : "");
+      setKycIdType(rec?.id_type === "nin" ? "nin" : "bvn");
+      setKycIdNumber("");
+    } catch (e: any) {
+      setKycError(e?.message || "Could not load your KYC status.");
+    } finally {
+      setKycLoading(false);
+    }
+  }
+
+  async function loadPayouts() {
+    const sb = supabaseBrowser();
+    if (!sb || !userId) return;
+    setPayoutLoading(true);
+    setPayoutError(null);
+    try {
+      const { data, error } = await sb
+        .from("payout_accounts")
+        .select("*")
+        .eq("user_id", userId)
+        .order("is_default", { ascending: false })
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      setPayoutAccounts((data || []) as PayoutAccountRec[]);
+    } catch (e: any) {
+      setPayoutError(e?.message || "Could not load your payout accounts.");
+    } finally {
+      setPayoutLoading(false);
+    }
+  }
+
+  async function loadSupportTickets() {
+    const sb = supabaseBrowser();
+    if (!sb || !userId) return;
+    setSupportLoading(true);
+    setSupportError(null);
+    try {
+      const { data, error } = await sb
+        .from("support_tickets")
+        .select("*")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (error) throw error;
+      setSupportTickets((data || []) as SupportTicketRec[]);
+    } catch (e: any) {
+      setSupportError(e?.message || "Could not load your support tickets.");
+    } finally {
+      setSupportLoading(false);
+    }
+  }
+
+  async function loadPinStatus() {
+    setPinLoading(true);
+    setPinError(null);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch("/api/profile/pin", { headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not load PIN status.");
+      setPinHas(!!data.hasPin);
+      setPinLocked(!!data.locked);
+    } catch (e: any) {
+      setPinError(e?.message || "Could not load PIN status.");
+    } finally {
+      setPinLoading(false);
+    }
+  }
+
+  async function loadApiKeys() {
+    setApiLoading(true);
+    setApiError(null);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch("/api/developer/keys", { headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not load API keys.");
+      setApiKeys((data.keys || []) as ApiKeyRec[]);
+    } catch (e: any) {
+      setApiError(e?.message || "Could not load API keys.");
+    } finally {
+      setApiLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!profSheet || !userId) return;
+    if (profSheet === "kyc") void loadKyc();
+    else if (profSheet === "pin") void loadPinStatus();
+    else if (profSheet === "payout") void loadPayouts();
+    else if (profSheet === "support") void loadSupportTickets();
+    else if (profSheet === "api") void loadApiKeys();
+    // loaders read the latest state at open time; re-run only when the sheet/user changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profSheet, userId]);
+
+  async function submitKyc(e: React.FormEvent) {
+    e.preventDefault();
+    setKycError(null);
+    setKycNotice(null);
+    const sb = supabaseBrowser();
+    if (!sb || !userId) { setKycError("Accounts are not configured on this site yet."); return; }
+    if (kycRecord?.status === "verified") { setKycError("Your KYC is already verified."); return; }
+    if (kycLegalName.trim().length < 3) { setKycError("Enter your full legal name (as on your BVN/NIN)."); return; }
+    if (!kycDob) { setKycError("Enter your date of birth."); return; }
+    const dobDate = new Date(`${kycDob}T00:00:00`);
+    if (Number.isNaN(dobDate.getTime()) || dobDate.getTime() > Date.now()) { setKycError("Enter a valid date of birth."); return; }
+    const typed = kycIdNumber.replace(/\D/g, "");
+    const chosen = typed || String(kycRecord?.id_number || "").replace(/\D/g, "");
+    if (!/^\d{11}$/.test(chosen)) { setKycError(`Enter a valid 11-digit ${kycIdType === "bvn" ? "BVN" : "NIN"}.`); return; }
+    setKycBusy(true);
+    try {
+      const payload = {
+        user_id: userId,
+        legal_name: kycLegalName.trim(),
+        dob: kycDob,
+        id_type: kycIdType,
+        id_number: chosen,
+        id_last4: chosen.slice(-4),
+        status: "pending",
+        updated_at: new Date().toISOString(),
+      };
+      const { data, error } = await sb.from("kyc_verifications").upsert(payload, { onConflict: "user_id" }).select().single();
+      if (error) throw error;
+      setKycRecord(data as KycRecord);
+      setKycIdNumber("");
+      setKycNotice("KYC submitted successfully. Your verification status is now Pending review.");
+    } catch (err: any) {
+      setKycError(err?.message || "Could not submit KYC. Please try again.");
+    } finally {
+      setKycBusy(false);
+    }
+  }
+
+  async function submitPin(e: React.FormEvent) {
+    e.preventDefault();
+    setPinError(null);
+    setPinNotice(null);
+    if (pinLocked) { setPinError("Your PIN is temporarily locked after too many incorrect attempts. Please wait a few minutes."); return; }
+    if (!/^\d{4}$/.test(pinNew)) { setPinError("Your transaction PIN must be exactly 4 digits."); return; }
+    if (pinNew !== pinConfirm) { setPinError("New PINs do not match."); return; }
+    if (pinHas && !/^\d{4}$/.test(pinCurrent)) { setPinError("Enter your current 4-digit PIN."); return; }
+    setPinBusy(true);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch("/api/profile/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(pinHas ? { action: "change", currentPin: pinCurrent, newPin: pinNew } : { action: "set", newPin: pinNew }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not update your PIN.");
+      const wasSet = !!pinHas;
+      setPinHas(true);
+      setPinLocked(false);
+      setPinCurrent("");
+      setPinNew("");
+      setPinConfirm("");
+      setPinNotice(wasSet ? "Transaction PIN updated successfully." : "Transaction PIN created successfully.");
+    } catch (err: any) {
+      setPinError(err?.message || "Could not update your PIN. Please try again.");
+    } finally {
+      setPinBusy(false);
+    }
+  }
+
+  function resetPayoutForm() {
+    setPayoutEditId(null);
+    setPayoutBankCode(NIGERIAN_BANKS[0]?.code || "044");
+    setPayoutAccountNumber("");
+    setPayoutAccountName("");
+    setPayoutIsDefault(false);
+  }
+
+  function editPayout(acc: PayoutAccountRec) {
+    setPayoutEditId(acc.id);
+    setPayoutBankCode(acc.bank_code);
+    setPayoutAccountNumber(acc.account_number);
+    setPayoutAccountName(acc.account_name);
+    setPayoutIsDefault(acc.is_default);
+    setPayoutError(null);
+    setPayoutNotice(null);
+  }
+
+  async function submitPayout(e: React.FormEvent) {
+    e.preventDefault();
+    setPayoutError(null);
+    setPayoutNotice(null);
+    const sb = supabaseBrowser();
+    if (!sb || !userId) { setPayoutError("Accounts are not configured on this site yet."); return; }
+    if (!payoutBank) { setPayoutError("Please select a bank."); return; }
+    const acct = payoutAccountNumber.replace(/\D/g, "");
+    if (!/^\d{10}$/.test(acct)) { setPayoutError("Enter a valid 10-digit account number."); return; }
+    if (payoutAccountName.trim().length < 3) { setPayoutError("Enter the account name on the bank account."); return; }
+    setPayoutBusy(true);
+    try {
+      if (payoutIsDefault) {
+        const { error: clearErr } = await sb.from("payout_accounts").update({ is_default: false }).eq("user_id", userId);
+        if (clearErr) throw clearErr;
+      }
+      const payload = {
+        bank_code: payoutBank.code,
+        bank_name: payoutBank.name,
+        account_number: acct,
+        account_name: payoutAccountName.trim(),
+        is_default: payoutIsDefault,
+        updated_at: new Date().toISOString(),
+      };
+      let opError: any = null;
+      if (payoutEditId) {
+        const r = await sb.from("payout_accounts").update(payload).eq("id", payoutEditId).eq("user_id", userId);
+        opError = r.error;
+      } else {
+        const r = await sb.from("payout_accounts").insert({ user_id: userId, ...payload });
+        opError = r.error;
+      }
+      if (opError) throw opError;
+      resetPayoutForm();
+      await loadPayouts();
+      setPayoutNotice("Payout account saved.");
+    } catch (err: any) {
+      setPayoutError(err?.message || "Could not save your payout account.");
+    } finally {
+      setPayoutBusy(false);
+    }
+  }
+
+  async function setDefaultPayout(acc: PayoutAccountRec) {
+    const sb = supabaseBrowser();
+    if (!sb || !userId || payoutBusy) return;
+    setPayoutBusy(true);
+    setPayoutError(null);
+    setPayoutNotice(null);
+    try {
+      const { error: clearErr } = await sb.from("payout_accounts").update({ is_default: false }).eq("user_id", userId);
+      if (clearErr) throw clearErr;
+      const { error } = await sb.from("payout_accounts").update({ is_default: true }).eq("id", acc.id).eq("user_id", userId);
+      if (error) throw error;
+      await loadPayouts();
+      setPayoutNotice("Default payout account updated.");
+    } catch (err: any) {
+      setPayoutError(err?.message || "Could not update your default payout account.");
+    } finally {
+      setPayoutBusy(false);
+    }
+  }
+
+  async function deletePayoutAccount(acc: PayoutAccountRec) {
+    const sb = supabaseBrowser();
+    if (!sb || !userId || payoutBusy) return;
+    setPayoutBusy(true);
+    setPayoutError(null);
+    setPayoutNotice(null);
+    try {
+      const { error } = await sb.from("payout_accounts").delete().eq("id", acc.id).eq("user_id", userId);
+      if (error) throw error;
+      const remaining = payoutAccounts.filter((a) => a.id !== acc.id);
+      if (acc.is_default && remaining[0]) {
+        await sb.from("payout_accounts").update({ is_default: true }).eq("id", remaining[0].id).eq("user_id", userId);
+      }
+      if (payoutEditId === acc.id) resetPayoutForm();
+      await loadPayouts();
+      setPayoutNotice("Payout account removed.");
+    } catch (err: any) {
+      setPayoutError(err?.message || "Could not remove that payout account.");
+    } finally {
+      setPayoutBusy(false);
+    }
+  }
+
+  async function submitSupport(e: React.FormEvent) {
+    e.preventDefault();
+    setSupportError(null);
+    setSupportNotice(null);
+    const sb = supabaseBrowser();
+    if (!sb || !userId) { setSupportError("Accounts are not configured on this site yet."); return; }
+    if (supportSubject.trim().length < 4) { setSupportError("Please enter a short subject (at least 4 characters)."); return; }
+    if (supportMessage.trim().length < 10) { setSupportError("Please describe your issue in at least 10 characters."); return; }
+    setSupportBusy(true);
+    try {
+      const { data, error } = await sb
+        .from("support_tickets")
+        .insert({
+          user_id: userId,
+          category: supportCategory,
+          subject: supportSubject.trim(),
+          message: supportMessage.trim(),
+          status: "open",
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      setSupportTickets((prev) => [data as SupportTicketRec, ...prev].slice(0, 10));
+      setSupportSubject("");
+      setSupportMessage("");
+      setSupportNotice("Message sent. Our support team will reply on this ticket.");
+    } catch (err: any) {
+      setSupportError(err?.message || "Could not send your message. Please try again.");
+    } finally {
+      setSupportBusy(false);
+    }
+  }
+
+  async function createApiKey(e: React.FormEvent) {
+    e.preventDefault();
+    setApiError(null);
+    setApiNotice(null);
+    setApiBusy(true);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch("/api/developer/keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ name: apiKeyName.trim() || "My API key" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not create an API key.");
+      setCreatedApiKey(String(data.key || ""));
+      setApiKeyName("");
+      await loadApiKeys();
+      setApiNotice("API key created. Copy it now — it will not be shown again.");
+    } catch (err: any) {
+      setApiError(err?.message || "Could not create an API key.");
+    } finally {
+      setApiBusy(false);
+    }
+  }
+
+  async function revokeApiKey(id: string) {
+    if (apiBusy) return;
+    setApiBusy(true);
+    setApiError(null);
+    setApiNotice(null);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch("/api/developer/keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ action: "revoke", id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not revoke that API key.");
+      await loadApiKeys();
+      setApiNotice("API key revoked.");
+    } catch (err: any) {
+      setApiError(err?.message || "Could not revoke that API key.");
+    } finally {
+      setApiBusy(false);
+    }
+  }
+
+  async function copyCreatedApiKey() {
+    if (!createdApiKey) return;
+    try {
+      await navigator.clipboard.writeText(createdApiKey);
+      setApiNotice("API key copied.");
+    } catch {
+      setApiError("Copy failed. Long-press the API key above to copy it manually.");
+    }
+  }
+
+  async function logout() {
+    const sb = supabaseBrowser();
+    if (sb) await sb.auth.signOut();
+    window.location.href = "/login";
+  }
+
+  // ---- shared fragments ------------------------------------------------------
+  const alerts = (
+    <>
+      {notice && <div className="alert success">{notice}</div>}
+    </>
+  );
+
+  // Every error message (main flow + profile sheets) shows as a popup.
+  const popupError = error || kycError || pinError || payoutError || apiError || supportError || profError;
+  const closePopupError = () => { setError(null); setKycError(null); setPinError(null); setPayoutError(null); setApiError(null); setSupportError(null); setProfError(null); };
+
+  const balanceText = showBalance ? formatNgn(balance) : "₦••••••";
+  const walletCard = (withActions: boolean) => (
+    <div className="wallet-card">
+      <div className="wc-top">
+        <div>
+          <div className="wc-label">
+            Available Balance
+            <button type="button" className="eye-btn" onClick={() => setShowBalance((s) => !s)}>
+              {showBalance ? "Hide" : "Show"}
+            </button>
+          </div>
+          <div className="wc-balance">{balanceText}</div>
+          <div className="wc-sub">{SITE_NAME} Wallet · NGN{!showBalance ? "" : ""}</div>
+        </div>
+        <span className="wc-chip" />
+      </div>
+      {withActions && (
+        <div className="wc-actions">
+          <button type="button" className="wc-btn" onClick={() => goView("wallet")}><IconPlusCircle size={15} /> Fund Wallet</button>
+          <button type="button" className="wc-btn alt" onClick={() => goView("history")}><IconList size={15} /> History</button>
+        </div>
+      )}
+    </div>
+  );
+
+  const txRow = (tx: WalletTx) => (
+    <div className="tx-item" key={tx.id + tx.reference} onClick={() => { setShowNotifs(false); setReceipt(tx); setCopied(false); }} style={{ cursor: "pointer" }}>
+      <div className="tx-ava" style={{ background: CAT_COLOR[tx.category] || "#5b7a89" }}>{catIcon(tx.category, 19)}</div>
+      <div className="tx-main">
+        <div className="tx-title">{tx.description}</div>
+        <div className="tx-sub">{formatNgn(tx.amount)}{tx.recipient ? ` for ${tx.recipient}` : ""}</div>
+        <div className="tx-time">{timeAgo(tx.createdAt)}{tx.token || tx.pin ? ` · ${tx.pin ? "PIN available" : "Token available"}` : ""}</div>
+        {tx.status === "pending" && (
+          <button
+            type="button" className="btn ghost sm"
+            style={{ marginTop: 8 }}
+            disabled={busy === "requery-" + tx.reference}
+            onClick={async (e) => { e.stopPropagation(); const s = await requery(tx); setReceipt((p) => (p && p.reference === tx.reference ? { ...p, status: s as WalletTx["status"] } : p)); }}
+          >
+            {busy === "requery-" + tx.reference ? <><Spinner size={14} /> Rechecking</> : <><IconRefresh size={14} /> Recheck status</>}
+          </button>
+        )}
+      </div>
+      <div className="tx-side">
+        <div className="tx-amt">{tx.kind === "deposit" ? "+" : "−"}{formatNgn(tx.amount)}</div>
+        <span className={`tx-status st-${tx.status}`}>{tx.status}</span>
+        <span className="tx-time"><IconChevronRight size={14} /></span>
+      </div>
+    </div>
+  );
+
+  const buyHead = (title: string, sub: string) => (
+    <div className="buy-head">
+      <button type="button" className="back-btn" onClick={() => goView("home")} aria-label="Back home"><IconArrowLeft size={16} /></button>
+      <div>
+        <h1>{title}</h1>
+        <div className="sub">{sub}</div>
+      </div>
+      <div className="buy-balance">
+        <div className="k">Balance</div>
+        <div className="v">{showBalance ? formatNgn(balance) : "₦••••"}</div>
+      </div>
+    </div>
+  );
+
+  const infoBanner = (sm: string, big: string, pill: string) => (
+    <div className="tpl-banner">
+      <span className="deco"><IconBolt size={44} /></span>
+      <div className="sm">{sm}</div>
+      <div className="big">{big}<span className="tpl-banner-pill">{pill}</span></div>
+    </div>
+  );
+
+  const phoneBar = (
+    <div className="tpl-phonebar">
+      <button type="button" className="tpl-net" onClick={() => setNetMenuOpen((o) => !o)} aria-label="Choose network">
+        <img src={networkById(networkId).logo} alt={networkById(networkId).label} className="tpl-net-logo" style={{ width: 42, height: 42 }} />
+        <IconChevronDown size={16} />
+      </button>
+      {netMenuOpen && (
+        <div className="tpl-netmenu">
+          {NETWORKS.map((n) => (
+            <button type="button" key={n.id} onClick={() => { setNetworkId(n.id); setNetMenuOpen(false); }}>
+              <img src={n.logo} alt={n.label} className="tpl-net-logo" style={{ width: 28, height: 28 }} />
+              {n.label}
+              {n.id === networkId && <span style={{ marginLeft: "auto", color: "var(--green-700)", display: "inline-flex" }}><IconCheck size={15} /></span>}
+            </button>
+          ))}
+        </div>
+      )}
+      <span className="tpl-divider" />
+      <input ref={phoneRef} className="tpl-phone" value={phone} onChange={(e) => onPhoneChange(e.target.value, setPhone, setNetworkId)} placeholder="Phone number" inputMode="tel" aria-label="Phone number" />
+      <button type="button" className="tpl-contact" onClick={() => phoneRef.current?.focus()} aria-label="Phone contacts"><IconContact size={20} /></button>
+    </div>
+  );
+
+  const profSheetShell = (title: string, body: React.ReactNode) => (
+    <div className="modal-overlay" onClick={() => setProfSheet(null)}>
+      <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxHeight: "82vh", overflowY: "auto" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+          <h2 style={{ fontSize: "1.12rem" }}>{title}</h2>
+          <button type="button" className="btn ghost sm" onClick={() => setProfSheet(null)}>Close</button>
+        </div>
+        {body}
+      </div>
+    </div>
+  );
+
+  if (!ready) {
+    return <DashboardSkeleton />;
+  }
+
+  return (
+    <div className="app-page">
+      <div className="app-col">
+        {view === "home" && (
+          <>
+            <div className="appbar">
+              <a className="logo" href="/">
+                <img src="/branding/logo-green.png" alt="1PLUG" style={{ height: 28, width: "auto", display: "block" }} />
+              </a>
+              <nav className="app-nav">
+                <button type="button" className={navActive.home ? "active" : ""} onClick={() => goView("home")}><IconHome size={17} /> Home</button>
+                <button type="button" className={navActive.wallet ? "active" : ""} onClick={() => goView("wallet")}><IconWallet size={17} /> Wallet</button>
+                <button type="button" className={navActive.history ? "active" : ""} onClick={() => goView("history")}><IconList size={17} /> History</button>
+                <button type="button" className={navActive.profile ? "active" : ""} onClick={() => goView("more")}><IconUser size={17} /> Profile</button>
+              </nav>
+              <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
+                <IconBell size={20} />
+                {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
+              </button>
+            </div>
+
+            <div className="greeting">
+              <span className="hi">Hello,</span>
+              <h1>{userName}</h1>
+            </div>
+
+            {alerts}
+            {walletCard(true)}
+
+            <div className="section-head"><h3>Quick Actions</h3></div>
+            <div className="qa-grid">
+              {CATEGORIES.map((c) => (
+                <button type="button" className="qa-tile" key={c.id} onClick={() => goBuy(c.id)}>
+                  <div className="qa-icon" style={{ background: CAT_COLOR[c.id] }}>{catIcon(c.id, 20)}</div>
+                  <span>{c.label}</span>
+                </button>
+              ))}
+              <button type="button" className="qa-tile" onClick={() => goView("wallet")}>
+                <div className="qa-icon" style={{ background: "#14b8a6" }}><IconWallet size={20} /></div>
+                <span>Fund Wallet</span>
+              </button>
+              <button type="button" className="qa-tile" onClick={() => goView("history")}>
+                <div className="qa-icon" style={{ background: "#5b7a89" }}><IconList size={20} /></div>
+                <span>History</span>
+              </button>
+              <button type="button" className="qa-tile" onClick={() => goView("more")}>
+                <div className="qa-icon" style={{ background: "#0f7a4d" }}><IconGrid size={20} /></div>
+                <span>More</span>
+              </button>
+            </div>
+
+            <div className="promo-card">
+              <div>
+                <h4 style={{ display: "flex", alignItems: "center", gap: 8 }}><IconGift size={18} /> Refer &amp; earn</h4>
+                <p>Share your invite link with friends so they can start recharging cheaper.</p>
+              </div>
+              <button type="button" className="btn sm" style={{ background: "#fff", color: "#0a3524", flexShrink: 0 }} onClick={copyInvite}>
+                <IconCopy size={15} /> Copy link
+              </button>
+            </div>
+
+            <div className="section-head">
+              <h3>Recent Transactions</h3>
+              <button type="button" onClick={() => goView("history")}>View All</button>
+            </div>
+            <div className="tx-list">
+              {txs.length === 0 ? (
+                <div className="empty">No transactions yet.<br />Fund your wallet and buy your first service from Quick Actions.</div>
+              ) : (
+                txs.slice(0, 5).map(txRow)
+              )}
+            </div>
+          </>
+        )}
+
+        {view === "buy" && (
+          <div className="buy-bleed">
+            <div className="tpl-inner">
+              <div className="tpl-head">
+                <button type="button" className="tpl-back" onClick={() => goView("home")} aria-label="Back home"><IconChevronLeft size={26} /></button>
+                <div className="tpl-title">{tab === "data" ? "Mobile Data" : activeCategory.label}</div>
+                <button type="button" className="tpl-history" onClick={() => goView("history")}>History</button>
+              </div>
+
+              {alerts}
+
+              <div className="tpl-promo" aria-label="Offers">
+                <div className="tpl-track" style={{ transform: `translateX(-${promoIdx * 100}%)` }}>
+                  {PROMOS.map((s) => (
+                    <div className="tpl-slide" key={s.pill}>
+                      <span className="tpl-pill">{s.icon}{s.pill}</span>
+                      <h4>{s.titleA} <span>{s.titleB}</span></h4>
+                      <p>{s.sub}</p>
+                      <div className="tpl-deco"><span className="tpl-deco-ring" /><span className="tpl-deco-tag">{s.tag}</span></div>
+                    </div>
+                  ))}
+                </div>
+                <div className="tpl-dots">
+                  {PROMOS.map((s, i) => (
+                    <button type="button" key={s.pill} aria-label={`Offer ${i + 1}`} className={i === promoIdx ? "on" : ""} onClick={() => setPromoIdx(i)} />
+                  ))}
+                </div>
+              </div>
+
+              {(tab === "airtime" || tab === "data") && phoneBar}
+
+              {tab === "airtime" && infoBanner("Low on Airtime?", "Recharge instantly", "All networks")}
+              {tab === "data" && infoBanner("Top-up your Data anytime, anywhere", "Cheap data bundles", "Best rates")}
+              {tab === "cable" && infoBanner("Never miss your favourite shows", "Renew in seconds", "DStv · GOtv · Startimes")}
+              {tab === "electricity" && infoBanner("Pay light bills from your wallet", "Prepaid tokens in seconds", "All DISCOs")}
+              {tab === "exam" && infoBanner("Check results faster", "Instant exam PINs", "WAEC · JAMB")}
+
+              <div className="tpl-card">
+                {tab === "airtime" && (
+                  <form onSubmit={(e) => { e.preventDefault(); if (!phone || phone.replace(/\D/g, "").length < 10) { flashError("Enter a valid phone number."); return; } const amt = Number(airtimeAmount); if (!checkBalance(amt)) return; const n = networkById(networkId); buy({ serviceID: n.airtimeServiceId, phone, amount: amt }, "airtime", `Airtime — ${n.label} ${formatNgn(amt)} to ${phone}`, phone, n.label); }}>
+                    <h3 className="tpl-card-title">Top up</h3>
+                    <div className="amt-grid">
+                      {[50, 100, 200, 500, 1000, 2000].map((a) => (
+                        <button type="button" key={a} className={`amt-tile${Number(airtimeAmount) === a ? " selected" : ""}`} onClick={() => setAirtimeAmount(String(a))}>{formatNgn(a)}</button>
+                      ))}
+                    </div>
+                    <div className="pay-row">
+                      <label className="pay-amount"><span>₦</span><input type="number" min={50} inputMode="numeric" value={airtimeAmount} onChange={(e) => setAirtimeAmount(e.target.value)} placeholder="50 - 500,000" aria-label="Amount in naira" /></label>
+                      <button type="submit" className={`pay-btn${airtimeValid ? " ready" : ""}`} disabled={busy === "airtime" || !airtimeValid}>{busy === "airtime" ? <><Spinner size={16} />Processing</> : "Pay"}</button>
+                    </div>
+                    <p className="hint" style={{ marginTop: 12 }}>Paid from your wallet · Balance: <b>{formatNgn(balance)}</b></p>
+                  </form>
+                )}
+
+                {tab === "data" && (
+                  <form onSubmit={(e) => { e.preventDefault(); if (!selectedDataPlan) { flashError("Select a data plan first."); return; } if (!phone || phone.replace(/\D/g, "").length < 10) { flashError("Enter a valid phone number."); return; } if (!checkBalance(selectedDataPlan.amount)) return; const n = networkById(networkId); buy({ serviceID: n.dataServiceId, phone, amount: selectedDataPlan.amount, variation_code: selectedDataPlan.code }, "data", `Data — ${selectedDataPlan.name} to ${phone}`, phone, n.label); }}>
+                    <div className="tpl-sec-head">
+                      <h3>Data Plans</h3>
+                      <div className="view-toggle">
+                        <button type="button" aria-label="Grid view" className={planView === "grid" ? "active" : ""} onClick={() => setPlanView("grid")}><IconGrid size={19} /></button>
+                        <button type="button" aria-label="List view" className={planView === "list" ? "active" : ""} onClick={() => setPlanView("list")}><IconList size={19} /></button>
+                      </div>
+                    </div>
+                    <div className="plan-tabs">
+                      {PLAN_TABS.map((t) => (
+                        <button type="button" key={t.id} className={`plan-tab${planTab === t.id ? " active" : ""}`} onClick={() => setPlanTab(t.id)}>{t.label}</button>
+                      ))}
+                    </div>
+                    {filteredDataPlans.length === 0 ? (
+                      plansLoading && !dataPlans.length ? <PlanSkeleton /> : <p className="muted small" style={{ marginTop: 14 }}>{dataPlans.length ? "No plans in this category yet. Try the HOT tab." : "Data plans are unavailable right now. Please check back shortly."}</p>
+                    ) : planView === "grid" ? (
+                      <div className="plan-grid">
+                        {filteredDataPlans.map((pl) => { const sz = planSize(pl.name); return (
+                          <button type="button" key={pl.code} className={`plan-card${pl.code === planCode ? " selected" : ""}`} onClick={() => setPlanCode(pl.code)}>
+                            <div><span className="sz">{sz.value}</span><span className="unit">{sz.unit}</span></div>
+                            <div className="val">{planValidity(pl.name) || pl.name}</div>
+                            {isSmePlan(pl) && <div><span className="sme-badge">SME</span></div>}
+                            <div className="price">{formatNgn(pl.amount)}</div>
+                          </button> ); })}
+                      </div>
+                    ) : (
+                      <div className="plan-list">
+                        {filteredDataPlans.map((pl) => { const sz = planSize(pl.name); return (
+                          <button type="button" key={pl.code} className={`plan-row${pl.code === planCode ? " selected" : ""}`} onClick={() => setPlanCode(pl.code)}>
+                            <span style={{ fontWeight: 700, minWidth: 0 }}>{sz.value}{sz.unit} <span style={{ fontWeight: 500, color: "#6b7f75", fontSize: ".82rem" }}>{planValidity(pl.name) || pl.name}</span></span>
+                            {isSmePlan(pl) && <span className="sme-badge">SME</span>}
+                            <span style={{ fontWeight: 800, flexShrink: 0 }}>{formatNgn(pl.amount)}</span>
+                          </button> ); })}
+                      </div>
+                    )}
+                    {plansLoading && dataPlans.length > 0 && <LoadingRow compact label="Updating plans" />}
+                    <div className="summary-row total" style={{ marginTop: 16 }}><span>Total</span><span>{selectedDataPlan ? formatNgn(selectedDataPlan.amount) : "—"}</span></div>
+                    <button className="btn block" disabled={busy === "data" || !selectedDataPlan} style={{ marginTop: 12 }}>{busy === "data" ? <><Spinner size={16} /> Processing…</> : "Buy Data"}</button>
+                  </form>
+                )}
+
+                {tab === "cable" && (
+                  <form onSubmit={(e) => { e.preventDefault(); if (!cableCustomer) { flashError("Verify the IUC number first — tap “Verify IUC”."); return; } if (!selectedCablePlan) { flashError("Select a subscription plan."); return; } if (!checkBalance(selectedCablePlan.amount)) return; buy({ serviceID: cableProvider.serviceId, phone: cablePhone, amount: selectedCablePlan.amount, variation_code: selectedCablePlan.code, billersCode: iuc.trim() }, "cable", `${cableProvider.label} — ${selectedCablePlan.name} for ${iuc.trim()}`, iuc.trim(), cableProvider.label); }}>
+                    <h3 className="tpl-card-title" style={{ marginBottom: 14 }}>{cableProvider.label} Subscription</h3>
+                    <div className="field">
+                      <label>Provider</label>
+                      <div className="prov-row">
+                        {CABLE_PROVIDERS.map((c) => (
+                          <button type="button" key={c.id} className={`prov-chip${c.id === cableId ? " selected" : ""}`} onClick={() => { if (c.id !== cableId) setCableCustomer(""); setCableId(c.id); }} aria-label={c.label}>
+                            <img src={c.logo} alt={c.label} className="prov-logo" />
+                            <span>{c.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label>IUC / Smart Card Number</label>
+                      <div className="verify-row">
+                        <input className="input" required value={iuc} onChange={(e) => { setIuc(e.target.value); setCableCustomer(""); }} placeholder="e.g. 1234567890" inputMode="numeric" />
+                        <button type="button" className="btn ghost" disabled={busy === "verify"} onClick={() => verify(cableProvider.serviceId, iuc, setCableCustomer)}>{busy === "verify" ? <><Spinner size={15} /> Checking</> : "Verify IUC"}</button>
+                      </div>
+                      {cableCustomer && <div className="verified-note" style={{ display: "flex", alignItems: "center", gap: 6 }}><IconCheck size={15} /> {cableCustomer}</div>}
+                    </div>
+                    <div className="field">
+                      <label>Plan</label>
+                      {cablePlans.length ? (
+                        <div className="plan-list" style={{ marginTop: 2 }}>
+                          {cablePlans.map((pl) => (
+                            <button type="button" key={pl.code} className={`plan-row${pl.code === cablePlanCode ? " selected" : ""}`} onClick={() => setCablePlanCode(pl.code)}>
+                              <span style={{ fontWeight: 600, minWidth: 0, overflowWrap: "anywhere" }}>{pl.name}</span>
+                              <span style={{ fontWeight: 800, flexShrink: 0 }}>{formatNgn(pl.amount)}</span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        plansLoading ? <PlanSkeleton /> : <p className="muted small">Subscription plans are unavailable right now. Please check back shortly.</p>
+                      )}
+                    </div>
+                    <div className="field">
+                      <label>Phone Number (receipt)</label>
+                      <input className="input" required value={cablePhone} onChange={(e) => setCablePhone(e.target.value)} placeholder="0803…" inputMode="tel" />
+                    </div>
+                    {plansLoading && cablePlans.length > 0 && <LoadingRow compact label="Updating plans" />}
+                    <div className="summary-row total"><span>Total</span><span>{selectedCablePlan ? formatNgn(selectedCablePlan.amount) : "—"}</span></div>
+                    <button className="btn block" disabled={busy === "cable"} style={{ marginTop: 12 }}>{busy === "cable" ? <><Spinner size={16} /> Processing…</> : `Renew ${cableProvider.label}`}</button>
+                  </form>
+                )}
+
+                {tab === "electricity" && (
+                  <form onSubmit={(e) => { e.preventDefault(); if (!meterCustomer) { flashError("Verify the meter number first — tap “Verify meter”."); return; } const amt = Number(elecAmount); if (!checkBalance(amt)) return; buy({ serviceID: disco.serviceId, phone: elecPhone, amount: amt, billersCode: meter.trim(), meterType }, "electricity", `Electricity — ${disco.label.split(" — ")[0]} ${meterType} meter ${meter.trim()}`, meter.trim(), disco.label); }}>
+                    <h3 className="tpl-card-title" style={{ marginBottom: 14 }}>Electricity Payment</h3>
+                    <div className="field">
+                      <label>Distribution Company (DISCO)</label>
+                      <select className="input" value={discoId} onChange={(e) => { setDiscoId(e.target.value); setMeterCustomer(""); }}>
+                        {DISCOS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+                      </select>
+                      {discoId === "ibedc" && <div className="hint">IBEDC serves Ibadan &amp; Oyo State.</div>}
+                    </div>
+                    <div className="grid2">
+                      <div className="field">
+                        <label>Meter Number</label>
+                        <input className="input" required value={meter} onChange={(e) => { setMeter(e.target.value); setMeterCustomer(""); }} placeholder="11 digits" inputMode="numeric" />
+                      </div>
+                      <div className="field">
+                        <label>Meter Type</label>
+                        <select className="input" value={meterType} onChange={(e) => { setMeterType(e.target.value as "prepaid" | "postpaid"); setMeterCustomer(""); }}>
+                          <option value="prepaid">Prepaid (token)</option>
+                          <option value="postpaid">Postpaid (bill payment)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <button type="button" className="btn ghost sm" disabled={busy === "verify"} onClick={() => verify(disco.serviceId, meter, setMeterCustomer, meterType)} style={{ marginBottom: 12 }}>
+                      {busy === "verify" ? <><Spinner size={15} /> Verifying</> : "Verify Meter"}
+                    </button>
+                    {meterCustomer && <div className="small" style={{ color: "var(--green-700)", fontWeight: 700, marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}><IconCheck size={15} /> {meterCustomer}</div>}
+                    <div className="field" style={{ marginBottom: 0 }}>
+                      <label>Amount (₦)</label>
+                      <input className="input" required type="number" min={100} value={elecAmount} onChange={(e) => setElecAmount(e.target.value)} />
+                    </div>
+                    <div className="amt-grid" style={{ marginTop: 12 }}>
+                      {[500, 1000, 2000, 5000, 10000, 20000].map((a) => (
+                        <button type="button" key={a} className={`amt-tile${Number(elecAmount) === a ? " selected" : ""}`} onClick={() => setElecAmount(String(a))}>{formatNgn(a)}</button>
+                      ))}
+                    </div>
+                    <div className="field">
+                      <label>Phone Number (token receipt)</label>
+                      <input className="input" required value={elecPhone} onChange={(e) => setElecPhone(e.target.value)} placeholder="0803…" inputMode="tel" />
+                    </div>
+                    <div className="summary-row total"><span>Total</span><span>{formatNgn(Number(elecAmount || 0))}</span></div>
+                    <button className="btn block" disabled={busy === "electricity"} style={{ marginTop: 12 }}>{busy === "electricity" ? <><Spinner size={16} /> Processing…</> : meterType === "prepaid" ? "Buy Electricity Token" : "Pay Electricity Bill"}</button>
+                  </form>
+                )}
+
+                {tab === "exam" && (
+                  <form onSubmit={(e) => { e.preventDefault(); if (!selectedExamPlan) { flashError(`${exam.label} is not available from VTPass right now.`); return; } if (examId === "jamb" && jambVerifiedFor !== `${jambCode}|${selectedExamPlan.code}`) { flashError("Verify the JAMB Profile Code first — tap “Verify Profile Code” to confirm the candidate name."); return; } if (!checkBalance(selectedExamPlan.amount)) return; buy({ serviceID: exam.serviceId, phone: examId === "jamb" ? examPhone : examRef.trim(), amount: selectedExamPlan.amount, variation_code: selectedExamPlan.code, billersCode: examId === "jamb" ? jambCode : examRef.trim() }, "exam", `Exam PIN — ${exam.label} (${examRef.trim()})`, examRef.trim(), exam.label); }}>
+                    <h3 className="tpl-card-title" style={{ marginBottom: 14 }}>Buy Exam PIN</h3>
+                    <div className="field">
+                      <label>Exam Body</label>
+                      <select className="input" value={examId} onChange={(e) => setExamId(e.target.value)}>
+                        {EXAMS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                      </select>
+                      <div className="hint">{exam.hint}</div>
+                    </div>
+                    {examPlansSource === "live" && selectedExamPlan ? (
+                      examPlans.length > 1 ? (
+                        <div className="field">
+                          <label>{exam.label} PIN Type</label>
+                          <select className="input" value={selectedExamPlan.code} onChange={(e) => { setExamPlanCode(e.target.value); setJambCandidate(""); setJambVerifiedFor(""); }}>
+                            {examPlans.map((p) => <option key={p.code} value={p.code}>{p.name} — {formatNgn(p.amount)}</option>)}
+                          </select>
+                        </div>
+                      ) : (
+                        <div className="summary-row"><span>Selected PIN</span><span>{selectedExamPlan.name} — {formatNgn(selectedExamPlan.amount)}</span></div>
+                      )
+                    ) : examPlansSource === "catalogue" ? (
+                      <div className="alert error">{exam.label} is not available from VTPass right now. Please choose WAEC or JAMB.</div>
+                    ) : (
+                      <LoadingRow label={`Loading ${exam.label} PIN options`} />
+                    )}
+                    <div className="field">
+                      <label>{examId === "jamb" ? "JAMB Profile ID" : "Phone Number to deliver PIN to"}</label>
+                      <input className="input" required value={examRef} onChange={(e) => { const v = e.target.value; setExamRef(v); if (jambVerifiedFor.split("|")[0] !== v.trim()) { setJambCandidate(""); setJambVerifiedFor(""); } }} placeholder={examId === "jamb" ? "e.g. 1234567890AB" : "0803…"} />
+                      {examId === "jamb" && (
+                        <div style={{ marginTop: 10 }}>
+                          <button type="button" className="btn ghost" disabled={busy === "verify" || !examRef.trim() || !selectedExamPlan} onClick={verifyJamb}>{busy === "verify" ? <><Spinner size={15} /> Verifying</> : "Verify Profile Code"}</button>
+                          {jambCandidate && jambVerifiedFor.startsWith(`${jambCode}|`) ? (
+                            <div className="verified-note" style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10 }}><IconCheck size={15} /> Candidate: {jambCandidate}</div>
+                          ) : (
+                            <p className="hint" style={{ marginTop: 8 }}>Tap “Verify Profile Code” to confirm the candidate name before buying.</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {examId === "jamb" && (
+                      <div className="field">
+                        <label>Phone Number</label>
+                        <input className="input" required value={examPhone} onChange={(e) => setExamPhone(e.target.value)} placeholder="0803…" inputMode="tel" />
+                      </div>
+                    )}
+                    <div className="summary-row total"><span>Total</span><span>{selectedExamPlan ? formatNgn(selectedExamPlan.amount) : "Unavailable"}</span></div>
+                    <button className="btn block" disabled={busy === "exam" || !selectedExamPlan} style={{ marginTop: 12 }}>{busy === "exam" ? <><Spinner size={16} /> Processing…</> : `Buy ${exam.label} PIN`}</button>
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {view === "wallet" && (
+          <>
+            {buyHead("Wallet", "Fund & balance")}
+            {alerts}
+            {walletCard(false)}
+            <div style={{ height: 16 }} />
+            <div className="sheet-card" style={{ maxWidth: 680, margin: "0 auto" }}>
+              <h3 style={{ fontSize: "1.05rem", marginBottom: 6 }}>Fund Wallet</h3>
+              <p className="muted small" style={{ marginBottom: 16 }}>
+                {health.paystackLive
+                  ? "Pay securely with Paystack — card or bank transfer. Minimum ₦100. Credited instantly."
+                  : "Pay securely with Paystack — card or bank transfer. Minimum ₦100. (Paystack is not configured on the server yet.)"}
+              </p>
+              <div className="method-row selected">
+                <div className="method-ico" style={{ background: "#00a85b" }}>PS</div>
+                <div className="method-main">
+                  <b>Paystack</b>
+                  <span>Card / bank transfer · credited instantly</span>
+                </div>
+                <span style={{ color: "var(--green-700)", display: "inline-flex" }}><IconCheck size={18} /></span>
+              </div>
+              <div className="field" style={{ marginTop: 14 }}>
+                <label>Amount (₦)</label>
+                <input className="input" type="number" min={100} value={fundAmount} onChange={(e) => setFundAmount(e.target.value)} />
+              </div>
+              <div className="quick-amounts">{[100, 500, 1000, 2000, 5000, 10000].map((a) => <button type="button" key={a} onClick={() => setFundAmount(String(a))}>₦{a.toLocaleString()}</button>)}</div>
+              <button className="btn block" disabled={busy === "fund"} onClick={fundWallet}>
+                {busy === "fund" ? <><Spinner size={16} /> Processing…</> : "Fund with Paystack"}
+              </button>
+              <p className="small muted" style={{ marginTop: 11 }}>Current balance: <b>{formatNgn(balance)}</b></p>
+            </div>
+            <div style={{ height: 14 }} />
+            <button type="button" className="list-row" onClick={() => goView("history")}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}><IconReceipt size={17} /> Transaction history</span><span className="v">{txs.length} record{txs.length === 1 ? "" : "s"} ›</span>
+            </button>
+          </>
+        )}
+
+        {view === "history" && (
+          <>
+            {buyHead("Transactions", `${txs.length} record${txs.length === 1 ? "" : "s"}`)}
+            {alerts}
+            <div style={{ position: "relative", marginBottom: 14, maxWidth: 820, marginLeft: "auto", marginRight: "auto" }}>
+              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#7d99a5", display: "inline-flex" }}><IconSearch size={16} /></span>
+              <input className="input" style={{ paddingLeft: 42 }} placeholder="Search by service, reference or number…" value={historyQuery} onChange={(e) => setHistoryQuery(e.target.value)} />
+            </div>
+            <div className="tx-list" style={{ maxWidth: 820 }}>
+              {filteredTxs.length === 0 ? (
+                <div className="empty">{txs.length === 0 ? "No transactions yet. Your purchases, funding and refunds will appear here." : "No transactions match your search."}</div>
+              ) : (
+                filteredTxs.map(txRow)
+              )}
+            </div>
+          </>
+        )}
+
+        {view === "more" && (
+          <>
+            {buyHead("Profile", "Settings & account")}
+            {alerts}
+            <div className="profile-card">
+              <div className="profile-ava">{initial}</div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 800, color: "#16281f", fontSize: "1.02rem" }}>{userName}</div>
+                <div className="small" style={{ color: "#5d6f66" }}>{userEmail}</div>
+              </div>
+            </div>
+
+            <div className="prof-sec">Account</div>
+            <div className="prof-group">
+              <button type="button" className="prof-row" onClick={() => openProfSheet("details")}>
+                <span className="prof-ico" style={{ background: "#e9f7f0", color: "#0a7a4d" }}><IconUser size={19} /></span>
+                <span className="prof-main"><b>Profile</b><span>View your account details</span></span>
+                <span className="prof-chev"><IconChevronRight size={17} /></span>
+              </button>
+              <button type="button" className="prof-row" onClick={() => openProfSheet("kyc")}>
+                <span className="prof-ico" style={{ background: "#fdf3e3", color: "#b45309" }}><IconShield size={19} /></span>
+                <span className="prof-main"><b>KYC Verification</b><span>Verify your account to unlock full access</span></span>
+                <span className="prof-chev"><IconChevronRight size={17} /></span>
+              </button>
+              <button type="button" className="prof-row" onClick={() => openProfSheet("password")}>
+                <span className="prof-ico" style={{ background: "#e8f1fe", color: "#1d4ed8" }}><IconLock size={19} /></span>
+                <span className="prof-main"><b>Change Password</b><span>Update your account password</span></span>
+                <span className="prof-chev"><IconChevronRight size={17} /></span>
+              </button>
+              <button type="button" className="prof-row" onClick={() => openProfSheet("pin")}>
+                <span className="prof-ico" style={{ background: "#f1eafd", color: "#6d28d9" }}><IconKey size={19} /></span>
+                <span className="prof-main"><b>Change PIN</b><span>Update your transaction PIN</span></span>
+                <span className="prof-chev"><IconChevronRight size={17} /></span>
+              </button>
+              <button type="button" className="prof-row" onClick={() => openProfSheet("payout")}>
+                <span className="prof-ico" style={{ background: "#e6f7f4", color: "#0f766e" }}><IconBank size={19} /></span>
+                <span className="prof-main"><b>Payout Account</b><span>Manage your withdrawal bank account</span></span>
+                <span className="prof-chev"><IconChevronRight size={17} /></span>
+              </button>
+            </div>
+
+            <div className="prof-sec">Support</div>
+            <div className="prof-group">
+              <button type="button" className="prof-row" onClick={() => openProfSheet("support")}>
+                <span className="prof-ico" style={{ background: "#e6f7f4", color: "#0f766e" }}><IconChat size={19} /></span>
+                <span className="prof-main"><b>Contact Support</b><span>WhatsApp, Community &amp; Live Chat</span></span>
+                <span className="prof-chev"><IconChevronRight size={17} /></span>
+              </button>
+              <a className="prof-row" href="/faq" style={{ textDecoration: "none" }}>
+                <span className="prof-ico" style={{ background: "#eef3f0", color: "#435359" }}><IconHelp size={19} /></span>
+                <span className="prof-main"><b>FAQs</b><span>Frequently asked questions</span></span>
+                <span className="prof-chev"><IconChevronRight size={17} /></span>
+              </a>
+              <a className="prof-row" href="/terms" target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+                <span className="prof-ico" style={{ background: "#eef2f7", color: "#475569" }}><IconFileText size={19} /></span>
+                <span className="prof-main"><b>Terms &amp; Conditions</b><span>Read our terms of service</span></span>
+                <span className="prof-chev"><IconChevronRight size={17} /></span>
+              </a>
+            </div>
+
+            <div className="prof-sec">Developer</div>
+            <div className="prof-group">
+              <button type="button" className="prof-row" onClick={() => openProfSheet("api")}>
+                <span className="prof-ico" style={{ background: "#eef2ff", color: "#3730a3" }}><IconCode size={19} /></span>
+                <span className="prof-main"><b>API &amp; Integrations</b><span>Manage your API access</span></span>
+                <span className="prof-chev"><IconChevronRight size={17} /></span>
+              </button>
+              {isAdminUser && (
+                <a className="prof-row" href="/admin" style={{ textDecoration: "none" }}>
+                  <span className="prof-ico" style={{ background: "#e5f6ec", color: "#067647" }}><IconShield size={19} /></span>
+                  <span className="prof-main"><b>Admin Panel</b><span>Users, wallets, providers &amp; support</span></span>
+                  <span className="prof-chev"><IconChevronRight size={17} /></span>
+                </a>
+              )}
+            </div>
+
+            <button type="button" className="prof-logout" onClick={logout}><IconLogout size={17} /> Logout</button>
+            <p className="small" style={{ textAlign: "center", color: "#7d99a5", marginTop: 14 }}>
+              {SITE_NAME} · Vending via VTPass · Funding via Paystack
+            </p>
+          </>
+        )}
+      </div>
+
+      {/* bottom tab bar — MZ style */}
+      <nav className="tabbar">
+        <button type="button" className={navActive.home ? "active" : ""} onClick={() => goView("home")}><IconHome size={19} />Home</button>
+        <button type="button" className={navActive.wallet ? "active" : ""} onClick={() => goView("wallet")}><IconWallet size={19} />Wallet</button>
+        <button type="button" className={navActive.history ? "active" : ""} onClick={() => goView("history")}><IconList size={19} />History</button>
+        <button type="button" className={navActive.profile ? "active" : ""} onClick={() => goView("more")}><IconUser size={19} />Profile</button>
+      </nav>
+
+      {/* profile action sheets */}
+      {profSheet === "details" && profSheetShell("Profile Details", (
+        <>
+          <div className="summary-row"><span>Full name</span><span>{userName}</span></div>
+          <div className="summary-row"><span>Username</span><span>{userUsername || "—"}</span></div>
+          <div className="summary-row"><span>Email</span><span>{userEmail}</span></div>
+          <div className="summary-row"><span>Phone</span><span>{userPhone || "—"}</span></div>
+          <div className="summary-row"><span>Address</span><span>{userAddress || "—"}</span></div>
+          <div className="summary-row"><span>Wallet balance</span><span>{formatNgn(balance)}</span></div>
+          <div className="summary-row"><span>Account ID</span><span style={{ fontFamily: "monospace", fontSize: ".72rem" }}>{userId}</span></div>
+          <button type="button" className="btn block" style={{ marginTop: 14 }} onClick={() => setProfSheet(null)}>Done</button>
+        </>
+      ))}
+      {profSheet === "kyc" && profSheetShell("KYC Verification", (
+        <>
+          {kycError && <div className="alert error">{kycError}</div>}
+          {kycNotice && <div className="alert success">{kycNotice}</div>}
+          {kycLoading ? (
+            <LoadingRow label="Loading your KYC status" />
+          ) : (
+            <>
+              <div className="summary-row"><span>Verification status</span><span>{kycRecord ? (kycRecord.status === "verified" ? "Verified" : kycRecord.status === "rejected" ? "Rejected" : "Pending review") : "Not submitted"}</span></div>
+              {kycRecord && (
+                <>
+                  <div className="summary-row"><span>Submitted ID</span><span>{kycRecord.id_type.toUpperCase()} •••{kycRecord.id_last4}</span></div>
+                  <div className="summary-row"><span>Legal name</span><span>{kycRecord.legal_name}</span></div>
+                  {kycRecord.review_note && <div className="summary-row"><span>Review note</span><span>{kycRecord.review_note}</span></div>}
+                </>
+              )}
+              {kycRecord?.status === "verified" ? (
+                <p className="muted small" style={{ lineHeight: 1.65, marginTop: 10 }}>Your account identity has been verified. Your account now has full access to features that require KYC.</p>
+              ) : (
+                <form onSubmit={submitKyc} style={{ marginTop: 12 }}>
+                  <p className="muted small" style={{ lineHeight: 1.65, marginBottom: 10 }}>
+                    {kycRecord?.status === "rejected"
+                      ? "Your previous submission was rejected. Correct the details below and resubmit."
+                      : kycRecord
+                        ? "Your KYC is pending review. You can still update the details below while it is pending."
+                        : "Submit your BVN or NIN to verify your account and unlock full access."}
+                  </p>
+                  <div className="field">
+                    <label>Legal Full Name</label>
+                    <input className="input" required value={kycLegalName} onChange={(e) => setKycLegalName(e.target.value)} placeholder="As on your BVN/NIN" autoComplete="name" />
+                  </div>
+                  <div className="field">
+                    <label>Date of Birth</label>
+                    <input className="input" required type="date" value={kycDob} onChange={(e) => setKycDob(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label>Verification ID Type</label>
+                    <select className="input" value={kycIdType} onChange={(e) => setKycIdType(e.target.value === "nin" ? "nin" : "bvn")}>
+                      <option value="bvn">BVN</option>
+                      <option value="nin">NIN</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label>{kycIdType === "bvn" ? "BVN" : "NIN"}</label>
+                    <input className="input" required={!kycRecord} inputMode="numeric" maxLength={11} value={kycIdNumber} onChange={(e) => setKycIdNumber(e.target.value.replace(/\D/g, ""))} placeholder={kycRecord ? `Leave blank to keep •••${kycRecord.id_last4}` : "Enter 11-digit number"} />
+                    <div className="hint">11 digits. We only show the last 4 digits back to you.</div>
+                  </div>
+                  <button className="btn block" disabled={kycBusy}>{kycBusy ? <><Spinner size={16} /> Submitting…</> : kycRecord ? "Update & Resubmit KYC" : "Submit KYC"}</button>
+                </form>
+              )}
+            </>
+          )}
+        </>
+      ))}
+      {profSheet === "pin" && profSheetShell("Change PIN", (
+        <>
+          {pinError && <div className="alert error">{pinError}</div>}
+          {pinNotice && <div className="alert success">{pinNotice}</div>}
+          {pinLoading ? (
+            <LoadingRow label="Loading PIN status" />
+          ) : pinLocked ? (
+            <div style={{ textAlign: "center", padding: "8px 4px 2px" }}>
+              <div style={{ color: "#b6c4bc", display: "flex", justifyContent: "center", marginBottom: 10 }}><IconLock size={38} /></div>
+              <p className="muted small" style={{ lineHeight: 1.65 }}>Your transaction PIN is temporarily locked after too many incorrect attempts. Please wait a few minutes and try again.</p>
+              <button type="button" className="btn ghost block" style={{ marginTop: 14 }} onClick={() => setProfSheet(null)}>Got it</button>
+            </div>
+          ) : (
+            <form onSubmit={submitPin}>
+              <p className="muted small" style={{ lineHeight: 1.65, marginBottom: 12 }}>
+                {pinHas ? "Enter your current PIN, then choose a new 4-digit transaction PIN." : "Create a 4-digit transaction PIN for extra protection on your wallet."}
+              </p>
+              {pinHas && (
+                <div className="field">
+                  <label>Current PIN</label>
+                  <input className="input" required inputMode="numeric" maxLength={4} type="password" value={pinCurrent} onChange={(e) => setPinCurrent(e.target.value.replace(/\D/g, ""))} placeholder="Current 4-digit PIN" autoComplete="current-password" />
+                </div>
+              )}
+              <div className="field">
+                <label>{pinHas ? "New PIN" : "Create PIN"}</label>
+                <input className="input" required inputMode="numeric" maxLength={4} type="password" value={pinNew} onChange={(e) => setPinNew(e.target.value.replace(/\D/g, ""))} placeholder="4-digit PIN" autoComplete="new-password" />
+                <div className="hint">Exactly 4 digits. Do not share it with anyone.</div>
+              </div>
+              <div className="field">
+                <label>Confirm PIN</label>
+                <input className="input" required inputMode="numeric" maxLength={4} type="password" value={pinConfirm} onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, ""))} placeholder="Confirm 4-digit PIN" autoComplete="new-password" />
+              </div>
+              <button className="btn block" disabled={pinBusy}>{pinBusy ? <><Spinner size={16} /> Saving…</> : pinHas ? "Update PIN" : "Create PIN"}</button>
+            </form>
+          )}
+        </>
+      ))}
+      {profSheet === "payout" && profSheetShell("Payout Account", (
+        <>
+          {payoutError && <div className="alert error">{payoutError}</div>}
+          {payoutNotice && <div className="alert success">{payoutNotice}</div>}
+          {payoutLoading ? (
+            <LoadingRow label="Loading saved bank accounts" />
+          ) : payoutAccounts.length === 0 ? (
+            <p className="muted small" style={{ marginBottom: 12 }}>No payout account saved yet. Add the bank account you want withdrawals paid into.</p>
+          ) : (
+            <div>
+              {payoutAccounts.map((acc) => (
+                <div key={acc.id} className="list-row" style={{ alignItems: "flex-start" }}>
+                  <span style={{ minWidth: 0 }}>
+                    <b style={{ display: "block" }}>{acc.bank_name}</b>
+                    <span className="small muted">{acc.account_number} · {acc.account_name}{acc.is_default ? " · Default" : ""}</span>
+                  </span>
+                  <span style={{ display: "flex", gap: 6, flexShrink: 0, flexWrap: "wrap" }}>
+                    {!acc.is_default && <button type="button" className="btn ghost sm" onClick={() => setDefaultPayout(acc)}>Default</button>}
+                    <button type="button" className="btn ghost sm" onClick={() => editPayout(acc)}>Edit</button>
+                    <button type="button" className="btn ghost sm" onClick={() => deletePayoutAccount(acc)}>Delete</button>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          <form onSubmit={submitPayout} style={{ marginTop: 14 }}>
+            <h3 style={{ fontSize: "1rem", marginBottom: 8 }}>{payoutEditId ? "Edit payout account" : "Add payout account"}</h3>
+            <div className="field">
+              <label>Bank</label>
+              <select className="input" value={payoutBankCode} onChange={(e) => setPayoutBankCode(e.target.value)}>
+                {NIGERIAN_BANKS.map((b) => (
+                  <option key={b.code} value={b.code}>{b.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label>Account Number</label>
+              <input className="input" required inputMode="numeric" maxLength={10} value={payoutAccountNumber} onChange={(e) => setPayoutAccountNumber(e.target.value.replace(/\D/g, ""))} placeholder="10-digit account number" />
+            </div>
+            <div className="field">
+              <label>Account Name</label>
+              <input className="input" required value={payoutAccountName} onChange={(e) => setPayoutAccountName(e.target.value)} placeholder="Name on the bank account" />
+            </div>
+            <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: ".9rem", margin: "4px 0 12px" }}>
+              <input type="checkbox" checked={payoutIsDefault} onChange={(e) => setPayoutIsDefault(e.target.checked)} /> Set as default payout account
+            </label>
+            <button className="btn block" disabled={payoutBusy}>{payoutBusy ? <><Spinner size={16} /> Saving…</> : payoutEditId ? "Save Changes" : "Save Payout Account"}</button>
+            {payoutEditId && (
+              <button type="button" className="btn ghost block" style={{ marginTop: 8 }} onClick={resetPayoutForm}>Cancel Edit</button>
+            )}
+          </form>
+        </>
+      ))}
+      {profSheet === "api" && profSheetShell("API & Integrations", (
+        <>
+          {apiError && <div className="alert error">{apiError}</div>}
+          {apiNotice && <div className="alert success">{apiNotice}</div>}
+          {createdApiKey && (
+            <div style={{ background: "#eef8f2", border: "1px solid #bfe3cf", borderRadius: 12, padding: 12, marginBottom: 12 }}>
+              <div style={{ fontWeight: 800, marginBottom: 6 }}>Copy your new API key now</div>
+              <div style={{ fontFamily: "monospace", fontSize: ".78rem", overflowWrap: "anywhere" }}>{createdApiKey}</div>
+              <p className="small muted" style={{ marginTop: 6 }}>This secret is shown only once. Store it in your server environment — never expose it in browser/frontend code.</p>
+              <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={copyCreatedApiKey}>Copy API Key</button>
+            </div>
+          )}
+          <form onSubmit={createApiKey}>
+            <div className="field">
+              <label>Key Name</label>
+              <input className="input" value={apiKeyName} onChange={(e) => setApiKeyName(e.target.value)} placeholder="e.g. My Website Backend" />
+            </div>
+            <button className="btn block" disabled={apiBusy}>{apiBusy ? <><Spinner size={16} /> Creating…</> : "Create API Key"}</button>
+          </form>
+          <div style={{ marginTop: 16 }}>
+            <div style={{ fontWeight: 800, marginBottom: 8 }}>Your API keys</div>
+            {apiLoading ? (
+              <LoadingRow label="Loading API keys" />
+            ) : apiKeys.length === 0 ? (
+              <p className="muted small">No API keys yet. Create one to start integrating.</p>
+            ) : (
+              apiKeys.map((k) => (
+                <div key={k.id} className="list-row" style={{ alignItems: "flex-start" }}>
+                  <span style={{ minWidth: 0 }}>
+                    <b style={{ display: "block" }}>{k.name}</b>
+                    <span className="small muted">{k.prefix}••• · Created {new Date(k.createdAt).toLocaleDateString("en-NG")}</span>
+                    <span className="small muted" style={{ display: "block" }}>{k.revokedAt ? "Revoked" : `Active${k.lastUsedAt ? ` · Last used ${new Date(k.lastUsedAt).toLocaleDateString("en-NG")}` : ""}`}</span>
+                  </span>
+                  {!k.revokedAt && <button type="button" className="btn ghost sm" onClick={() => revokeApiKey(k.id)}>Revoke</button>}
+                </div>
+              ))
+            )}
+          </div>
+          <div style={{ background: "#f7faf8", border: "1px solid var(--line)", borderRadius: 12, padding: 12, marginTop: 14 }}>
+            <div style={{ fontWeight: 800, marginBottom: 6 }}>Example: check wallet balance</div>
+            <code style={{ fontSize: ".78rem", overflowWrap: "anywhere" }}>GET /api/v1/wallet</code>
+            <p className="small muted" style={{ marginTop: 6 }}>Send the <code>x-api-key</code> header with your secret key from your server. Never put it in frontend/browser code.</p>
+          </div>
+        </>
+      ))}
+      {profSheet === "password" && profSheetShell("Change Password", (
+        <form onSubmit={changePassword}>
+          {profError && <div className="alert error">{profError}</div>}
+          {profNotice && <div className="alert success">{profNotice}</div>}
+          <div className="field">
+            <label>New Password</label>
+            <div className="pw-wrap">
+              <input className="input" required minLength={8} type={profShowPw ? "text" : "password"} value={profNewPw} onChange={(e) => setProfNewPw(e.target.value)} placeholder="Enter new password" autoComplete="new-password" />
+              <button type="button" className="pw-eye" onClick={() => setProfShowPw((v) => !v)} aria-label="Show or hide password">{profShowPw ? <IconEyeOff size={19} /> : <IconEye size={19} />}</button>
+            </div>
+          </div>
+          <div className="field">
+            <label>Confirm New Password</label>
+            <div className="pw-wrap">
+              <input className="input" required minLength={8} type={profShowConfirm ? "text" : "password"} value={profConfirmPw} onChange={(e) => setProfConfirmPw(e.target.value)} placeholder="Confirm new password" autoComplete="new-password" />
+              <button type="button" className="pw-eye" onClick={() => setProfShowConfirm((v) => !v)} aria-label="Show or hide password">{profShowConfirm ? <IconEyeOff size={19} /> : <IconEye size={19} />}</button>
+            </div>
+            <div className="hint">Minimum 8 characters (e.g. musa1234)</div>
+          </div>
+          <button className="btn block" disabled={profBusy}>{profBusy ? <><Spinner size={16} /> Updating…</> : "Update Password"}</button>
+        </form>
+      ))}
+      {profSheet === "support" && profSheetShell("Contact Support", (
+        <>
+          {supportError && <div className="alert error">{supportError}</div>}
+          {supportNotice && <div className="alert success">{supportNotice}</div>}
+          <p className="muted small" style={{ marginBottom: 12 }}>Send us a message below and we will reply on your ticket. You can also use these channels if they are set up:</p>
+          {supportWhatsApp ? (
+            <a className="list-row" href={`https://wa.me/${supportWhatsApp}`} target="_blank" rel="noreferrer">
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}><IconChat size={17} /> WhatsApp</span><span className="v">Chat ›</span>
+            </a>
+          ) : (
+            <div className="list-row" style={{ opacity: 0.6 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}><IconChat size={17} /> WhatsApp</span><span className="v">Not set up yet</span>
+            </div>
+          )}
+          {supportCommunity ? (
+            <a className="list-row" href={supportCommunity} target="_blank" rel="noreferrer">
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}><IconChat size={17} /> Community</span><span className="v">Open ›</span>
+            </a>
+          ) : (
+            <div className="list-row" style={{ opacity: 0.6 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}><IconChat size={17} /> Community</span><span className="v">Not set up yet</span>
+            </div>
+          )}
+          <form onSubmit={submitSupport} style={{ marginTop: 14 }}>
+            <div className="field">
+              <label>Category</label>
+              <select className="input" value={supportCategory} onChange={(e) => setSupportCategory(e.target.value)}>
+                <option>General</option>
+                <option>Funding</option>
+                <option>Purchase Issue</option>
+                <option>Account</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div className="field">
+              <label>Subject</label>
+              <input className="input" required value={supportSubject} onChange={(e) => setSupportSubject(e.target.value)} placeholder="e.g. Data purchase pending" />
+            </div>
+            <div className="field">
+              <label>Message</label>
+              <textarea className="input" required rows={4} value={supportMessage} onChange={(e) => setSupportMessage(e.target.value)} placeholder="Describe the issue you need help with…" style={{ height: "auto", paddingTop: 12, resize: "vertical" }} />
+            </div>
+            <button className="btn block" disabled={supportBusy}>{supportBusy ? <><Spinner size={16} /> Sending…</> : "Send Message"}</button>
+          </form>
+          <div style={{ marginTop: 16 }}>
+            <div style={{ fontWeight: 800, marginBottom: 8 }}>Your recent tickets</div>
+            {supportLoading ? (
+              <LoadingRow label="Loading tickets" />
+            ) : supportTickets.length === 0 ? (
+              <p className="muted small">No support tickets yet.</p>
+            ) : (
+              supportTickets.map((t) => (
+                <div key={t.id} className="list-row" style={{ alignItems: "flex-start" }}>
+                  <span style={{ minWidth: 0 }}>
+                    <b style={{ display: "block" }}>{t.subject}</b>
+                    <span className="small muted">{t.category} · {new Date(t.created_at).toLocaleString("en-NG")}</span>
+                    {t.admin_reply && <span className="small" style={{ display: "block", marginTop: 4 }}><b>Support reply:</b> {t.admin_reply}</span>}
+                  </span>
+                  <span className={"badge " + (t.status === "responded" ? "completed" : t.status === "closed" ? "failed" : "pending")}>{t.status === "open" ? "Open" : t.status === "responded" ? "Responded" : "Closed"}</span>
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      ))}
+
+      {/* notifications sheet — recent wallet/purchase activity (real ledger data) */}
+      {showNotifs && (
+        <div className="modal-overlay" onClick={() => setShowNotifs(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxHeight: "82vh", overflowY: "auto" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+              <h2 style={{ fontSize: "1.15rem" }}>Notifications</h2>
+              <button type="button" className="btn ghost sm" onClick={() => setShowNotifs(false)}>Close</button>
+            </div>
+            {txs.length === 0 ? (
+              <div style={{ textAlign: "center", padding: "22px 10px 10px" }}>
+                <div style={{ color: "#b6c4bc", display: "flex", justifyContent: "center", marginBottom: 10 }}><IconBell size={36} /></div>
+                <p className="muted small">No notifications yet.<br />Updates about your purchases and wallet activity will appear here.</p>
+              </div>
+            ) : (
+              <div className="tx-list">{txs.slice(0, 10).map(txRow)}</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* insufficient-balance popup — pops up, displays, then auto-closes */}
+      {popupError && <ErrorPopup message={popupError} onClose={closePopupError} />}
+
+      {balancePopup && (
+        <div className="popup-overlay" onClick={() => setBalancePopup(null)}>
+          <div key={balancePopup.ts} className="balance-popup" role="alertdialog" aria-label={balancePopup.message} onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="balance-popup-close" aria-label="Close" onClick={() => setBalancePopup(null)}><IconX size={16} /></button>
+            <div className="balance-popup-icon"><IconWallet size={26} /></div>
+            <p className="balance-popup-msg">{balancePopup.message}</p>
+            <button type="button" className="btn block" onClick={() => { setBalancePopup(null); goView("wallet"); }}>Fund Wallet</button>
+            <div className="balance-popup-bar"><span /></div>
+          </div>
+        </div>
+      )}
+
+      {/* receipt / transaction detail bottom sheet */}
+      {receipt && (
+        <div className="modal-overlay" onClick={() => setReceipt(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ textAlign: "center", color: receipt.status === "completed" ? "var(--green-600)" : receipt.status === "pending" ? "var(--amber)" : "var(--danger)", display: "flex", justifyContent: "center" }}>
+              <IconCheckCircle size={38} />
+            </div>
+            <h2 style={{ textAlign: "center", margin: "8px 0 4px", fontSize: "1.25rem" }}>
+              {receipt.status === "completed" ? "Delivered successfully" : receipt.status === "pending" ? "Processing…" : "Transaction failed"}
+            </h2>
+            <p className="muted small" style={{ textAlign: "center" }}>{receipt.description}</p>
+            <div style={{ marginTop: 12 }}>
+              <div className="summary-row"><span>Amount</span><span>{formatNgn(receipt.amount)}</span></div>
+              <div className="summary-row"><span>Reference</span><span style={{ fontFamily: "monospace", fontSize: ".8rem" }}>{receipt.reference}</span></div>
+              <div className="summary-row"><span>Status</span><span className={`badge ${receipt.status}`}>{receipt.status}</span></div>
+              <div className="summary-row"><span>Date</span><span>{new Date(receipt.createdAt).toLocaleString("en-NG")}</span></div>
+            </div>
+            {(receipt.token || receipt.pin) && receipt.status === "completed" && (
+              <>
+                <div className="token-box">{receipt.pin || receipt.token}</div>
+                <p className="small muted" style={{ textAlign: "center" }}>
+                  {receipt.pin ? <>Your exam PIN{receipt.serial ? ` · Serial: ${receipt.serial}` : ""}. Save it now.</> : "Your prepaid electricity token. Save it now."}
+                </p>
+              </>
+            )}
+            <div style={{ display: "flex", gap: 10, marginTop: 18, flexWrap: "wrap" }}>
+              {(receipt.token || receipt.pin) && receipt.status === "completed" && (
+                <button className="btn ghost" style={{ flex: 1 }} onClick={async () => { try { await navigator.clipboard.writeText(receipt.pin || receipt.token || ""); setCopied(true); } catch { setCopied(false); } }}>
+                  {copied ? "Copied" : "Copy token / PIN"}
+                </button>
+              )}
+              {receipt.status === "pending" && (
+                <button
+                  className="btn ghost" style={{ flex: 1 }}
+                  disabled={busy === "requery-" + receipt.reference}
+                  onClick={async () => { const s = await requery(receipt); setReceipt((p) => (p ? { ...p, status: s as WalletTx["status"] } : p)); }}
+                >
+                  {busy === "requery-" + receipt.reference ? <><Spinner size={14} /> Rechecking</> : <><IconRefresh size={15} /> Recheck status</>}
+                </button>
+              )}
+              <button className="btn" style={{ flex: 1 }} onClick={() => setReceipt(null)}>Done</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+

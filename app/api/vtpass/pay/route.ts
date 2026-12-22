@@ -1,0 +1,255 @@
+// POST /api/vtpass/pay
+// Unified purchase endpoint for airtime / data / cable / electricity / exam.
+//
+// Flow mirrors the source project (transactions/services/*):
+//   validate → resolve server-side price → debit wallet → call VTPass
+//   POST /pay → mark completed, or fail + refund wallet.
+//
+// Live-only: a purchase requires a logged-in Supabase user (the wallet is
+// always the Supabase ledger) and configured VTPass keys. Unauthenticated
+// requests get 401 and an unconfigured server gets 503 — nothing is ever
+// vended without a real wallet debit.
+
+import { NextResponse, after } from "next/server";
+import { vtpassPay, vtpassConfig, resolvePlanPrice, vtpassGetVariations, vtpassVerifyMerchant } from "@/lib/vtpass";
+import {
+  mzConfig, mzVendAirtime, mzVendBill, mzVendData, mzVendCable,
+  mzBalance, mzWarnIfLowBalance, MZ_BILL_PROVIDERS,
+} from "@/lib/mztelecoms";
+import { mzMatchDataPlan, mzMatchCablePlan, mzResolveMzDataCode } from "@/lib/mz-plans";
+import { enqueueMzTopup, processMzTopups } from "@/lib/mz-topup";
+import { getUserFromRequest, debitWallet, completeTransaction, failAndRefund } from "@/lib/wallet-server";
+import { supabaseAdmin } from "@/lib/supabase";
+import type { Category } from "@/lib/catalog";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const CATEGORIES: Category[] = ["airtime", "data", "cable", "electricity", "exam"];
+const newRef = (cat: string) =>
+  `PLUG-${cat.toUpperCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+export async function POST(req: Request) {
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const category = String(body.category || "") as Category;
+  const serviceID = String(body.serviceID || "");
+  const phone = String(body.phone || "").replace(/\s+/g, "");
+  const variation_code = body.variation_code ? String(body.variation_code) : undefined;
+  const billersCode = body.billersCode ? String(body.billersCode) : undefined;
+  const meterType = body.meterType === "postpaid" ? "postpaid" : body.meterType === "prepaid" ? "prepaid" : undefined;
+  const description = String(body.description || "").slice(0, 180) || "VTU purchase";
+
+  if (!CATEGORIES.includes(category)) return NextResponse.json({ error: "Invalid category" }, { status: 400 });
+  if (!serviceID) return NextResponse.json({ error: "serviceID is required" }, { status: 400 });
+  if (!/^(?:\+234|234|0)[789][01]\d{8}$/.test(phone) && phone.replace(/\D/g, "").length < 10)
+    return NextResponse.json({ error: "Enter a valid Nigerian phone number" }, { status: 400 });
+  if (category === "electricity" && !meterType) return NextResponse.json({ error: "meterType (prepaid/postpaid) is required" }, { status: 400 });
+  if (category === "exam" && serviceID === "jamb" && !billersCode)
+    return NextResponse.json({ error: "JAMB Profile Code is required" }, { status: 400 });
+  if ((category === "cable" || category === "electricity") && !billersCode)
+    return NextResponse.json({ error: "Reference number (IUC / meter number) is required" }, { status: 400 });
+
+  // ---- Resolve the price server-side (never trust the client's amount
+  // for fixed-price plans) -------------------------------------------------
+  let chargedAmount = Number(body.amount || 0);
+  let resolvedPlanName: string | undefined;
+  let mzDirect: { mzId: string; vtCode?: string } | undefined;
+  if (category === "data" && variation_code?.startsWith("mz-")) {
+    // MZ catalogue plan selected on the website: resolve price + MZ plan ID
+    // server-side from the same display list the variations endpoint serves.
+    const vtVars = (await vtpassGetVariations(serviceID)).variations;
+    const resolved = mzResolveMzDataCode(serviceID, variation_code, vtVars);
+    if (!resolved) return NextResponse.json({ error: "Unknown plan — please refresh plans and try again" }, { status: 400 });
+    chargedAmount = resolved.amount;
+    resolvedPlanName = resolved.name;
+    mzDirect = { mzId: resolved.mzId, vtCode: resolved.vtCode };
+  } else if (category === "data" || category === "cable" || category === "exam") {
+    const plan = await resolvePlanPrice(serviceID, variation_code);
+    if (plan) { chargedAmount = plan.amount; resolvedPlanName = plan.name; }
+    else if (!chargedAmount)
+      return NextResponse.json({ error: "Unknown plan — please refresh plans and try again" }, { status: 400 });
+  }
+
+  const maxTx = Number(process.env.MAX_TX_AMOUNT_NGN || 500000);
+  if (!chargedAmount || chargedAmount < 50)
+    return NextResponse.json({ error: "Minimum purchase is ₦50" }, { status: 400 });
+  if (chargedAmount > maxTx)
+    return NextResponse.json({ error: `Maximum transaction is ₦${maxTx.toLocaleString()}` }, { status: 400 });
+
+  const reference =
+    typeof body.reference === "string" && /^[A-Za-z0-9-_]{6,64}$/.test(body.reference)
+      ? body.reference
+      : newRef(category);
+
+  // ---- Live guards: configured provider + logged-in wallet owner ----------
+  // Checked BEFORE any debit so an unconfigured deployment can never touch
+  // a customer's balance.
+  if (!vtpassConfig().live)
+    return NextResponse.json({ error: "VTPass is not configured on the server (VTPASS_API_KEY / VTPASS_SECRET_KEY)" }, { status: 503 });
+  const user = await getUserFromRequest(req);
+  if (!user || !supabaseAdmin())
+    return NextResponse.json({ error: "You must be logged in to make a purchase" }, { status: 401 });
+
+  // ---- JAMB: re-verify the Profile Code before any debit -------------------
+  // VTPass requires merchant-verify (serviceID=jamb, type=variation_code)
+  // before JAMB e-PIN payment. Re-verifying here stops a PIN being bought
+  // for an unverified or wrong Profile Code even via a direct API call.
+  if (category === "exam" && serviceID === "jamb") {
+    try {
+      const v = await vtpassVerifyMerchant(serviceID, billersCode as string, variation_code);
+      if (!v.ok)
+        return NextResponse.json({ error: "JAMB Profile Code could not be verified — check the code and try again" }, { status: 422 });
+    } catch {
+      return NextResponse.json({ error: "Could not verify the JAMB Profile Code right now — please try again shortly" }, { status: 503 });
+    }
+  }
+
+  // ---- Wallet debit (atomic; creates the pending transaction) -------------
+  const debit = await debitWallet({
+    userId: user.id,
+    amount: chargedAmount,
+    reference,
+    category,
+    description,
+    recipient: phone,
+    serviceId: serviceID,
+    variationCode: variation_code || (category === "electricity" ? meterType : undefined),
+    meta: { billersCode: billersCode || null, meterType: meterType || null },
+  });
+  if (!debit.ok) {
+    const insufficient = /insufficient|balance/i.test(debit.error || "");
+    return NextResponse.json(
+      { error: insufficient ? "Insufficient wallet balance — fund your wallet and try again" : `Wallet debit failed: ${debit.error}` },
+      { status: insufficient ? 402 : 400 }
+    );
+  }
+
+  // ---- Vend ----------------------------------------------------------------
+  try {
+    // Provider routing: MZ Telecoms is primary where it works (airtime +
+    // electricity for mapped discos; data/cable for mapped MZ plan IDs),
+    // with automatic VTpass fallback when MZ is unconfigured, under-funded,
+    // or returns a failure. A timeout is the one exception: the MZ result
+    // is then unknown, so we refund instead of risking a double delivery.
+    let outcome: any = null;
+    let mzFailure: { message: string; providerStatus: string; raw: any } | undefined;
+    if (mzConfig().live) {
+      await mzWarnIfLowBalance();
+      const mzPlanId =
+        category === "data" ? (mzDirect?.mzId ?? mzMatchDataPlan(serviceID, resolvedPlanName))
+        : category === "cable" ? mzMatchCablePlan(serviceID, resolvedPlanName)
+        : undefined;
+      const mzBillProvider = category === "electricity" ? MZ_BILL_PROVIDERS[serviceID] : undefined;
+      const mzApplicable = category === "airtime" || !!mzPlanId || !!mzBillProvider;
+      if (mzApplicable) {
+        const bal = await mzBalance();
+        if (bal !== null && bal < chargedAmount) {
+          console.warn(`[mz] skipping MZ for ${category}: balance ₦${bal} < ₦${chargedAmount} — using VTpass`);
+        } else {
+          try {
+            if (category === "airtime")
+              outcome = await mzVendAirtime({ phone, network: serviceID, amount: chargedAmount });
+            else if (category === "electricity")
+              outcome = await mzVendBill({ meter: billersCode as string, provider: mzBillProvider as string, type: meterType as string, amount: chargedAmount });
+            else if (category === "data")
+              outcome = await mzVendData({ network: serviceID.replace(/-data$/, ""), plan: mzPlanId as string, mobile: phone });
+            else if (category === "cable")
+              outcome = await mzVendCable({ cable: serviceID, plan: mzPlanId as string, iuc: billersCode as string });
+            if (outcome?.status === "completed") {
+              const mzCharged = Number(outcome.raw?.amountCharged);
+              if (Number.isFinite(mzCharged) && mzCharged > chargedAmount)
+                console.error(`[mz] LOSS RISK ${category}: MZ charged ₦${mzCharged} but customer paid ₦${chargedAmount} (ref ${reference})`);
+              // Purchase-based replenishment: queue ONLY MZ's exact charge
+              // (not the customer's whole wallet/funding amount). The cron
+              // batches these and transfers Paystack -> MZ reserved account.
+              const mzCost = Number.isFinite(mzCharged) && mzCharged > 0 ? mzCharged : chargedAmount;
+              const queued = await enqueueMzTopup({ reference, userId: user.id, amountNaira: mzCost }).catch(() => false);
+              // No ₦1,000 volume wait: attempt the replenishment transfer
+              // right after the customer response; cron remains backstop.
+              if (queued) after(async () => { await processMzTopups().catch(() => {}); });
+            }
+            if (outcome?.status !== "completed") {
+              mzFailure = { message: outcome?.message || "MZ purchase failed", providerStatus: outcome?.providerStatus || "", raw: outcome?.raw };
+              console.warn(`[mz] ${category} via MZ failed (${mzFailure.message}) — falling back to VTpass`);
+              outcome = null;
+            }
+          } catch (e: any) {
+            if (e?.name === "TimeoutError" || e?.name === "AbortError") throw e;
+            console.warn(`[mz] ${category} via MZ errored (${e?.message || e}) — falling back to VTpass`);
+            mzFailure = { message: String(e?.message || e), providerStatus: "error", raw: { error: String(e) } };
+            outcome = null;
+          }
+        }
+      }
+    }
+    if (!outcome && mzDirect && !mzDirect.vtCode) {
+      // MZ-only plan with no VTpass equivalent, and MZ could not fulfil it.
+      outcome = {
+        status: "failed",
+        providerStatus: "unavailable",
+        providerCode: "MZ_ONLY",
+        message: "This data plan is temporarily unavailable — please try again shortly",
+        raw: { mzId: mzDirect.mzId, mzAttemptFailed: mzFailure },
+      };
+    }
+    if (!outcome) {
+      outcome = await vtpassPay({
+        category,
+        serviceID,
+        phone,
+        amount: chargedAmount,
+        request_id: reference,
+        variation_code: mzDirect?.vtCode ?? variation_code,
+        billersCode,
+        meterType,
+      });
+      if (mzFailure) outcome.raw = { vtpass: outcome.raw, mzAttemptFailed: mzFailure };
+    }
+
+    if (outcome.status === "failed") {
+      await failAndRefund({
+        reference,
+        description: `${description} — failed, refunded`,
+        providerStatus: outcome.providerStatus,
+        providerResponse: outcome.raw,
+      });
+    } else {
+      await completeTransaction({
+        reference,
+        status: outcome.status,
+        description,
+        token: outcome.token || outcome.pin,
+        providerStatus: outcome.providerStatus,
+        providerResponse: outcome.raw,
+      });
+    }
+
+    return NextResponse.json({
+      ok: outcome.status !== "failed",
+      status: outcome.status,
+      reference,
+      chargedAmount,
+      message: outcome.message,
+      token: outcome.token,
+      pin: outcome.pin,
+      serial: outcome.serial,
+      providerCode: outcome.providerCode,
+      providerStatus: outcome.providerStatus,
+    });
+  } catch (e) {
+    // Unexpected vending error after debit → refund so money is never lost.
+    await failAndRefund({
+      reference,
+      description: `${description} — error, refunded`,
+      providerStatus: "error",
+      providerResponse: { error: String(e) },
+    }).catch(() => {});
+    return NextResponse.json({ error: "Provider request failed. " + String(e), reference }, { status: 502 });
+  }
+}

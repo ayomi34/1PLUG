@@ -1,0 +1,58 @@
+// GET /api/cron/recheck — scheduled by vercel.json (every 10 minutes).
+// Mirrors the source project's recheck_pending_vtu job: find purchases stuck
+// in "pending" for >10 minutes, requery VTPass, then complete or refund.
+// Protect it: set CRON_SECRET; Vercel Cron sends `Authorization: Bearer …`.
+import { NextResponse } from "next/server";
+import { vtpassRequery, vtpassConfig } from "@/lib/vtpass";
+import { supabaseAdmin } from "@/lib/supabase";
+import { completeTransaction, failAndRefund } from "@/lib/wallet-server";
+import { processMzTopups } from "@/lib/mz-topup";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const admin = supabaseAdmin();
+  if (!admin) return NextResponse.json({ skipped: "supabase_not_configured" });
+  // MZ auto top-up runs independently of VTpass rechecks.
+  const mzTopup = await processMzTopups().catch((e) => {
+    console.error("[cron] mz topup failed:", e);
+    return undefined;
+  });
+  if (!vtpassConfig().live) return NextResponse.json({ ok: true, mzTopup, skipped: "vtpass_not_configured" });
+
+  const cutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const { data: pending, error } = await admin
+    .from("wallet_transactions")
+    .select("reference")
+    .eq("status", "pending")
+    .eq("kind", "purchase")
+    .lt("created_at", cutoff)
+    .limit(50);
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  const stats = { checked: 0, completed: 0, failed: 0, still_pending: 0 };
+  for (const tx of pending || []) {
+    stats.checked++;
+    try {
+      const r = await vtpassRequery(tx.reference);
+      if (r.status === "completed") {
+        await completeTransaction({ reference: tx.reference, status: "completed", description: "Cron recheck — delivered", providerStatus: "delivered", providerResponse: r.raw });
+        stats.completed++;
+      } else if (r.status === "failed") {
+        await failAndRefund({ reference: tx.reference, description: "Cron recheck — failed, refunded", providerStatus: "failed", providerResponse: r.raw });
+        stats.failed++;
+      } else {
+        stats.still_pending++;
+      }
+    } catch {
+      stats.still_pending++;
+    }
+  }
+  return NextResponse.json({ ok: true, mzTopup, stats });
+}
