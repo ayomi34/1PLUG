@@ -222,11 +222,15 @@ export const MZ_BILL_PROVIDERS: Record<string, string> = {
 // identity fields (never photos / base64 images).
 export interface MzIdentityRecord {
   firstName?: string;
+  middleName?: string;
   lastName?: string;
   fullName?: string;
   dob?: string;
   gender?: string;
   phone?: string;
+  address?: string;
+  state?: string;
+  lga?: string;
 }
 
 export interface MzIdentityOutcome {
@@ -243,6 +247,10 @@ const IDENTITY_FIELD_PATTERNS: [keyof MzIdentityRecord, RegExp][] = [
   ["dob", /^(dob|date_?of_?birth|birth_?date)$/i],
   ["gender", /^gender$/i],
   ["phone", /^(phone|phone_?number|mobile)$/i],
+  ["middleName", /^(middle_?name|middlename|other_?names?)$/i],
+  ["address", /^address$/i],
+  ["state", /^state$/i],
+  ["lga", /^lga$/i],
 ];
 
 function extractIdentityRecord(v: any, depth = 0): MzIdentityRecord {
@@ -312,4 +320,97 @@ export function mzNamesMatch(submitted: string, record: MzIdentityRecord): boole
   if (!user.size || !rec.size) return false;
   const overlap = [...user].filter((t) => rec.has(t)).length;
   return overlap >= Math.min(user.size, rec.size) - 1 && overlap >= 1;
+}
+
+// ---- NIN slip purchase (paid ID verification, MZ-style) --------------------
+// Mirrors MZ Telecoms' own Verify NIN form (app.mztelecoms.com.ng):
+// method = BY NIN ("nin") or BY PHONE NUMBER ("pnv"), slip = logo|regular|
+// standard|premium, consent acknowledgment required. MZ's web backend answers
+// {status:true, transID, data, slip, pdf, search}; the developer API /nin/
+// currently 500s on lookups, so callers must fail+refund on !completed —
+// the purchase route does exactly that. Parsing is defensive either way.
+export interface MzNinSlipOutcome {
+  status: "completed" | "failed";
+  message: string;
+  transId?: string;
+  slip?: string;
+  /** Direct slip/PDF URL when MZ returns one (http links only). */
+  slipUrl?: string;
+  record?: MzIdentityRecord;
+  raw: any;
+}
+
+function findShortString(v: any, re: RegExp, depth = 0): string | undefined {
+  if (!v || depth > 4 || typeof v !== "object") return undefined;
+  for (const [k, val] of Object.entries(v)) {
+    if (re.test(k) && (typeof val === "string" || typeof val === "number")) {
+      const s = String(val).trim();
+      if (s && s.length <= 300) return s;
+    }
+  }
+  for (const val of Object.values(v)) {
+    const hit = findShortString(val, re, depth + 1);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+export async function mzVerifyNinSlip(input: {
+  idNumber: string;
+  method: "nin" | "pnv";
+  slipMzValue: string;
+}): Promise<MzNinSlipOutcome> {
+  let status = 0;
+  let data: any = null;
+  try {
+    const res = await fetch(`${mzBaseUrl()}/nin/`, {
+      method: "POST",
+      headers: mzHeaders(),
+      body: JSON.stringify({
+        nin: input.idNumber,
+        idNumber: input.idNumber,
+        ...(input.method === "pnv" ? { phone: input.idNumber } : {}),
+        network: input.method,
+        slip: input.slipMzValue,
+        consent: true,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(45000),
+    });
+    status = res.status;
+    const text = await res.text();
+    try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+  } catch (e: any) {
+    return { status: "failed", message: e?.message || "MZ NIN verification request failed", raw: null };
+  }
+  // MZ may debit the float for a check whether it passes or fails.
+  mzInvalidateBalanceCache();
+  if (status < 200 || status >= 300) {
+    return { status: "failed", message: `NIN verification is unavailable right now (MZ error ${status}). Please try again later.`, raw: data };
+  }
+  const record = extractIdentityRecord(data);
+  const hasRecord = !!(record.firstName || record.lastName || record.fullName || record.address);
+  const explicitOk = data?.status === true || data?.status === "true" || data?.status === "success";
+  const msg = String(data?.message || data?.msg || data?.response || "");
+  if (!explicitOk && !hasRecord) {
+    return { status: "failed", message: msg || "NIN verification failed — no record returned", raw: data };
+  }
+  const transId = findShortString(data, /^(transid|trans_id|transactionid|transaction_id|reportid|report_id)$/i);
+  const slip = findShortString(data, /^slip$/i);
+  let slipUrl = findShortString(data, /^(slip_?url|pdf_?url|pdf|url|link)$/i);
+  if (slipUrl && !/^https?:\/\//i.test(slipUrl)) slipUrl = undefined;
+  if (!slipUrl && slip && transId) {
+    // Same printable-slip URL MZ's own web app builds after a verification:
+    // https://app.mztelecoms.com.ng/slips/nin/<slip>/?reportID=<transID>
+    slipUrl = `https://app.mztelecoms.com.ng/slips/nin/${encodeURIComponent(slip)}/?reportID=${encodeURIComponent(transId)}`;
+  }
+  return {
+    status: "completed",
+    message: msg || "NIN verified successfully",
+    transId,
+    slip,
+    slipUrl,
+    record: hasRecord ? record : undefined,
+    raw: data,
+  };
 }

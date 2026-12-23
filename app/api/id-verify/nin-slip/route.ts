@@ -1,0 +1,152 @@
+// POST /api/id-verify/nin-slip — paid NIN slip purchase (MZ-style ID Verify).
+// Body: { method: "nin"|"pnv", slipType: "information"|"regular"|"standard"|"premium",
+//         idNumber, consent: true }
+// Flow mirrors /api/vtpass/pay: validate → server-side sell price → wallet
+// debit (pending tx) → MZ Telecoms /nin/ check → complete, or fail + refund.
+// MZ currently 500s on lookups, so until MZ fixes that every purchase safely
+// fails with a full refund — no customer can lose money on this service.
+import { NextResponse } from "next/server";
+import { getUserFromRequest, debitWallet, completeTransaction, failAndRefund } from "@/lib/wallet-server";
+import { mzConfig, mzBalance, mzVerifyNinSlip } from "@/lib/mztelecoms";
+import { ninSlipOption, ninSlipSellPrice, type NinSlipType, type NinVerifyMethod } from "@/lib/id-slip";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const newRef = (cat: string) =>
+  `PLUG-${cat.toUpperCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+export async function POST(req: Request) {
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const method: NinVerifyMethod = body.method === "pnv" ? "pnv" : body.method === "nin" ? "nin" : "" as NinVerifyMethod;
+  const slipType = String(body.slipType || "") as NinSlipType;
+  const option = ninSlipOption(slipType);
+  const idNumber = String(body.idNumber || "").replace(/\D/g, "");
+
+  if (body.consent !== true) {
+    return NextResponse.json(
+      { error: "Please acknowledge that you have gotten consent from the data subject to use their data for verification purposes on our platform." },
+      { status: 400 }
+    );
+  }
+  if (!method) return NextResponse.json({ error: "Select a verification method — By NIN or By Phone Number." }, { status: 400 });
+  if (!option) return NextResponse.json({ error: "Select a slip type." }, { status: 400 });
+  if (method === "nin" && !/^\d{11}$/.test(idNumber)) {
+    return NextResponse.json({ error: "Enter a valid 11-digit NIN." }, { status: 400 });
+  }
+  if (method === "pnv" && !/^0[789][01]\d{8}$/.test(idNumber)) {
+    return NextResponse.json({ error: "Enter a valid phone number linked to the NIN." }, { status: 400 });
+  }
+
+  const user = await getUserFromRequest(req);
+  if (!user) return NextResponse.json({ error: "You must be logged in to make a purchase" }, { status: 401 });
+  if (!mzConfig().live) {
+    return NextResponse.json({ error: "ID verification is not configured on the server yet." }, { status: 503 });
+  }
+
+  const price = ninSlipSellPrice(slipType);
+  const maxTx = Number(process.env.MAX_TX_AMOUNT_NGN || 500000);
+  if (price > maxTx) return NextResponse.json({ error: `Maximum transaction is ₦${maxTx.toLocaleString()}` }, { status: 400 });
+
+  const reference = newRef("ninslip");
+  const last4 = idNumber.slice(-4);
+  const methodLabel = method === "nin" ? "NIN" : "Phone";
+  const description = `NIN ${option.label} via ${methodLabel} — •••${last4}`.slice(0, 180);
+
+  // ---- Wallet debit (atomic; creates the pending transaction) -------------
+  const debit = await debitWallet({
+    userId: user.id,
+    amount: price,
+    reference,
+    category: "nin-slip",
+    description,
+    recipient: `•••${last4}`,
+    serviceId: "nin-slip",
+    variationCode: slipType,
+    meta: { method, slipType },
+  });
+  if (!debit.ok) {
+    const insufficient = /insufficient|balance/i.test(debit.error || "");
+    return NextResponse.json(
+      { error: insufficient ? `Insufficient wallet balance — fund your wallet and try again (${option.label} is ₦${price.toLocaleString()})` : `Wallet debit failed: ${debit.error}`, reference },
+      { status: insufficient ? 402 : 400 }
+    );
+  }
+
+  try {
+    // MZ float guard: a lookup is charged by MZ per slip type, so don't even
+    // attempt it when the float clearly can't cover the sell price.
+    const bal = await mzBalance();
+    if (bal !== null && bal < price) {
+      await failAndRefund({
+        reference,
+        description: `${description} — failed, refunded`,
+        providerStatus: "mz_low_balance",
+        providerResponse: { mzBalance: bal, price },
+      });
+      return NextResponse.json(
+        { error: "NIN verification is temporarily unavailable right now. Your payment has been refunded.", reference },
+        { status: 422 }
+      );
+    }
+
+    const outcome = await mzVerifyNinSlip({ idNumber, method, slipMzValue: option.mzValue });
+
+    if (outcome.status !== "completed") {
+      await failAndRefund({
+        reference,
+        description: `${description} — failed, refunded`,
+        providerStatus: "failed",
+        providerResponse: { message: outcome.message },
+      });
+      return NextResponse.json(
+        { error: `${outcome.message} Your payment was refunded.`, reference },
+        { status: 422 }
+      );
+    }
+
+    const providerResponse = {
+      transId: outcome.transId || null,
+      slip: outcome.slip || null,
+      slipUrl: outcome.slipUrl || null,
+      record: outcome.record || null,
+      message: outcome.message,
+    };
+    await completeTransaction({
+      reference,
+      status: "completed",
+      description,
+      token: undefined,
+      providerStatus: "completed",
+      providerResponse,
+    });
+    return NextResponse.json({
+      ok: true,
+      status: "completed",
+      reference,
+      amount: price,
+      slipType,
+      slipLabel: option.label,
+      method,
+      message: outcome.message,
+      transId: outcome.transId || null,
+      slipUrl: outcome.slipUrl || null,
+      record: outcome.record || null,
+    });
+  } catch (e) {
+    // Unexpected error after debit → refund so money is never lost.
+    await failAndRefund({
+      reference,
+      description: `${description} — error, refunded`,
+      providerStatus: "error",
+      providerResponse: { error: String(e) },
+    }).catch(() => {});
+    return NextResponse.json({ error: "NIN verification failed. Your payment was refunded.", reference }, { status: 502 });
+  }
+}

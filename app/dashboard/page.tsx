@@ -7,6 +7,7 @@ import {
   type Category, type Plan,
 } from "@/lib/catalog";
 import { formatNgn, SITE_NAME } from "@/lib/site";
+import { NIN_SLIP_OPTIONS } from "@/lib/id-slip";
 import { supabaseBrowser } from "@/lib/supabase";
 import type { WalletTx } from "@/lib/types";
 import {
@@ -19,7 +20,7 @@ import ErrorPopup from "@/components/ErrorPopup";
 
 interface Health { vtpassLive: boolean; paystackLive: boolean; supabaseConfigured: boolean; }
 type View = "home" | "buy" | "wallet" | "history" | "more";
-type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api";
+type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api" | "idverify";
 
 interface KycRecord {
   legal_name: string; dob: string; id_type: string; id_number?: string;
@@ -170,6 +171,14 @@ export default function DashboardPage() {
   const [kycError, setKycError] = useState<string | null>(null);
   const [kycNotice, setKycNotice] = useState<string | null>(null);
   const [kycConsent, setKycConsent] = useState(false);
+  // NIN slip purchase (ID Verify)
+  const [ninMethod, setNinMethod] = useState<"nin" | "pnv">("nin");
+  const [ninSlip, setNinSlip] = useState<string>("regular");
+  const [ninIdNumber, setNinIdNumber] = useState("");
+  const [ninConsent, setNinConsent] = useState(false);
+  const [ninBusy, setNinBusy] = useState(false);
+  const [ninError, setNinError] = useState<string | null>(null);
+  const [ninResult, setNinResult] = useState<any>(null);
 
   // Transaction PIN
   const [pinLoading, setPinLoading] = useState(false);
@@ -848,6 +857,41 @@ export default function DashboardPage() {
     }
   }
 
+  async function submitNinSlip(e: React.FormEvent) {
+    e.preventDefault();
+    setNinError(null);
+    setNinResult(null);
+    if (!userId) { setNinError("Accounts are not configured on this site yet."); return; }
+    const digits = ninIdNumber.replace(/\D/g, "");
+    if (ninMethod === "nin" && !/^\d{11}$/.test(digits)) { setNinError("Enter a valid 11-digit NIN."); return; }
+    if (ninMethod === "pnv" && !/^0[789][01]\d{8}$/.test(digits)) { setNinError("Enter a valid phone number linked to the NIN."); return; }
+    if (!ninConsent) { setNinError("Please acknowledge the consent below to verify this NIN."); return; }
+    const opt = NIN_SLIP_OPTIONS.find((o) => o.value === ninSlip);
+    if (balance < (opt?.price ?? 0)) {
+      setNinError(`Insufficient wallet balance (${formatNgn(balance)}). ${opt?.label} is ${formatNgn(opt?.price ?? 0)} — fund your wallet and try again.`);
+      return;
+    }
+    setNinBusy(true);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch("/api/id-verify/nin-slip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ method: ninMethod, slipType: ninSlip, idNumber: digits, consent: ninConsent }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "NIN verification failed. Please try again.");
+      setNinResult(data);
+      setNinIdNumber("");
+      setNinConsent(false);
+    } catch (err: any) {
+      setNinError(err?.message || "NIN verification failed. Please try again.");
+    } finally {
+      setNinBusy(false);
+      if (userId) void refreshLive(userId);
+    }
+  }
+
   async function submitPin(e: React.FormEvent) {
     e.preventDefault();
     setPinError(null);
@@ -1241,9 +1285,9 @@ export default function DashboardPage() {
                   <span>{c.label}</span>
                 </button>
               ))}
-              <button type="button" className="qa-tile" onClick={() => goView("wallet")}>
-                <div className="qa-icon" style={{ background: "#14b8a6" }}><IconWallet size={20} /></div>
-                <span>Fund Wallet</span>
+              <button type="button" className="qa-tile" onClick={() => { setNinError(null); setNinResult(null); setProfSheet("idverify"); }}>
+                <div className="qa-icon" style={{ background: "#0e7490" }}><IconShield size={20} /></div>
+                <span>ID Verify</span>
               </button>
               <button type="button" className="qa-tile" onClick={() => goView("history")}>
                 <div className="qa-icon" style={{ background: "#5b7a89" }}><IconList size={20} /></div>
@@ -1740,6 +1784,67 @@ export default function DashboardPage() {
                 </form>
               )}
             </>
+          )}
+        </>
+      ))}
+      {profSheet === "idverify" && profSheetShell("Verify NIN", (
+        <>
+          {ninError && <div className="alert error">{ninError}</div>}
+          {ninResult ? (
+            <div>
+              <div className="alert success">NIN verified successfully — {ninResult.slipLabel} ({formatNgn(Number(ninResult.amount || 0))} paid from your wallet).</div>
+              {ninResult.record && (
+                <>
+                  {([["Surname", ninResult.record.lastName], ["First Name", ninResult.record.firstName], ["Middle Name", ninResult.record.middleName], ["Full Name", ninResult.record.fullName], ["Gender", ninResult.record.gender], ["Date of Birth", ninResult.record.dob], ["Phone", ninResult.record.phone], ["Address", ninResult.record.address], ["State", ninResult.record.state], ["LGA", ninResult.record.lga]] as [string, any][]).filter(([, v]) => v).map(([k, v]) => (
+                    <div className="summary-row" key={k}><span>{k}</span><span>{String(v)}</span></div>
+                  ))}
+                </>
+              )}
+              <div className="summary-row"><span>Reference</span><span style={{ fontSize: ".72rem" }}>{ninResult.reference}</span></div>
+              {ninResult.transId && <div className="summary-row"><span>Transaction ID</span><span style={{ fontSize: ".72rem" }}>{ninResult.transId}</span></div>}
+              {ninResult.slipUrl && (
+                <a className="btn block" href={ninResult.slipUrl} target="_blank" rel="noreferrer" style={{ marginTop: 12 }}>Print / View Slip</a>
+              )}
+              <button type="button" className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setNinResult(null)}>Verify Another NIN</button>
+            </div>
+          ) : (
+            <form onSubmit={submitNinSlip}>
+              <p className="muted small" style={{ lineHeight: 1.65, marginBottom: 10 }}>
+                Verify a NIN and get the holder&rsquo;s information — or print an official slip — paid securely from your 1PLUG wallet. If verification fails, your payment is refunded automatically.
+              </p>
+              <div className="field">
+                <label>Method</label>
+                <select className="input" value={ninMethod} onChange={(e) => setNinMethod(e.target.value === "pnv" ? "pnv" : "nin")}>
+                  <option value="nin">BY NIN</option>
+                  <option value="pnv">BY PHONE NUMBER</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Slip Type</label>
+                <select className="input" value={ninSlip} onChange={(e) => setNinSlip(e.target.value)}>
+                  {NIN_SLIP_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label} — {formatNgn(o.price)}</option>
+                  ))}
+                </select>
+                <div className="hint">{NIN_SLIP_OPTIONS.find((o) => o.value === ninSlip)?.blurb}</div>
+              </div>
+              <div className="field">
+                <label>{ninMethod === "nin" ? "ID Number (NIN)" : "Phone Number"}</label>
+                <input className="input" required inputMode="numeric" maxLength={11} value={ninIdNumber} onChange={(e) => setNinIdNumber(e.target.value.replace(/\D/g, ""))} placeholder={ninMethod === "nin" ? "Enter 11-digit NIN" : "Enter phone number linked to NIN"} />
+                <div className="hint">11 digits.</div>
+              </div>
+              <div className="field">
+                <label>Amount</label>
+                <input className="input" readOnly value={formatNgn(NIN_SLIP_OPTIONS.find((o) => o.value === ninSlip)?.price ?? 0)} />
+              </div>
+              <div className="field">
+                <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400, lineHeight: 1.5 }}>
+                  <input type="checkbox" checked={ninConsent} onChange={(e) => setNinConsent(e.target.checked)} style={{ marginTop: 3 }} />
+                  <span>I acknowledge that I have gotten consent from the data subject to use their data for verification purposes on our platform</span>
+                </label>
+              </div>
+              <button className="btn block" disabled={ninBusy}>{ninBusy ? <><Spinner size={16} /> Verifying…</> : "VERIFY"}</button>
+            </form>
           )}
         </>
       ))}
