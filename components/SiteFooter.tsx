@@ -26,7 +26,6 @@ export default function SiteFooter() {
             <a href="/register">Create account</a>
             <a href="/login">Log in</a>
             <a href="/dashboard">Dashboard &amp; wallet</a>
-            <a href="/admin/login">Admin Login</a>
           </div>
         </div>
         <p className="small">© {new Date().getFullYear()} {SITE_NAME}. Airtime, data, cable TV & electricity — delivered in seconds.</p>

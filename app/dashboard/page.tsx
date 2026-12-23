@@ -132,7 +132,6 @@ export default function DashboardPage() {
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [health, setHealth] = useState<Health>({ vtpassLive: false, paystackLive: false, supabaseConfigured: false });
-  const [isAdminUser, setIsAdminUser] = useState(false);
 
   const [balance, setBalance] = useState(0);
   const [showBalance, setShowBalance] = useState(true);
@@ -396,12 +395,6 @@ export default function DashboardPage() {
         setUserAddress(String(user.user_metadata?.address || ""));
         const { data: profile } = await sb.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
         setUserName(profile?.full_name || user.email || "there");
-        // Admin Panel entry (owner only) — server decides via allowlist.
-        try {
-          const meRes = await fetch("/api/admin/me", { headers: await authHeaders() });
-          const me = await meRes.json().catch(() => ({}));
-          setIsAdminUser(!!me.isAdmin);
-        } catch { /* non-admins simply don't see the row */ }
         await refreshLive(user.id);
 
         if (params.get("funded") === "1" && params.get("reference")) {
@@ -1689,13 +1682,6 @@ export default function DashboardPage() {
                 <span className="prof-main"><b>API &amp; Integrations</b><span>Manage your API access</span></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
-              {isAdminUser && (
-                <a className="prof-row" href="/admin" style={{ textDecoration: "none" }}>
-                  <span className="prof-ico" style={{ background: "#e5f6ec", color: "#067647" }}><IconShield size={19} /></span>
-                  <span className="prof-main"><b>Admin Panel</b><span>Users, wallets, providers &amp; support</span></span>
-                  <span className="prof-chev"><IconChevronRight size={17} /></span>
-                </a>
-              )}
             </div>
 
             <button type="button" className="prof-logout" onClick={logout}><IconLogout size={17} /> Logout</button>

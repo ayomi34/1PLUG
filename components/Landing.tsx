@@ -408,7 +408,6 @@ export default function Landing() {
               <a href="#future">Why 1PLUG</a>
               <a href="#trust">Security</a>
               <a href="/dashboard">Dashboard</a>
-              <a href="/admin/login">Admin Login</a>
             </div>
             <div>
               <h3>Support</h3>
