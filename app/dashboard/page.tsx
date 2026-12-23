@@ -1669,7 +1669,7 @@ export default function DashboardPage() {
                   : "Pay securely with Paystack — card or bank transfer. Minimum ₦100. (Paystack is not configured on the server yet.)"}
               </p>
               <div className="method-row selected">
-                <div className="method-ico" style={{ background: "#00a85b" }}>PS</div>
+                <div className="method-ico"><img src="/logos/paystack.png" alt="Paystack" style={{ width: 38, height: 38, objectFit: "contain", display: "block" }} /></div>
                 <div className="method-main">
                   <b>Paystack</b>
                   <span>Card / bank transfer · credited instantly</span>
