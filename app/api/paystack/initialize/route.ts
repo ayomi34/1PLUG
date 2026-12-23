@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { paystackLive, paystackInitialize, newFundingReference } from "@/lib/paystack";
 import { getUserFromRequest } from "@/lib/wallet-server";
+import { getGateways, getPlatform } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +17,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
   const amount = Number(body.amount || 0);
-  if (!amount || amount < 100) return NextResponse.json({ error: "Minimum funding amount is ₦100" }, { status: 400 });
+  const platform = await getPlatform();
+  if (platform.maintenanceMode)
+    return NextResponse.json({ error: platform.maintenanceMessage || "Maintenance in progress. Please try again shortly." }, { status: 503 });
+  const gateways = await getGateways();
+  if (!gateways.paystack.enabled)
+    return NextResponse.json({ error: "Wallet funding is temporarily unavailable." }, { status: 503 });
+  const minFunding = Math.max(100, platform.minFundingNgn || 100);
+  if (!amount || amount < minFunding)
+    return NextResponse.json({ error: `Minimum funding amount is ₦${minFunding.toLocaleString()}` }, { status: 400 });
+  if (platform.maxFundingNgn > 0 && amount > platform.maxFundingNgn)
+    return NextResponse.json({ error: `Maximum funding amount is ₦${platform.maxFundingNgn.toLocaleString()}` }, { status: 400 });
 
   if (!paystackLive()) {
     return NextResponse.json({ error: "Paystack is not configured on the server (PAYSTACK_SECRET_KEY)" }, { status: 503 });

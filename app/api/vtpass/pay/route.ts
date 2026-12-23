@@ -19,6 +19,7 @@ import {
 import { mzMatchDataPlan, mzMatchCablePlan, mzResolveMzDataCode } from "@/lib/mz-plans";
 import { enqueueMzTopup, processMzTopups } from "@/lib/mz-topup";
 import { getUserFromRequest, debitWallet, completeTransaction, failAndRefund } from "@/lib/wallet-server";
+import { getVtuServices, getPlatform, serviceBlockReason } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { Category } from "@/lib/catalog";
 
@@ -76,9 +77,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unknown plan — please refresh plans and try again" }, { status: 400 });
   }
 
-  const maxTx = Number(process.env.MAX_TX_AMOUNT_NGN || 500000);
-  if (!chargedAmount || chargedAmount < 50)
-    return NextResponse.json({ error: "Minimum purchase is ₦50" }, { status: 400 });
+  const platform = await getPlatform();
+  const maxTx = platform.maxPurchaseNgn > 0 ? platform.maxPurchaseNgn : Number(process.env.MAX_TX_AMOUNT_NGN || 500000);
+  const minTx = Math.max(50, platform.minPurchaseNgn || 50);
+  if (!chargedAmount || chargedAmount < minTx)
+    return NextResponse.json({ error: `Minimum purchase is ₦${minTx.toLocaleString()}` }, { status: 400 });
   if (chargedAmount > maxTx)
     return NextResponse.json({ error: `Maximum transaction is ₦${maxTx.toLocaleString()}` }, { status: 400 });
 
@@ -95,6 +98,13 @@ export async function POST(req: Request) {
   const user = await getUserFromRequest(req);
   if (!user || !supabaseAdmin())
     return NextResponse.json({ error: "You must be logged in to make a purchase" }, { status: 401 });
+
+  // ---- Admin-controlled availability (maintenance + service toggles) ------
+  if (platform.maintenanceMode)
+    return NextResponse.json({ error: platform.maintenanceMessage || "Maintenance in progress. Please try again shortly." }, { status: 503 });
+  const services = await getVtuServices();
+  const blocked = serviceBlockReason(services, category, serviceID);
+  if (blocked) return NextResponse.json({ error: blocked }, { status: 403 });
 
   // ---- JAMB: re-verify the Profile Code before any debit -------------------
   // VTPass requires merchant-verify (serviceID=jamb, type=variation_code)
@@ -139,7 +149,7 @@ export async function POST(req: Request) {
     // is then unknown, so we refund instead of risking a double delivery.
     let outcome: any = null;
     let mzFailure: { message: string; providerStatus: string; raw: any } | undefined;
-    if (mzConfig().live) {
+    if (services.providers.mz && mzConfig().live) {
       await mzWarnIfLowBalance();
       const mzPlanId =
         category === "data" ? (mzDirect?.mzId ?? mzMatchDataPlan(serviceID, resolvedPlanName))
@@ -196,6 +206,15 @@ export async function POST(req: Request) {
         providerCode: "MZ_ONLY",
         message: "This data plan is temporarily unavailable — please try again shortly",
         raw: { mzId: mzDirect.mzId, mzAttemptFailed: mzFailure },
+      };
+    }
+    if (!outcome && !services.providers.vtpass) {
+      outcome = {
+        status: "failed",
+        providerStatus: "unavailable",
+        providerCode: "PROVIDER_OFF",
+        message: "This service is temporarily unavailable — please try again shortly",
+        raw: { mzAttemptFailed: mzFailure },
       };
     }
     if (!outcome) {

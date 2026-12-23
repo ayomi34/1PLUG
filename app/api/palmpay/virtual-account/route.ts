@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin, getUserFromRequest } from "@/lib/supabase";
 import { palmpayConfigured, palmpayWebhookConfigured, palmpayCreateVirtualAccount, PalmPayError } from "@/lib/palmpay";
+import { getGateways } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,6 +60,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const { admin, user, resp } = await loadOwn(req);
   if (resp) return resp;
+  if (!(await getGateways()).palmpay.enabled) {
+    return NextResponse.json({ error: "PalmPay funding is temporarily unavailable." }, { status: 503 });
+  }
 
   if (!palmpayConfigured()) {
     return NextResponse.json(

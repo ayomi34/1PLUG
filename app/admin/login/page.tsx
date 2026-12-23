@@ -20,6 +20,28 @@ export default function AdminLoginPage() {
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [totp, setTotp] = useState<{ factorId: string; challengeId: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [totpBusy, setTotpBusy] = useState(false);
+
+  function recordAttempt(ok: boolean) {
+    fetch("/api/admin/login-attempt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim(), success: ok }),
+      keepalive: true,
+    }).catch(() => {});
+  }
+
+  async function startTotpChallenge(sb: any): Promise<boolean> {
+    const { data } = await sb.auth.mfa.listFactors();
+    const f = data?.totp?.find((x: any) => x.status === "verified");
+    if (!f) return false;
+    const { data: ch } = await sb.auth.mfa.challenge({ factorId: f.id });
+    if (!ch) return false;
+    setTotp({ factorId: f.id, challengeId: ch.id });
+    return true;
+  }
 
   // "yes" | "no" | "error" — a network/server hiccup must never be
   // misreported as "not an admin" (which would sign the user out).
@@ -41,6 +63,10 @@ export default function AdminLoginPage() {
       const { data } = await sb.auth.getSession();
       const token = data.session?.access_token;
       if (token && (await checkIsAdmin(token)) === "yes") {
+        const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+          if (await startTotpChallenge(sb)) { setChecking(false); return; }
+        }
         router.replace("/admin");
         return;
       }
@@ -62,21 +88,51 @@ export default function AdminLoginPage() {
         email: email.trim(),
         password,
       });
-      if (authError) throw authError;
+      if (authError) {
+        recordAttempt(false);
+        throw authError;
+      }
       const token = data.session?.access_token || "";
       const verdict = token ? await checkIsAdmin(token) : "error";
       if (verdict === "error") {
         throw new Error("Signed in, but admin access couldn't be verified right now. Please check your connection and try again — if it keeps happening, the server may be missing ADMIN_EMAILS for your email.");
       }
       if (verdict === "no") {
+        recordAttempt(false);
         await sb.auth.signOut().catch(() => {});
         throw new Error("This account is not an admin account. Sign in with the owner admin email to continue.");
       }
+      if (await startTotpChallenge(sb)) {
+        setBusy(false);
+        return;
+      }
+      recordAttempt(true);
       router.replace("/admin");
     } catch (err: any) {
       setError(err?.message || "Admin sign-in failed. Please try again.");
       setBusy(false);
     }
+  }
+
+  async function onTotpSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const sb = supabaseBrowser();
+    if (!sb || !totp) return;
+    setError(null);
+    setTotpBusy(true);
+    const { error } = await sb.auth.mfa.verify({
+      factorId: totp.factorId,
+      challengeId: totp.challengeId,
+      code: code.trim(),
+    });
+    if (error) {
+      recordAttempt(false);
+      setError("Invalid authenticator code — please try again.");
+      setTotpBusy(false);
+      return;
+    }
+    recordAttempt(true);
+    router.replace("/admin");
   }
 
   return (
@@ -95,6 +151,41 @@ export default function AdminLoginPage() {
             <Spinner size={28} />
             <p className="muted" style={{ marginTop: 10 }}>Checking session…</p>
           </div>
+        ) : totp ? (
+          <form onSubmit={onTotpSubmit}>
+            <div className="field">
+              <label htmlFor="adminTotp">Authenticator code</label>
+              <input
+                id="adminTotp"
+                className="input"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+                maxLength={6}
+                placeholder="6-digit code"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              />
+            </div>
+            <button type="submit" className="btn block" disabled={totpBusy || code.length !== 6}>
+              {totpBusy ? <><Spinner size={16} /> Verifying…</> : "Verify & open panel"}
+            </button>
+            <p style={{ textAlign: "right", margin: "10px 0 0" }}>
+              <button
+                type="button"
+                className="auth-link"
+                onClick={async () => {
+                  const sb = supabaseBrowser();
+                  if (sb) await sb.auth.signOut().catch(() => {});
+                  setTotp(null);
+                  setCode("");
+                }}
+              >
+                Use a different account
+              </button>
+            </p>
+          </form>
         ) : (
           <form onSubmit={onSubmit}>
             <div className="field">

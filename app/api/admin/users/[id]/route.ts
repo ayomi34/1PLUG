@@ -3,6 +3,7 @@
 //                               {action:"ban"} | {action:"unban"}
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
+import { writeAudit } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -68,6 +69,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
   const action = String(body.action || "");
 
+  if (action === "adjust" && !["super_admin", "admin", "finance"].includes(auth.role)) {
+    return NextResponse.json({ error: "Insufficient permissions for wallet adjustments" }, { status: 403 });
+  }
+  if ((action === "ban" || action === "unban") && !["super_admin", "admin", "support"].includes(auth.role)) {
+    return NextResponse.json({ error: "Insufficient permissions for account suspension" }, { status: 403 });
+  }
+
   if (action === "adjust") {
     const amount = r2(Number(body.amount || 0));
     const note = String(body.note || "").slice(0, 140);
@@ -95,6 +103,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         return NextResponse.json({ error: "User balance is too low for that debit" }, { status: 422 });
       return NextResponse.json({ error: res.error || "Adjustment failed" }, { status: 422 });
     }
+    await writeAudit(auth.email, auth.role, "wallet.adjust", id, { amount, reference });
     return NextResponse.json({ ok: true, balance: Number(res.balance || 0), reference });
   }
 
@@ -105,6 +114,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       ban_duration: action === "ban" ? "876000h" : "none",
     });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    await writeAudit(auth.email, auth.role, action === "ban" ? "user.ban" : "user.unban", id, {});
     return NextResponse.json({ ok: true, banned: action === "ban" });
   }
 

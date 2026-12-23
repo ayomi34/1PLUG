@@ -1,0 +1,1421 @@
+"use client";
+
+// Functional admin sections: Transactions, VTU Services, Payment Gateways,
+// Website CMS, Security & Admins (RBAC/2FA/sessions/logs), System Settings.
+// Every control here hits a real API and persists to app_settings/audit —
+// no mockups. SectionProps come from components/admin/shared.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  X, Download, Search, RefreshCw, Eye, RotateCcw, ShieldCheck, KeyRound,
+  Smartphone, LogOut, Plus, Trash2, ChevronLeft, ChevronRight, Globe, Ban,
+  MoreHorizontal, Check,
+} from "lucide-react";
+import { api, authHeaders, fmtDate, Pill, statusPill, LoadingBlock, EmptyRow, type SectionProps } from "@/components/admin/shared";
+import { supabaseBrowser } from "@/lib/supabase";
+import { formatNgn } from "@/lib/site";
+
+/* -------------------------------------------------------------- helpers */
+
+function Toggle({ checked, disabled, small, onChange }: { checked: boolean; disabled?: boolean; small?: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button" role="switch" aria-checked={checked} disabled={disabled}
+      className={`adm-switch${small ? " adm-switch-sm" : ""}${checked ? " on" : ""}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="adm-switch-knob" />
+    </button>
+  );
+}
+
+function ConfirmModal({ title, text, confirmLabel = "Confirm", danger, busy, onCancel, onConfirm }: {
+  title: string; text: string; confirmLabel?: string; danger?: boolean; busy?: boolean;
+  onCancel: () => void; onConfirm: () => void;
+}) {
+  return (
+    <div className="adm-modal-wrap" onClick={onCancel}>
+      <div className="adm-modal" onClick={(e) => e.stopPropagation()}>
+        <h3>{title}</h3>
+        <p>{text}</p>
+        <div className="adm-actions">
+          <button className="btn ghost adm-btn-sm" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button className={`btn adm-btn-sm${danger ? " adm-btn-danger" : ""}`} onClick={onConfirm} disabled={busy}>
+            {busy ? "Working…" : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+async function saveSettings(key: string, value: any) {
+  return api("/api/admin/settings", { method: "POST", body: JSON.stringify({ key, value }) });
+}
+
+function downloadBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+async function downloadAuthed(path: string, name: string) {
+  const headers = await authHeaders();
+  const res = await fetch(path, { headers });
+  if (!res.ok) throw new Error(`Export failed (${res.status})`);
+  downloadBlob(await res.blob(), name);
+}
+
+const clone = (v: any) => JSON.parse(JSON.stringify(v));
+
+/* ---------------------------------------------------------- Transactions */
+
+const SERVICE_LABELS: Record<string, string> = {
+  airtime: "Airtime", data: "Data", cable: "Cable TV", electricity: "Electricity",
+  exam: "Exam PIN", "nin-slip": "ID slip", funding: "Funding",
+};
+
+export function TransactionsSection({ notify, fail }: SectionProps) {
+  const [rows, setRows] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(25);
+  const [status, setStatus] = useState("");
+  const [category, setCategory] = useState("");
+  const [q, setQ] = useState("");
+  const [qApplied, setQApplied] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [menuRef, setMenuRef] = useState<string | null>(null);
+  const [detail, setDetail] = useState<any>(null);
+  const [confirm, setConfirm] = useState<{ action: string; tx: any } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [rechecking, setRechecking] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (status) params.set("status", status);
+      if (category) params.set("category", category);
+      if (qApplied) params.set("q", qApplied);
+      params.set("page", String(page));
+      const d = await api(`/api/admin/transactions?${params}`);
+      setRows(d.transactions || []);
+      setTotal(d.total || 0);
+      setPerPage(d.perPage || 25);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, category, qApplied, page]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const pages = Math.max(1, Math.ceil(total / perPage));
+
+  async function openDetail(reference: string) {
+    try {
+      setDetail(await api(`/api/admin/transactions/${encodeURIComponent(reference)}`));
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  async function runAction() {
+    if (!confirm) return;
+    const { action, tx } = confirm;
+    setBusy(true);
+    try {
+      const r = await api(`/api/admin/transactions/${encodeURIComponent(tx.reference)}`, {
+        method: "POST",
+        body: JSON.stringify({ action }),
+      });
+      notify(r.message || "Done");
+      if (r.mismatch) setTimeout(() => fail(new Error(r.mismatch)), 50);
+      setConfirm(null);
+      load();
+      if (detail) openDetail(tx.reference);
+    } catch (e) {
+      setConfirm(null);
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verify(tx: any) {
+    setMenuRef(null);
+    try {
+      const r = await api(`/api/admin/transactions/${encodeURIComponent(tx.reference)}`, {
+        method: "POST",
+        body: JSON.stringify({ action: "verify" }),
+      });
+      notify(r.message || "Status checked");
+      if (r.mismatch) setTimeout(() => fail(new Error(r.mismatch)), 50);
+      load();
+      if (detail) openDetail(tx.reference);
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  async function recheckAll() {
+    setRechecking(true);
+    try {
+      const d = await api("/api/admin/transactions", { method: "POST", body: JSON.stringify({ action: "recheck_all" }) });
+      notify(d.message || "Pending transactions rechecked");
+      load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setRechecking(false);
+    }
+  }
+
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      const params = new URLSearchParams();
+      if (status) params.set("status", status);
+      if (category) params.set("category", category);
+      if (qApplied) params.set("q", qApplied);
+      await downloadAuthed(`/api/admin/transactions/export?${params}`, "1plug-transactions.csv");
+      notify("Export downloaded");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const canRetry = (tx: any) => tx.kind === "purchase" && tx.status === "failed";
+  const canRefund = (tx: any) => tx.kind === "purchase" && (tx.status === "pending" || tx.status === "completed");
+
+  function menuItems(tx: any) {
+    return (
+      <>
+        <button onClick={() => { setMenuRef(null); openDetail(tx.reference); }}><Eye size={14} /> Details</button>
+        {tx.kind === "purchase" && (
+          <button onClick={() => verify(tx)}><RefreshCw size={14} /> Verify status</button>
+        )}
+        {canRetry(tx) && (
+          <button onClick={() => { setMenuRef(null); setConfirm({ action: "retry", tx }); }}><RotateCcw size={14} /> Retry</button>
+        )}
+        {canRefund(tx) && (
+          <button className="danger" onClick={() => { setMenuRef(null); setConfirm({ action: "refund", tx }); }}><Ban size={14} /> Refund</button>
+        )}
+      </>
+    );
+  }
+
+  const detailTx = detail?.transaction;
+  const kv = (k: string, v: React.ReactNode) => (
+    <div className="adm-kvrow" key={k}><span>{k}</span><b>{v}</b></div>
+  );
+
+  return (
+    <div className="adm-card">
+      <div className="adm-toolbar">
+        <select className="input adm-sel" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+          <option value="">All statuses</option>
+          <option value="completed">Completed</option>
+          <option value="pending">Pending</option>
+          <option value="failed">Failed</option>
+        </select>
+        <select className="input adm-sel" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
+          <option value="">All services</option>
+          {Object.entries(SERVICE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <form
+          className="adm-grow adm-searchform"
+          onSubmit={(e) => { e.preventDefault(); setQApplied(q.trim()); setPage(1); }}
+        >
+          <input className="input" placeholder="Reference, email, phone…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button type="submit" className="btn ghost adm-btn-sm"><Search size={14} /> Search</button>
+        </form>
+        <button className="btn ghost adm-btn-sm" onClick={recheckAll} disabled={rechecking}>
+          <RefreshCw size={14} /> {rechecking ? "Checking…" : "Recheck pending"}
+        </button>
+        <button className="btn adm-btn-sm" onClick={exportCsv} disabled={exporting}>
+          <Download size={14} /> {exporting ? "Exporting…" : "Export CSV"}
+        </button>
+      </div>
+
+      <div className="adm-tablewrap">
+        <table className="adm-table">
+          <thead>
+            <tr><th>Reference</th><th>Date</th><th>Customer</th><th>Service</th><th>Amount</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody>
+            {loading && <EmptyRow colSpan={7}>Loading…</EmptyRow>}
+            {!loading && rows.length === 0 && <EmptyRow colSpan={7}>No transactions found</EmptyRow>}
+            {!loading && rows.map((tx) => (
+              <tr key={tx.reference}>
+                <td><span className="mono">{tx.reference}</span></td>
+                <td>{fmtDate(tx.created_at)}</td>
+                <td>{tx.email || "—"}</td>
+                <td>
+                  {SERVICE_LABELS[tx.category] || tx.category || tx.kind}
+                  {tx.service_id ? <div className="adm-cellsub">{tx.service_id}</div> : null}
+                </td>
+                <td>{formatNgn(Number(tx.amount))}</td>
+                <td>{statusPill(tx.status)}</td>
+                <td>
+                  <div className="adm-menu-wrap">
+                    <button className="adm-icon-btn" onClick={() => setMenuRef(menuRef === tx.reference ? null : tx.reference)} aria-label="Transaction actions">
+                      <MoreHorizontal size={17} />
+                    </button>
+                    {menuRef === tx.reference && <div className="adm-menu">{menuItems(tx)}</div>}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="adm-pager">
+        <span>{total} transaction(s)</span>
+        <div className="adm-actions">
+          <button className="btn ghost adm-btn-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={14} /></button>
+          <span className="adm-pagerspan">Page {page} of {pages}</span>
+          <button className="btn ghost adm-btn-sm" disabled={page >= pages} onClick={() => setPage(page + 1)}><ChevronRight size={14} /></button>
+        </div>
+      </div>
+
+      {detailTx && (
+        <div className="adm-drawer-wrap" onClick={() => setDetail(null)}>
+          <aside className="adm-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="adm-drawer-head">
+              <div>
+                <div className="mono" style={{ fontWeight: 700, fontSize: 13 }}>{detailTx.reference}</div>
+                <div className="adm-cellsub">{fmtDate(detailTx.created_at)}</div>
+              </div>
+              <button className="adm-icon-btn" onClick={() => setDetail(null)} aria-label="Close"><X size={17} /></button>
+            </div>
+            {kv("Status", statusPill(detailTx.status))}
+            {kv("Amount", formatNgn(Number(detailTx.amount)))}
+            {kv("Type", `${detailTx.kind}${detailTx.category ? ` · ${SERVICE_LABELS[detailTx.category] || detailTx.category}` : ""}`)}
+            {kv("Customer", detailTx.email || detailTx.user_id)}
+            {detailTx.balance !== null && detailTx.balance !== undefined && kv("Wallet balance", formatNgn(Number(detailTx.balance)))}
+            {detailTx.recipient && kv("Recipient", detailTx.recipient)}
+            {detailTx.service_id && kv("Service ID", detailTx.service_id)}
+            {detailTx.variation_code && kv("Variation", detailTx.variation_code)}
+            {detailTx.provider_status && kv("Provider status", detailTx.provider_status)}
+            {detailTx.token && kv("Token / PIN", detailTx.token)}
+            {detailTx.description && kv("Description", detailTx.description)}
+            <h4 className="adm-drawer-h">Provider response</h4>
+            <pre className="adm-pre">{detailTx.provider_response ? JSON.stringify(detailTx.provider_response, null, 2) : "—"}</pre>
+            {(detail.related?.retries?.length > 0 || detail.related?.refund) && (
+              <>
+                <h4 className="adm-drawer-h">Related</h4>
+                {detail.related.refund && (
+                  <div className="adm-kvrow"><span>Admin refund</span><b className="mono">{detail.related.refund.reference}</b></div>
+                )}
+                {(detail.related.retries || []).map((r: any) => (
+                  <div className="adm-kvrow" key={r.reference}>
+                    <span className="mono">{r.reference}</span><b>{statusPill(r.status)}</b>
+                  </div>
+                ))}
+              </>
+            )}
+            <div className="adm-actions" style={{ marginTop: 16 }}>
+              {detailTx.kind === "purchase" && (
+                <button className="btn ghost adm-btn-sm" onClick={() => verify(detailTx)}><RefreshCw size={14} /> Verify status</button>
+              )}
+              {canRetry(detailTx) && (
+                <button className="btn adm-btn-sm" onClick={() => setConfirm({ action: "retry", tx: detailTx })}><RotateCcw size={14} /> Retry</button>
+              )}
+              {canRefund(detailTx) && (
+                <button className="btn ghost adm-btn-sm" onClick={() => setConfirm({ action: "refund", tx: detailTx })}><Ban size={14} /> Refund</button>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {confirm && (
+        <ConfirmModal
+          title={confirm.action === "retry" ? "Retry this transaction?" : "Refund this transaction?"}
+          text={
+            confirm.action === "retry"
+              ? `The wallet will be charged ${formatNgn(Number(confirm.tx.amount))} again and this service will be delivered now.`
+              : confirm.tx.status === "completed"
+                ? `${formatNgn(Number(confirm.tx.amount))} will be credited to the customer's wallet. The purchase record stays completed for audit.`
+                : `${formatNgn(Number(confirm.tx.amount))} returns to the customer's wallet.`
+          }
+          confirmLabel={confirm.action === "retry" ? "Retry & charge" : "Refund"}
+          danger={confirm.action === "refund"}
+          busy={busy}
+          onCancel={() => setConfirm(null)}
+          onConfirm={runAction}
+        />
+      )}
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- Services */
+
+const NETWORKS_LIST: [string, string][] = [["mtn", "MTN"], ["airtel", "Airtel"], ["glo", "Glo"], ["9mobile", "9mobile"]];
+const CABLE_LIST: [string, string][] = [["dstv", "DStv"], ["gotv", "GOtv"], ["startimes", "StarTimes"]];
+const DISCO_LIST: [string, string][] = [
+  ["ibedc", "IBEDC"], ["ikedc", "IKEDC"], ["ekedc", "EKEDC"], ["aedc", "AEDC"], ["bedc", "BEDC"],
+  ["phed", "PHED"], ["kaedco", "KAEDCO"], ["kedco", "KEDCO"], ["eedc", "EEDC"], ["jedc", "JED"], ["aba", "ABA"],
+];
+const EXAM_LIST: [string, string][] = [["waec", "WAEC"], ["neco", "NECO"], ["jamb", "JAMB"], ["nabteb", "NABTEB"]];
+
+export function ServicesSection({ notify, fail }: SectionProps) {
+  const [svc, setSvc] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<{ text: string; apply: () => void } | null>(null);
+
+  useEffect(() => {
+    api("/api/admin/settings")
+      .then((d) => setSvc(d.vtu_services))
+      .catch(fail);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function persist(next: any) {
+    setBusy(true);
+    try {
+      const r = await saveSettings("vtu_services", next);
+      setSvc(r.value);
+      notify("Saved — live now");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function major(label: string, mutate: (draft: any) => void) {
+    if (!svc) return;
+    const next = clone(svc);
+    mutate(next);
+    setConfirm({ text: `${label} — applies to customers immediately.`, apply: () => persist(next) });
+  }
+
+  function sub(mutate: (draft: any) => void) {
+    if (!svc) return;
+    const next = clone(svc);
+    mutate(next);
+    persist(next);
+  }
+
+  if (!svc) return <div className="adm-card"><LoadingBlock label="Loading services…" /></div>;
+
+  const row = (label: string, on: boolean, onChange: (v: boolean) => void, disabled = false) => (
+    <div className="adm-svc-row" key={label}>
+      <div className="grow"><b style={{ fontSize: 13 }}>{label}</b></div>
+      <Pill tone={on ? "ok" : "mut"}>{on ? "Active" : "Inactive"}</Pill>
+      <Toggle checked={on} disabled={disabled || busy} onChange={onChange} />
+    </div>
+  );
+
+  const chips = (list: [string, string][], get: (d: any) => Record<string, boolean>, set: (d: any, k: string, v: boolean) => void, sectionOn: boolean) => (
+    <div className="adm-chip-row">
+      {list.map(([k, label]) => {
+        const on = get(svc)[k] !== false;
+        return (
+          <button
+            key={k} type="button" disabled={!sectionOn || busy}
+            className={`adm-chip-toggle${on ? " on" : ""}`}
+            onClick={() => sub((d) => set(d, k, !on))}
+          >
+            {on && <Check size={12} />} {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <>
+      <div className="adm-card" style={{ marginBottom: 16 }}>
+        <h3 className="adm-card-h">Providers</h3>
+        {row("MZ Telecoms (primary)", svc.providers.mz, (v) => major("MZ Telecoms", (d) => { d.providers.mz = v; }))}
+        {row("VTpass (fallback)", svc.providers.vtpass, (v) => major("VTpass", (d) => { d.providers.vtpass = v; }))}
+      </div>
+
+      <div className="adm-card">
+        <h3 className="adm-card-h">Services</h3>
+        {row("All VTU purchases", svc.enabled, (v) => major("All VTU purchases", (d) => { d.enabled = v; }))}
+
+        {row("Airtime", svc.airtime.enabled, (v) => major("Airtime", (d) => { d.airtime.enabled = v; }))}
+        {chips(NETWORKS_LIST, (d) => d.airtime.networks, (d, k, v) => { d.airtime.networks[k] = v; }, svc.airtime.enabled)}
+
+        {row("Data", svc.data.enabled, (v) => major("Data bundles", (d) => { d.data.enabled = v; }))}
+        {chips(NETWORKS_LIST, (d) => d.data.networks, (d, k, v) => { d.data.networks[k] = v; }, svc.data.enabled)}
+
+        {row("Cable TV", svc.cable.enabled, (v) => major("Cable TV", (d) => { d.cable.enabled = v; }))}
+        {chips(CABLE_LIST, (d) => d.cable.providers, (d, k, v) => { d.cable.providers[k] = v; }, svc.cable.enabled)}
+
+        {row("Electricity", svc.electricity.enabled, (v) => major("Electricity", (d) => { d.electricity.enabled = v; }))}
+        {chips(DISCO_LIST, (d) => d.electricity.discos, (d, k, v) => { d.electricity.discos[k] = v; }, svc.electricity.enabled)}
+
+        {row("Exam PINs", svc.exam.enabled, (v) => major("Exam PINs", (d) => { d.exam.enabled = v; }))}
+        {chips(EXAM_LIST, (d) => d.exam.products, (d, k, v) => { d.exam.products[k] = v; }, svc.exam.enabled)}
+
+        {row("ID slips (NIN)", svc.id_slip.enabled, (v) => major("ID slips", (d) => { d.id_slip.enabled = v; }))}
+      </div>
+
+      {confirm && (
+        <ConfirmModal
+          title="Apply this change?"
+          text={confirm.text}
+          confirmLabel="Apply"
+          busy={busy}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => { confirm.apply(); setConfirm(null); }}
+        />
+      )}
+    </>
+  );
+}
+
+/* --------------------------------------------------------------- Gateways */
+
+export function GatewaysSection({ notify, fail }: SectionProps) {
+  const [list, setList] = useState<any[] | null>(null);
+  const [toggles, setToggles] = useState<Record<string, { enabled: boolean; primary: boolean }>>({});
+  const [testMsg, setTestMsg] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ title: string; text: string; apply: () => void } | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const d = await api("/api/admin/gateways");
+      setList(d.gateways || []);
+      const t: Record<string, { enabled: boolean; primary: boolean }> = {};
+      for (const g of d.gateways || []) t[g.id] = { enabled: g.enabled, primary: g.primary };
+      setToggles(t);
+    } catch (e) {
+      fail(e);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function applyToggles(next: Record<string, { enabled: boolean; primary: boolean }>) {
+    setBusy("save");
+    try {
+      const r = await saveSettings("gateways", {
+        paystack: next.paystack || { enabled: true, primary: true },
+        palmpay: next.palmpay || { enabled: true, primary: false },
+      });
+      setToggles({
+        paystack: r.value.paystack,
+        palmpay: r.value.palmpay,
+      });
+      notify("Saved");
+      load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function onToggle(g: any, v: boolean) {
+    const next = clone(toggles);
+    next[g.id] = { ...(next[g.id] || {}), enabled: v };
+    if (!v) {
+      setConfirm({
+        title: `Disable ${g.name}?`,
+        text: "New payments via this gateway will be blocked. Existing records are unaffected.",
+        apply: () => applyToggles(next),
+      });
+    } else {
+      applyToggles(next);
+    }
+  }
+
+  function setPrimary(g: any) {
+    const next = clone(toggles);
+    for (const k of Object.keys(next)) next[k] = { ...next[k], primary: k === g.id };
+    applyToggles(next);
+  }
+
+  async function test(g: any) {
+    setBusy(`test-${g.id}`);
+    try {
+      const r = await api("/api/admin/gateways", { method: "POST", body: JSON.stringify({ action: "test", gateway: g.id }) });
+      setTestMsg((m) => ({ ...m, [g.id]: r.message }));
+      notify(r.message);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!list) return <div className="adm-card"><LoadingBlock label="Loading gateways…" /></div>;
+
+  return (
+    <>
+      {list.map((g) => (
+        <div className="adm-card" key={g.id} style={{ marginBottom: 16, opacity: g.configured ? 1 : 0.75 }}>
+          <div className="adm-svc-row" style={{ borderBottom: 0, paddingTop: 0 }}>
+            <div className="grow">
+              <b style={{ fontSize: 14 }}>{g.name}</b>
+              {g.primary && <span style={{ marginLeft: 8 }}><Pill tone="ok">Primary</Pill></span>}
+            </div>
+            <Pill tone={g.configured ? "ok" : "mut"}>{g.configured ? "Configured" : "Not configured"}</Pill>
+            {g.configured && (
+              <Toggle checked={!!toggles[g.id]?.enabled} disabled={busy !== null} onChange={(v) => onToggle(g, v)} />
+            )}
+          </div>
+          {g.configured ? (
+            <>
+              <div className="adm-kvrow"><span>Mode</span><b>{g.mode}</b></div>
+              <div className="adm-kvrow"><span>API key</span><b className="mono">{g.maskedKey}</b></div>
+              <div className="adm-kvrow">
+                <span>Status</span>
+                <b>{toggles[g.id]?.enabled ? "Accepting payments" : "New payments blocked"}</b>
+              </div>
+              <div className="adm-actions" style={{ marginTop: 12 }}>
+                <button className="btn ghost adm-btn-sm" onClick={() => test(g)} disabled={busy === `test-${g.id}`}>
+                  <RefreshCw size={14} /> {busy === `test-${g.id}` ? "Testing…" : "Test connection"}
+                </button>
+                {!g.primary && toggles[g.id]?.enabled && (
+                  <button className="btn ghost adm-btn-sm" onClick={() => setPrimary(g)} disabled={busy === "save"}>Set as primary</button>
+                )}
+              </div>
+              {testMsg[g.id] && <p className="adm-inline-ok">{testMsg[g.id]}</p>}
+              {g.recent?.length > 0 && (
+                <div className="adm-tablewrap" style={{ marginTop: 12 }}>
+                  <table className="adm-table adm-table-compact">
+                    <thead><tr><th>Recent funding</th><th>Amount</th><th>Date</th></tr></thead>
+                    <tbody>
+                      {g.recent.slice(0, 5).map((t: any) => (
+                        <tr key={t.reference}>
+                          <td className="mono">{t.reference}</td>
+                          <td>{formatNgn(Number(t.amount))}</td>
+                          <td>{fmtDate(t.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="adm-card-note">Add API credentials on the server to enable this gateway.</p>
+          )}
+        </div>
+      ))}
+
+      {confirm && (
+        <ConfirmModal
+          title={confirm.title}
+          text={confirm.text}
+          confirmLabel="Disable gateway"
+          danger
+          busy={busy === "save"}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => { confirm.apply(); setConfirm(null); }}
+        />
+      )}
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------- Website */
+
+const HOME_SECTION_LABELS: [string, string][] = [
+  ["airtimeData", "Airtime & data"], ["bills", "Bills"], ["wallet", "Wallet funding"],
+  ["pin", "Exam PIN"], ["future", "Coming soon"], ["api", "Developer API"], ["trust", "Trust"],
+];
+
+type WebsiteTab = "content" | "sections" | "contact" | "legal" | "faqs" | "preview";
+
+export function WebsiteSection({ notify, fail }: SectionProps) {
+  const [draft, setDraft] = useState<any>(null);
+  const [faqs, setFaqs] = useState<any[]>([]);
+  const [tab, setTab] = useState<WebsiteTab>("content");
+  const [busy, setBusy] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const publishedRef = useRef<string>("");
+
+  const load = useCallback(async () => {
+    try {
+      const d = await api("/api/admin/settings");
+      setDraft(d.website_draft);
+      setFaqs(d.website_faqs || []);
+      publishedRef.current = JSON.stringify(d.website_published || {});
+    } catch (e) {
+      fail(e);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  function update(fn: (d: any) => void) {
+    setDraft((prev: any) => {
+      const n = clone(prev);
+      fn(n);
+      return n;
+    });
+  }
+
+  async function save(publish: boolean) {
+    setBusy(true);
+    try {
+      await saveSettings("website_draft", draft);
+      await saveSettings("website_faqs", faqs);
+      if (publish) await saveSettings("website_published", draft);
+      notify(publish ? "Published — live now" : "Draft saved");
+      load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+      setConfirmPublish(false);
+    }
+  }
+
+  if (!draft) return <div className="adm-card"><LoadingBlock label="Loading website settings…" /></div>;
+
+  const dirty = JSON.stringify(draft) !== publishedRef.current;
+  const field = (label: string, el: React.ReactNode) => (
+    <div className="adm-field" key={label}><label>{label}</label>{el}</div>
+  );
+  const txt = (value: string, on: (v: string) => void, ph = "") => (
+    <input className="input" value={value} placeholder={ph} onChange={(e) => on(e.target.value)} />
+  );
+  const ta = (value: string, on: (v: string) => void, rows = 3, ph = "") => (
+    <textarea className="input" rows={rows} value={value} placeholder={ph} onChange={(e) => on(e.target.value)} />
+  );
+
+  const tabs: [WebsiteTab, string][] = [
+    ["content", "Content"], ["sections", "Sections"], ["contact", "Contact & SEO"],
+    ["legal", "Legal"], ["faqs", "FAQs"], ["preview", "Preview"],
+  ];
+
+  return (
+    <div className="adm-card">
+      <div className="adm-tabs">
+        {tabs.map(([id, label]) => (
+          <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>
+        ))}
+      </div>
+
+      {tab === "content" && (
+        <>
+          {field("Hero title (one line per row)", ta(draft.heroTitle, (v) => update((d) => { d.heroTitle = v; }), 3))}
+          {field("Hero subtitle", ta(draft.heroSubtitle, (v) => update((d) => { d.heroSubtitle = v; }), 2))}
+          {field("Hero button text", txt(draft.heroButton, (v) => update((d) => { d.heroButton = v; })))}
+          <div className="adm-svc-row">
+            <div className="grow"><b style={{ fontSize: 13 }}>Announcement bar</b></div>
+            <Toggle small checked={draft.announcement.enabled} onChange={(v) => update((d) => { d.announcement.enabled = v; })} />
+          </div>
+          {draft.announcement.enabled && field("Announcement text", txt(draft.announcement.text, (v) => update((d) => { d.announcement.text = v; })))}
+          <div className="adm-svc-row">
+            <div className="grow"><b style={{ fontSize: 13 }}>Promo banner</b></div>
+            <Toggle small checked={draft.promo.enabled} onChange={(v) => update((d) => { d.promo.enabled = v; })} />
+          </div>
+          {draft.promo.enabled && (
+            <>
+              {field("Promo image URL", txt(draft.promo.imageUrl, (v) => update((d) => { d.promo.imageUrl = v; })))}
+              {field("Promo link URL", txt(draft.promo.linkUrl, (v) => update((d) => { d.promo.linkUrl = v; })))}
+            </>
+          )}
+          {field("Logo URL (blank = default)", txt(draft.logoUrl, (v) => update((d) => { d.logoUrl = v; })))}
+          {field("Brand colour", (
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input
+                type="color" value={/^#[0-9a-fA-F]{6}$/.test(draft.brandColor) ? draft.brandColor : "#0a7d4f"}
+                onChange={(e) => update((d) => { d.brandColor = e.target.value; })}
+                style={{ width: 44, height: 36, padding: 2 }}
+              />
+              <input className="input" value={draft.brandColor} placeholder="#0a7d4f"
+                onChange={(e) => update((d) => { d.brandColor = e.target.value; })} style={{ maxWidth: 140 }} />
+            </div>
+          ))}
+        </>
+      )}
+
+      {tab === "sections" && HOME_SECTION_LABELS.map(([k, label]) => (
+        <div className="adm-svc-row" key={k}>
+          <div className="grow"><b style={{ fontSize: 13 }}>{label}</b></div>
+          <Pill tone={draft.homeSections[k] ? "ok" : "mut"}>{draft.homeSections[k] ? "Shown" : "Hidden"}</Pill>
+          <Toggle small checked={!!draft.homeSections[k]} onChange={(v) => update((d) => { d.homeSections[k] = v; })} />
+        </div>
+      ))}
+
+      {tab === "contact" && (
+        <>
+          {field("Support WhatsApp (digits, with country code)", txt(draft.contact.whatsapp, (v) => update((d) => { d.contact.whatsapp = v; }), "2348012345678"))}
+          {field("Contact email", txt(draft.contact.email, (v) => update((d) => { d.contact.email = v; }), "support@1plug.ng"))}
+          {field("Community URL", txt(draft.contact.communityUrl, (v) => update((d) => { d.contact.communityUrl = v; })))}
+          {field("X (Twitter) URL", txt(draft.socials.twitter, (v) => update((d) => { d.socials.twitter = v; })))}
+          {field("Instagram URL", txt(draft.socials.instagram, (v) => update((d) => { d.socials.instagram = v; })))}
+          {field("Facebook URL", txt(draft.socials.facebook, (v) => update((d) => { d.socials.facebook = v; })))}
+          {field("Telegram URL", txt(draft.socials.telegram, (v) => update((d) => { d.socials.telegram = v; })))}
+          {field("LinkedIn URL", txt(draft.socials.linkedin, (v) => update((d) => { d.socials.linkedin = v; })))}
+          {field("SEO title", txt(draft.seo.title, (v) => update((d) => { d.seo.title = v; })))}
+          {field("SEO description", ta(draft.seo.description, (v) => update((d) => { d.seo.description = v; }), 2))}
+        </>
+      )}
+
+      {tab === "legal" && (
+        <>
+          {field("Terms & Conditions (blank = default)", ta(draft.legal.termsText, (v) => update((d) => { d.legal.termsText = v; }), 12))}
+          {field("Privacy Policy (blank = default)", ta(draft.legal.privacyText, (v) => update((d) => { d.legal.privacyText = v; }), 12))}
+        </>
+      )}
+
+      {tab === "faqs" && (
+        <>
+          {faqs.map((f, i) => (
+            <div className="adm-field" key={i}>
+              <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+                <div style={{ flex: 1 }}>
+                  <input className="input" value={f.q} placeholder="Question" style={{ marginBottom: 6 }}
+                    onChange={(e) => setFaqs((prev) => prev.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)))} />
+                  <textarea className="input" rows={2} value={f.a} placeholder="Answer"
+                    onChange={(e) => setFaqs((prev) => prev.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)))} />
+                </div>
+                <button className="adm-icon-btn" aria-label="Remove FAQ" onClick={() => setFaqs((prev) => prev.filter((_, j) => j !== i))}>
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            </div>
+          ))}
+          <button className="btn ghost adm-btn-sm" onClick={() => setFaqs((prev) => [...prev, { q: "", a: "" }])}>
+            <Plus size={14} /> Add FAQ
+          </button>
+        </>
+      )}
+
+      {tab === "preview" && (
+        <div>
+          <div className="adm-preview">
+            {draft.announcement.enabled && draft.announcement.text && (
+              <div style={{ fontSize: 12, fontWeight: 700, color: "#0a5c3a", marginBottom: 14 }}>{draft.announcement.text}</div>
+            )}
+            <h2 style={{ fontSize: 26, lineHeight: 1.2, margin: "0 0 10px", whiteSpace: "pre-line" }}>{draft.heroTitle}</h2>
+            <p style={{ color: "#5b6b62", margin: "0 0 18px" }}>{draft.heroSubtitle}</p>
+            <span className="btn adm-btn-sm" style={{ background: draft.brandColor || undefined, pointerEvents: "none" }}>{draft.heroButton}</span>
+            {draft.promo.enabled && draft.promo.imageUrl && (
+              <div style={{ marginTop: 18 }}><img src={draft.promo.imageUrl} alt="" style={{ maxWidth: "100%", borderRadius: 12 }} /></div>
+            )}
+          </div>
+          <div className="adm-actions" style={{ marginTop: 12 }}>
+            <a className="btn ghost adm-btn-sm" href="/" target="_blank" rel="noreferrer"><Globe size={14} /> Open live site</a>
+          </div>
+        </div>
+      )}
+
+      <div className="adm-actions" style={{ marginTop: 18 }}>
+        {dirty && <Pill tone="warn">Unpublished changes</Pill>}
+        <button className="btn ghost adm-btn-sm" onClick={() => save(false)} disabled={busy}>Save draft</button>
+        <button className="btn adm-btn-sm" onClick={() => setConfirmPublish(true)} disabled={busy}>Publish</button>
+      </div>
+
+      {confirmPublish && (
+        <ConfirmModal
+          title="Publish website changes?"
+          text="The draft content, FAQs and settings go live on the site immediately."
+          confirmLabel="Publish"
+          busy={busy}
+          onCancel={() => setConfirmPublish(false)}
+          onConfirm={() => save(true)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- Security */
+
+const ROLE_LABELS: Record<string, string> = {
+  super_admin: "Super Admin", admin: "Admin", finance: "Finance", support: "Support",
+};
+
+export function SecuritySection({ notify, fail }: SectionProps) {
+  const [data, setData] = useState<any>(null);
+  const [settings, setSettings] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<{ title: string; text: string; label?: string; danger?: boolean; apply: () => void } | null>(null);
+  const [ipText, setIpText] = useState("");
+  const [auditFilter, setAuditFilter] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newRole, setNewRole] = useState("admin");
+  const [enroll, setEnroll] = useState<{ factorId: string; secret: string; uri: string } | null>(null);
+  const [enrollCode, setEnrollCode] = useState("");
+  const [enrollBusy, setEnrollBusy] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [sec, set] = await Promise.all([api("/api/admin/security"), api("/api/admin/settings")]);
+      setData(sec);
+      setSettings(set);
+      setIpText((set.security?.ipAllowlist || []).join("\n"));
+    } catch (e) {
+      fail(e);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => { loadAll(); }, [loadAll]);
+
+  if (!data || !settings) return <div className="adm-card"><LoadingBlock label="Loading security…" /></div>;
+
+  const isSuper = data.me?.role === "super_admin";
+  const myEmail = data.me?.email || "";
+  const admins = data.admins || [];
+
+  const rosterNow = () => (settings.admin_accounts || []).map((a: any) => ({ email: a.email, role: a.role, disabled: a.disabled }));
+
+  async function saveRoster(list: any[], msg = "Saved") {
+    setBusy(true);
+    try {
+      const r = await saveSettings("admin_accounts", list);
+      setSettings((s: any) => ({ ...s, admin_accounts: r.value }));
+      notify(msg);
+      loadAll();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function ask(title: string, text: string, apply: () => void, danger = false, label = "Confirm") {
+    setConfirm({ title, text, apply, danger, label });
+  }
+
+  function setRole(email: string, role: string) {
+    saveRoster(rosterNow().map((a: any) => (a.email === email ? { ...a, role } : a)));
+  }
+
+  function toggleDisabled(a: any) {
+    const flip = () => saveRoster(rosterNow().map((x: any) => (x.email === a.email ? { ...x, disabled: !x.disabled } : x)));
+    if (!a.disabled) ask("Disable this admin?", `${a.email} loses panel access immediately.`, flip, true, "Disable");
+    else flip();
+  }
+
+  function removeAdmin(a: any) {
+    ask("Remove this admin?", `${a.email} is removed from the roster and loses panel access.`, () =>
+      saveRoster(rosterNow().filter((x: any) => x.email !== a.email)), true, "Remove");
+  }
+
+  async function resetTwoFactor(a: any) {
+    setBusy(true);
+    try {
+      const r = await api("/api/admin/security", { method: "POST", body: JSON.stringify({ action: "reset2fa", email: a.email }) });
+      notify(r.message || "Two-factor reset");
+      loadAll();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function addAdmin() {
+    const email = newEmail.trim().toLowerCase();
+    if (!/.+@.+\..+/.test(email)) { fail(new Error("Enter a valid admin email")); return; }
+    if (rosterNow().some((a: any) => a.email === email)) { fail(new Error("That email is already an admin")); return; }
+    saveRoster([...rosterNow(), { email, role: newRole, disabled: false }], "Admin added");
+    setNewEmail("");
+  }
+
+  function saveIps() {
+    const lines = ipText.split("\n").map((x) => x.trim()).filter(Boolean);
+    ask("Save IP allowlist?", lines.length
+      ? `Only these IPs can reach the admin panel. Your current IP (${data.myIp}) must stay in the list.`
+      : "Clearing the allowlist lets any IP reach the admin login page (password + 2FA still apply).",
+    async () => {
+      setBusy(true);
+      try {
+        await saveSettings("security", { ipAllowlist: lines });
+        notify("IP allowlist saved");
+        loadAll();
+      } catch (e) {
+        fail(e);
+      } finally {
+        setBusy(false);
+      }
+    }, lines.length === 0, "Save");
+  }
+
+  /* 2FA self-service */
+  async function enrollStart() {
+    const sb = supabaseBrowser();
+    if (!sb) return;
+    setEnrollBusy(true);
+    const { data: d, error } = await sb.auth.mfa.enroll({ factorType: "totp" });
+    setEnrollBusy(false);
+    if (error || !d) { fail(error || new Error("Enrolment failed")); return; }
+    setEnroll({ factorId: d.id, secret: d.totp.secret, uri: d.totp.uri });
+    setEnrollCode("");
+  }
+
+  async function enrollVerify() {
+    const sb = supabaseBrowser();
+    if (!sb || !enroll) return;
+    setEnrollBusy(true);
+    try {
+      const { data: ch, error: chErr } = await sb.auth.mfa.challenge({ factorId: enroll.factorId });
+      if (chErr || !ch) throw chErr || new Error("Challenge failed");
+      const { error } = await sb.auth.mfa.verify({ factorId: enroll.factorId, challengeId: ch.id, code: enrollCode.trim() });
+      if (error) throw error;
+      setEnroll(null);
+      notify("Two-factor authentication is on");
+      loadAll();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setEnrollBusy(false);
+    }
+  }
+
+  async function unenroll() {
+    const sb = supabaseBrowser();
+    if (!sb) return;
+    ask("Turn off two-factor?", "You will only need your password at the next login. Super Admins can turn this back on for you by resetting 2FA.", async () => {
+      setBusy(true);
+      try {
+        const { data: factors } = await sb.auth.mfa.listFactors();
+        const f = factors?.totp?.find((x) => x.status === "verified");
+        if (!f) throw new Error("No active factor found");
+        const { error } = await sb.auth.mfa.unenroll({ factorId: f.id });
+        if (error) throw error;
+        notify("Two-factor turned off");
+        loadAll();
+      } catch (e) {
+        fail(e);
+      } finally {
+        setBusy(false);
+      }
+    }, true, "Turn off");
+  }
+
+  async function signOutEverywhere() {
+    const sb = supabaseBrowser();
+    if (sb) await sb.auth.signOut({ scope: "global" }).catch(() => {});
+    window.location.href = "/admin/login";
+  }
+
+  const myAdmin = admins.find((a: any) => a.email === myEmail);
+  const filteredAudit = (data.audit || []).filter((r: any) => {
+    const q = auditFilter.trim().toLowerCase();
+    if (!q) return true;
+    return `${r.actor_email} ${r.action} ${r.target}`.toLowerCase().includes(q);
+  });
+
+  function exportAudit() {
+    const head = "time,admin,role,action,target";
+    const csvesc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = (data.audit || []).map((r: any) => [r.created_at, r.actor_email, r.actor_role, r.action, r.target].map(csvesc).join(","));
+    downloadBlob(new Blob([[head, ...lines].join("\r\n")], { type: "text/csv" }), "1plug-audit-log.csv");
+  }
+
+  return (
+    <>
+      {data.alerts?.length > 0 && (
+        <div className="adm-card" style={{ marginBottom: 16 }}>
+          <h3 className="adm-card-h"><ShieldCheck size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Security alerts</h3>
+          {data.alerts.map((a: any, i: number) => (
+            <div className="adm-alert-row" key={i}>
+              <span className={`adm-alert-dot ${a.tone}`} />
+              <span>{a.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="adm-card" style={{ marginBottom: 16 }}>
+        <h3 className="adm-card-h">Admin accounts</h3>
+        <p className="adm-card-note">You: <b>{myEmail}</b> · {ROLE_LABELS[data.me?.role] || data.me?.role}{!isSuper && " · account changes need a Super Admin"}</p>
+        <div className="adm-tablewrap">
+          <table className="adm-table">
+            <thead><tr><th>Email</th><th>Role</th><th>2FA</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
+            <tbody>
+              {admins.map((a: any) => (
+                <tr key={a.email}>
+                  <td>{a.email}{a.source === "env" && <div className="adm-cellsub">Env allowlist</div>}</td>
+                  <td>
+                    {isSuper && !a.disabled ? (
+                      <select className="input adm-sel adm-sel-sm" value={a.role} onChange={(e) => setRole(a.email, e.target.value)} disabled={busy}>
+                        {Object.entries(ROLE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                      </select>
+                    ) : (
+                      ROLE_LABELS[a.role] || a.role
+                    )}
+                  </td>
+                  <td><Pill tone={a.twoFactor ? "ok" : "warn"}>{a.twoFactor ? "On" : "Off"}</Pill></td>
+                  <td><Pill tone={a.disabled ? "bad" : "ok"}>{a.disabled ? "Disabled" : "Active"}</Pill></td>
+                  <td>{a.lastSignIn ? fmtDate(a.lastSignIn) : "—"}</td>
+                  <td>
+                    <div className="adm-actions">
+                      {isSuper && (
+                        <>
+                          {a.twoFactor && a.userId && (
+                            <button className="btn ghost adm-btn-sm" disabled={busy}
+                              onClick={() => ask("Reset two-factor?", `Remove ${a.email}'s authenticator. They re-enrol at next login.`, () => resetTwoFactor(a), true, "Reset 2FA")}>
+                              <KeyRound size={13} /> Reset 2FA
+                            </button>
+                          )}
+                          <button className="btn ghost adm-btn-sm" disabled={busy} onClick={() => toggleDisabled(a)}>
+                            <Ban size={13} /> {a.disabled ? "Enable" : "Disable"}
+                          </button>
+                          {a.source === "roster" && (
+                            <button className="btn ghost adm-btn-sm" disabled={busy} onClick={() => removeAdmin(a)}>
+                              <Trash2 size={13} /> Remove
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {isSuper && (
+          <form className="adm-actions" style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); addAdmin(); }}>
+            <input className="input adm-grow" type="email" placeholder="New admin email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+            <select className="input adm-sel" value={newRole} onChange={(e) => setNewRole(e.target.value)}>
+              {Object.entries(ROLE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <button type="submit" className="btn adm-btn-sm" disabled={busy}><Plus size={14} /> Add admin</button>
+          </form>
+        )}
+      </div>
+
+      <div className="adm-card" style={{ marginBottom: 16 }}>
+        <h3 className="adm-card-h"><Smartphone size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Two-factor authentication</h3>
+        {myAdmin?.twoFactor && !enroll ? (
+          <>
+            <div className="adm-kvrow"><span>Your 2FA</span><b><Pill tone="ok">On</Pill></b></div>
+            <div className="adm-actions" style={{ marginTop: 10 }}>
+              <button className="btn ghost adm-btn-sm" onClick={unenroll} disabled={busy}>Turn off</button>
+            </div>
+          </>
+        ) : enroll ? (
+          <>
+            <p className="adm-card-note">Add this secret to your authenticator app (or scan the setup key), then enter the 6-digit code:</p>
+            <div className="adm-kvrow"><span>Secret</span><b className="mono">{enroll.secret}</b></div>
+            <div className="adm-actions" style={{ marginTop: 10 }}>
+              <input className="input" inputMode="numeric" maxLength={6} placeholder="6-digit code" value={enrollCode}
+                onChange={(e) => setEnrollCode(e.target.value.replace(/\D/g, ""))} style={{ maxWidth: 160 }} />
+              <button className="btn adm-btn-sm" onClick={enrollVerify} disabled={enrollBusy || enrollCode.length !== 6}>
+                {enrollBusy ? "Verifying…" : "Activate 2FA"}
+              </button>
+              <button className="btn ghost adm-btn-sm" onClick={() => setEnroll(null)} disabled={enrollBusy}>Cancel</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="adm-kvrow"><span>Your 2FA</span><b><Pill tone="warn">Off</Pill></b></div>
+            <div className="adm-actions" style={{ marginTop: 10 }}>
+              <button className="btn adm-btn-sm" onClick={enrollStart} disabled={enrollBusy || busy}>
+                <Smartphone size={14} /> {enrollBusy ? "Starting…" : "Enable with authenticator app"}
+              </button>
+            </div>
+          </>
+        )}
+        {data.twoFactorBypassConfigured && (
+          <p className="adm-card-note" style={{ marginTop: 8 }}>Break-glass bypass emails are configured on the server.</p>
+        )}
+      </div>
+
+      <div className="adm-card" style={{ marginBottom: 16 }}>
+        <h3 className="adm-card-h">Sessions</h3>
+        <div className="adm-kvrow"><span>This device</span><b>{myEmail}</b></div>
+        <div className="adm-actions" style={{ marginTop: 10 }}>
+          <button className="btn ghost adm-btn-sm" onClick={signOutEverywhere}><LogOut size={14} /> Sign out everywhere</button>
+        </div>
+        <h3 className="adm-card-h" style={{ marginTop: 20 }}>Login history</h3>
+        <p className="adm-card-note">Failed in 24h: <b>{data.failed24h}</b></p>
+        <div className="adm-tablewrap adm-scroll">
+          <table className="adm-table adm-table-compact">
+            <thead><tr><th>Time</th><th>Email</th><th>Result</th><th>IP</th></tr></thead>
+            <tbody>
+              {(data.attempts || []).length === 0 && <EmptyRow colSpan={4}>No logins recorded yet</EmptyRow>}
+              {(data.attempts || []).map((a: any, i: number) => (
+                <tr key={i}>
+                  <td>{fmtDate(a.created_at)}</td>
+                  <td>{a.email}</td>
+                  <td><Pill tone={a.success ? "ok" : "bad"}>{a.success ? "Success" : "Failed"}</Pill></td>
+                  <td className="mono">{a.ip}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="adm-card" style={{ marginBottom: 16 }}>
+        <h3 className="adm-card-h">IP restrictions</h3>
+        <p className="adm-card-note">One IP per line. Your current IP: <b className="mono">{data.myIp}</b></p>
+        <textarea className="input" rows={4} value={ipText} disabled={!isSuper} placeholder="203.0.113.10"
+          onChange={(e) => setIpText(e.target.value)} />
+        {isSuper ? (
+          <div className="adm-actions" style={{ marginTop: 10 }}>
+            <button className="btn adm-btn-sm" onClick={saveIps} disabled={busy}>Save allowlist</button>
+          </div>
+        ) : (
+          <p className="adm-card-note" style={{ marginTop: 8 }}>Only a Super Admin can change this.</p>
+        )}
+      </div>
+
+      <div className="adm-card">
+        <h3 className="adm-card-h">Activity log</h3>
+        <div className="adm-toolbar">
+          <input className="input adm-grow" placeholder="Filter by admin, action…" value={auditFilter} onChange={(e) => setAuditFilter(e.target.value)} />
+          <button className="btn ghost adm-btn-sm" onClick={exportAudit}><Download size={14} /> Export CSV</button>
+        </div>
+        <div className="adm-tablewrap adm-scroll">
+          <table className="adm-table adm-table-compact">
+            <thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Target</th></tr></thead>
+            <tbody>
+              {filteredAudit.length === 0 && <EmptyRow colSpan={4}>No activity recorded yet</EmptyRow>}
+              {filteredAudit.map((r: any, i: number) => (
+                <tr key={i}>
+                  <td>{fmtDate(r.created_at)}</td>
+                  <td>{r.actor_email}<div className="adm-cellsub">{ROLE_LABELS[r.actor_role] || r.actor_role}</div></td>
+                  <td className="mono">{r.action}</td>
+                  <td>{r.target || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {confirm && (
+        <ConfirmModal
+          title={confirm.title}
+          text={confirm.text}
+          confirmLabel={confirm.label}
+          danger={confirm.danger}
+          busy={busy}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => { const f = confirm.apply; setConfirm(null); f(); }}
+        />
+      )}
+    </>
+  );
+}
+
+/* ----------------------------------------------------------------- System */
+
+const CURRENCY_OPTS = ["NGN", "USD", "GBP", "EUR"];
+const TIMEZONE_OPTS = ["Africa/Lagos", "UTC", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "Asia/Dubai", "Asia/Kolkata"];
+
+export function SettingsSection({ notify, fail }: SectionProps) {
+  const [platform, setPlatform] = useState<any>(null);
+  const [health, setHealth] = useState<any>(null);
+  const [busyCard, setBusyCard] = useState<string | null>(null);
+  const [confirmMaint, setConfirmMaint] = useState(false);
+
+  useEffect(() => {
+    api("/api/admin/settings").then((d) => setPlatform(d.platform)).catch(fail);
+    fetch("/api/health").then((r) => r.json()).then(setHealth).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function saveCard(card: string, value?: any) {
+    setBusyCard(card);
+    try {
+      const r = await saveSettings("platform", value || platform);
+      setPlatform(r.value);
+      notify("Saved");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusyCard(null);
+      setConfirmMaint(false);
+    }
+  }
+
+  function setP(fn: (d: any) => void) {
+    setPlatform((prev: any) => {
+      const n = clone(prev);
+      fn(n);
+      return n;
+    });
+  }
+
+  if (!platform) return <div className="adm-card"><LoadingBlock label="Loading settings…" /></div>;
+
+  const numField = (label: string, get: () => number, set: (v: number) => void, hint?: string) => (
+    <div className="adm-field" key={label}>
+      <label>{label}</label>
+      <input className="input" type="number" min={0} value={get()} onChange={(e) => set(Number(e.target.value) || 0)} />
+      {hint && <div className="adm-cellsub" style={{ marginTop: 4 }}>{hint}</div>}
+    </div>
+  );
+
+  const apiRows: [string, boolean | undefined][] = [
+    ["Paystack", health?.paystackLive],
+    ["VTpass", health?.vtpassLive],
+    ["MZ Telecoms", health?.mzConfigured],
+    ["PalmPay", health?.palmpayConfigured],
+    ["Supabase", health?.supabaseConfigured],
+  ];
+
+  async function exportAudit() {
+    try {
+      const d = await api("/api/admin/security");
+      const head = "time,admin,role,action,target";
+      const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const lines = (d.audit || []).map((r: any) => [r.created_at, r.actor_email, r.actor_role, r.action, r.target].map(esc).join(","));
+      downloadBlob(new Blob([[head, ...lines].join("\r\n")], { type: "text/csv" }), "1plug-audit-log.csv");
+      notify("Audit log downloaded");
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  async function exportTx() {
+    try {
+      await downloadAuthed("/api/admin/transactions/export", "1plug-transactions.csv");
+      notify("Transactions downloaded");
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  const notifRows: [string, string][] = [
+    ["mzLow", "MZ low balance"], ["stuck", "Stuck transactions"], ["kyc", "KYC reviews"],
+    ["tickets", "Support tickets"], ["topups", "Top-up results"],
+  ];
+
+  return (
+    <>
+      <div className="adm-card" style={{ marginBottom: 16 }}>
+        <h3 className="adm-card-h">General</h3>
+        <div className="adm-field">
+          <label>Site name</label>
+          <input className="input" value={platform.siteName} onChange={(e) => setP((d) => { d.siteName = e.target.value; })} />
+        </div>
+        <div className="adm-two">
+          <div className="adm-field">
+            <label>Currency</label>
+            <select className="input" value={platform.currency} onChange={(e) => setP((d) => { d.currency = e.target.value; })}>
+              {CURRENCY_OPTS.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div className="adm-field">
+            <label>Timezone</label>
+            <select className="input" value={platform.timezone} onChange={(e) => setP((d) => { d.timezone = e.target.value; })}>
+              {TIMEZONE_OPTS.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="adm-svc-row">
+          <div className="grow">
+            <b style={{ fontSize: 13 }}>Maintenance mode</b>
+            <div className="adm-cellsub">Blocks purchases and funding. Login and wallet history stay open.</div>
+          </div>
+          <Pill tone={platform.maintenanceMode ? "warn" : "ok"}>{platform.maintenanceMode ? "On" : "Off"}</Pill>
+          <Toggle
+            checked={platform.maintenanceMode}
+            onChange={(v) => {
+              if (v) { setP((d) => { d.maintenanceMode = true; }); setConfirmMaint(true); }
+              else setP((d) => { d.maintenanceMode = false; });
+            }}
+          />
+        </div>
+        {platform.maintenanceMode && (
+          <div className="adm-field" style={{ marginTop: 10 }}>
+            <label>Maintenance message</label>
+            <input className="input" value={platform.maintenanceMessage} onChange={(e) => setP((d) => { d.maintenanceMessage = e.target.value; })} />
+          </div>
+        )}
+        <div className="adm-actions" style={{ marginTop: 12 }}>
+          <button className="btn adm-btn-sm" onClick={() => saveCard("general")} disabled={busyCard !== null}>
+            {busyCard === "general" ? "Saving…" : "Save general"}
+          </button>
+        </div>
+      </div>
+
+      <div className="adm-card" style={{ marginBottom: 16 }}>
+        <h3 className="adm-card-h">Limits</h3>
+        <div className="adm-two">
+          {numField("Min funding (₦)", () => platform.minFundingNgn, (v) => setP((d) => { d.minFundingNgn = v; }), "Paystack minimum of ₦100 still applies")}
+          {numField("Max funding (₦)", () => platform.maxFundingNgn, (v) => setP((d) => { d.maxFundingNgn = v; }), "0 = no limit")}
+          {numField("Min purchase (₦)", () => platform.minPurchaseNgn, (v) => setP((d) => { d.minPurchaseNgn = v; }), "Hard minimum ₦50")}
+          {numField("Max purchase (₦)", () => platform.maxPurchaseNgn, (v) => setP((d) => { d.maxPurchaseNgn = v; }), "0 = server env default")}
+        </div>
+        <div className="adm-actions">
+          <button className="btn adm-btn-sm" onClick={() => saveCard("limits")} disabled={busyCard !== null}>
+            {busyCard === "limits" ? "Saving…" : "Save limits"}
+          </button>
+        </div>
+      </div>
+
+      <div className="adm-card" style={{ marginBottom: 16 }}>
+        <h3 className="adm-card-h">Automation &amp; notifications</h3>
+        <div className="adm-svc-row">
+          <div className="grow"><b style={{ fontSize: 13 }}>Auto-recheck pending transactions</b></div>
+          <Toggle small checked={platform.autoRecheck} onChange={(v) => setP((d) => { d.autoRecheck = v; })} />
+        </div>
+        {notifRows.map(([k, label]) => (
+          <div className="adm-svc-row" key={k}>
+            <div className="grow" style={{ fontSize: 13 }}>{label} alerts</div>
+            <Toggle small checked={platform.notifications?.[k] !== false} onChange={(v) => setP((d) => { d.notifications[k] = v; })} />
+          </div>
+        ))}
+        <div className="adm-actions" style={{ marginTop: 12 }}>
+          <button className="btn adm-btn-sm" onClick={() => saveCard("automation")} disabled={busyCard !== null}>
+            {busyCard === "automation" ? "Saving…" : "Save automation"}
+          </button>
+        </div>
+      </div>
+
+      <div className="adm-card" style={{ marginBottom: 16 }}>
+        <h3 className="adm-card-h">API configuration</h3>
+        {apiRows.map(([name, ok]) => (
+          <div className="adm-kvrow" key={name}>
+            <span>{name}</span>
+            <b><Pill tone={ok === undefined ? "mut" : ok ? "ok" : "bad"}>{ok === undefined ? "…" : ok ? "Configured" : "Not configured"}</Pill></b>
+          </div>
+        ))}
+        {health?.mzConfigured && (
+          <div className="adm-kvrow">
+            <span>MZ balance</span>
+            <b>{health.mzLowBalance ? <Pill tone="warn">Low</Pill> : <Pill tone="ok">OK</Pill>}</b>
+          </div>
+        )}
+        <p className="adm-card-note" style={{ marginTop: 8 }}>Keys are managed in the server environment — never shown here.</p>
+      </div>
+
+      <div className="adm-card">
+        <h3 className="adm-card-h">Backup &amp; recovery</h3>
+        <p className="adm-card-note">Exports pull live records from the database.</p>
+        <div className="adm-actions">
+          <button className="btn ghost adm-btn-sm" onClick={exportTx}><Download size={14} /> Transactions CSV</button>
+          <button className="btn ghost adm-btn-sm" onClick={exportAudit}><Download size={14} /> Audit log CSV</button>
+        </div>
+      </div>
+
+      {confirmMaint && (
+        <ConfirmModal
+          title="Turn on maintenance mode?"
+          text="Customers cannot buy or fund their wallets until you turn this off. Login and history stay available."
+          confirmLabel="Turn on & save"
+          busy={busyCard === "general"}
+          onCancel={() => { setConfirmMaint(false); setP((d) => { d.maintenanceMode = false; }); }}
+          onConfirm={() => saveCard("general")}
+        />
+      )}
+    </>
+  );
+}

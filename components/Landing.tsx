@@ -5,7 +5,7 @@
 // card, testimonials carousel, dark footer) — recoloured 1PLUG green
 // with 1PLUG copy and imagery in the same slots.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import {
   IconArrowRight, IconChevronDown,
@@ -105,17 +105,32 @@ function EpHeader() {
 export default function Landing() {
   const supportWhatsApp = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "").replace(/\D/g, "");
 
+  // Admin-published website content (Website Management → Publish).
+  const [site, setSite] = useState<any>(null);
+  useEffect(() => {
+    fetch("/api/public/site").then((r) => r.json()).then(setSite).catch(() => {});
+  }, []);
+  const W = site?.website;
+  const show = (k: string) => W?.homeSections?.[k] !== false;
+
   return (
     <div className="ep-page">
       <EpHeader />
+      {W?.announcement?.enabled && W.announcement.text && (
+        <div className="ep-announce">{W.announcement.text}</div>
+      )}
 
       {/* ---------- hero ---------- */}
       <section className="ep-hero">
         <div className="ep-hero-inner">
           <div className="ep-hero-copy">
-            <h1>Recharge made<br />easy for<br />everyone.</h1>
-            <p>Airtime, data and bills. Delivered in seconds.</p>
-            <a className="ep-btn-primary ep-btn-lg" href="/register">Get Started</a>
+            <h1>
+              {(W?.heroTitle || "Recharge made\neasy for\neveryone.").split("\n").map((l: string, i: number, a: string[]) => (
+                <span key={i}>{l}{i < a.length - 1 && <br />}</span>
+              ))}
+            </h1>
+            <p>{W?.heroSubtitle || "Airtime, data and bills. Delivered in seconds."}</p>
+            <a className="ep-btn-primary ep-btn-lg" style={W?.brandColor ? { background: W.brandColor } : undefined} href="/register">{W?.heroButton || "Get Started"}</a>
           </div>
           <div className="ep-hero-media">
             <img src="/landing/hero-friends.jpg" alt="Friends using 1PLUG on a phone" />
@@ -129,6 +144,12 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      {W?.promo?.enabled && W.promo.imageUrl && (
+        <section className="ep-promo">
+          <a href={W.promo.linkUrl || "#"}><img src={W.promo.imageUrl} alt="1PLUG promotion" /></a>
+        </section>
+      )}
 
       {/* ---------- partners ---------- */}
       <section className="ep-trusted">
@@ -154,6 +175,7 @@ export default function Landing() {
 
       {/* ---------- feature cards ---------- */}
       <section className="ep-features" id="services">
+        {show("airtimeData") && (
         <article className="ep-card">
           <PlaneDoodle />
           <div className="ep-card-copy">
@@ -168,7 +190,9 @@ export default function Landing() {
             <img src="/landing/transfer-hands.jpg" alt="1PLUG app held in hands" />
           </div>
         </article>
+        )}
 
+        {show("bills") && (
         <article className="ep-card ep-card-flip">
           <div className="ep-card-media">
             <img src="/landing/bills-phone.jpg" alt="Phone with airtime, data, cable and electricity services" />
@@ -181,7 +205,9 @@ export default function Landing() {
             </a>
           </div>
         </article>
+        )}
 
+        {show("wallet") && (
         <article className="ep-card">
           <div className="ep-card-copy">
             <span className="ep-kicker">Wallet</span>
@@ -210,7 +236,9 @@ export default function Landing() {
             </div>
           </div>
         </article>
+        )}
 
+        {show("pin") && (
         <article className="ep-card ep-card-flip">
           <div className="ep-card-media">
             <img src="/landing/pin-phone.jpg" alt="Setting a 4-digit transaction PIN on 1PLUG" />
@@ -224,9 +252,11 @@ export default function Landing() {
             </a>
           </div>
         </article>
+        )}
       </section>
 
       {/* ---------- future (dark) ---------- */}
+      {show("future") && (
       <section className="ep-future" id="future">
         <Plexus />
         <div className="ep-future-inner">
@@ -266,8 +296,10 @@ export default function Landing() {
           </div>
         </div>
       </section>
+      )}
 
       {/* ---------- API / agent card ---------- */}
+      {show("api") && (
       <section className="ep-agentwrap">
         <article className="ep-card ep-card-flip">
           <div className="ep-card-media">
@@ -281,8 +313,10 @@ export default function Landing() {
           </div>
         </article>
       </section>
+      )}
 
       {/* ---------- trust ---------- */}
+      {show("trust") && (
       <section className="ep-trustwrap" id="trust">
         <article className="ep-card">
           <div className="ep-card-copy">
@@ -298,6 +332,7 @@ export default function Landing() {
           </div>
         </article>
       </section>
+      )}
 
       {/* ---------- footer ---------- */}
       <footer className="ep-footer">

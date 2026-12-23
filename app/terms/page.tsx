@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { SITE_NAME } from "@/lib/site";
+import { getWebsitePublished } from "@/lib/settings";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = { title: `Terms & Conditions — ${SITE_NAME}` };
 
@@ -34,14 +37,19 @@ const SECTIONS: { title: string; body: string }[] = [
   },
 ];
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const pub = await getWebsitePublished();
+  const custom = (pub.legal?.termsText || "").trim();
+  const ACTIVE = custom
+    ? custom.split(/\n{2,}/).filter(Boolean).map((t) => ({ title: "", body: t }))
+    : SECTIONS;
   return (
     <main className="wrap" style={{ paddingTop: 44, paddingBottom: 64, maxWidth: 760 }}>
       <h1 style={{ fontSize: "1.7rem", letterSpacing: "-0.02em", marginBottom: 6 }}>Terms &amp; Conditions</h1>
       <p className="muted small" style={{ marginBottom: 8 }}>Last updated: December 2026</p>
-      {SECTIONS.map((s) => (
+      {ACTIVE.map((s) => (
         <div key={s.title}>
-          <h2 style={{ fontSize: "1.05rem", marginTop: 24, marginBottom: 6 }}>{s.title}</h2>
+          {s.title && <h2 style={{ fontSize: "1.05rem", marginTop: 24, marginBottom: 6 }}>{s.title}</h2>}
           <p style={{ color: "#435359", lineHeight: 1.7 }}>{s.body}</p>
         </div>
       ))}

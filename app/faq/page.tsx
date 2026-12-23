@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { SITE_NAME } from "@/lib/site";
+import { getPublishedFaqs } from "@/lib/settings";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = { title: `FAQs — ${SITE_NAME}` };
 
@@ -34,12 +37,13 @@ const FAQS: { q: string; a: string }[] = [
   },
 ];
 
-export default function FaqPage() {
+export default async function FaqPage() {
+  const list = (await getPublishedFaqs()) ?? FAQS;
   return (
     <main className="wrap" style={{ paddingTop: 44, paddingBottom: 64, maxWidth: 760 }}>
       <h1 style={{ fontSize: "1.3rem", letterSpacing: "-0.02em", marginBottom: 6 }}>Frequently Asked Questions</h1>
-      {FAQS.map((f) => (
-        <div key={f.q}>
+      {list.map((f, i) => (
+        <div key={i}>
           <h2 style={{ fontSize: "1.02rem", marginTop: 24, marginBottom: 6 }}>{f.q}</h2>
           <p style={{ color: "#435359", lineHeight: 1.7 }}>{f.a}</p>
         </div>

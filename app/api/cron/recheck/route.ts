@@ -7,6 +7,7 @@ import { vtpassRequery, vtpassConfig } from "@/lib/vtpass";
 import { supabaseAdmin } from "@/lib/supabase";
 import { completeTransaction, failAndRefund } from "@/lib/wallet-server";
 import { processMzTopups } from "@/lib/mz-topup";
+import { getPlatform } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,8 @@ export async function GET(req: Request) {
     console.error("[cron] mz topup failed:", e);
     return undefined;
   });
+  const platform = await getPlatform();
+  if (!platform.autoRecheck) return NextResponse.json({ ok: true, mzTopup, skipped: "auto_recheck_off" });
   if (!vtpassConfig().live) return NextResponse.json({ ok: true, mzTopup, skipped: "vtpass_not_configured" });
 
   const cutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();

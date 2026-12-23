@@ -7,6 +7,7 @@
 // fails with a full refund — no customer can lose money on this service.
 import { NextResponse } from "next/server";
 import { getUserFromRequest, debitWallet, completeTransaction, failAndRefund } from "@/lib/wallet-server";
+import { getVtuServices, getPlatform } from "@/lib/settings";
 import { mzConfig, mzBalance, mzVerifyNinSlip } from "@/lib/mztelecoms";
 import { ninSlipOption, ninSlipSellPrice, type NinSlipType, type NinVerifyMethod } from "@/lib/id-slip";
 
@@ -48,6 +49,14 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "You must be logged in to make a purchase" }, { status: 401 });
   if (!mzConfig().live) {
     return NextResponse.json({ error: "ID verification is not configured on the server yet." }, { status: 503 });
+  }
+  const platform = await getPlatform();
+  if (platform.maintenanceMode) {
+    return NextResponse.json({ error: platform.maintenanceMessage || "Maintenance in progress. Please try again shortly." }, { status: 503 });
+  }
+  const services = await getVtuServices();
+  if (!services.enabled || !services.id_slip.enabled) {
+    return NextResponse.json({ error: "ID verification is temporarily unavailable." }, { status: 403 });
   }
 
   const price = ninSlipSellPrice(slipType);

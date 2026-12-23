@@ -126,6 +126,17 @@ export default function DashboardPage() {
   const [userId, setUserId] = useState("");
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
+  const [siteInfo, setSiteInfo] = useState<any>(null);
+  useEffect(() => {
+    fetch("/api/public/site").then((r) => r.json()).then(setSiteInfo).catch(() => {});
+  }, []);
+  const tileVisible = (id: string) => {
+    const s = siteInfo?.services;
+    if (!s) return true;
+    if (s.enabled === false) return false;
+    if (id === "nin-slip") return s.id_slip?.enabled !== false;
+    return s[id]?.enabled !== false;
+  };
   const [health, setHealth] = useState<Health>({ vtpassLive: false, paystackLive: false, supabaseConfigured: false });
 
   const [balance, setBalance] = useState(0);
@@ -1308,21 +1319,30 @@ export default function DashboardPage() {
               </h1>
             </div>
 
+            {siteInfo?.website?.announcement?.enabled && siteInfo.website.announcement.text && (
+              <div className="site-announce">{siteInfo.website.announcement.text}</div>
+            )}
+            {siteInfo?.platform?.maintenanceMode && (
+              <div className="site-announce warn">{siteInfo.platform.maintenanceMessage}</div>
+            )}
+
             {alerts}
             {walletCard(true)}
 
             <div className="section-head"><h3>Quick Actions</h3></div>
             <div className="qa-grid">
-              {CATEGORIES.map((c) => (
+              {CATEGORIES.filter((c) => tileVisible(c.id)).map((c) => (
                 <button type="button" className="qa-tile" key={c.id} onClick={() => goBuy(c.id)}>
                   <div className="qa-icon" style={{ background: CAT_COLOR[c.id] }}>{catIcon(c.id, 20)}</div>
                   <span>{c.label}</span>
                 </button>
               ))}
+              {tileVisible("nin-slip") && (
               <button type="button" className="qa-tile" onClick={() => { setNinError(null); setNinResult(null); setProfSheet("idverify"); }}>
                 <div className="qa-icon" style={{ background: "#0e7490" }}><IconShield size={20} /></div>
                 <span>ID Verify</span>
               </button>
+              )}
               <button type="button" className="qa-tile" onClick={() => goView("wallet")}>
                 <div className="qa-icon" style={{ background: "#14b8a6" }}><IconWallet size={20} /></div>
                 <span>Fund Wallet</span>

@@ -13,9 +13,13 @@ import { Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
 import { api, fmtDate, Pill, statusPill, Kpi, type SectionId, type SectionProps } from "@/components/admin/shared";
 import {
-  WalletsSection, ServicesSection, PricingSection, GatewaysSection, ResellersSection,
-  ReportsSection, NotificationsSection, WebsiteSection, SecuritySection, SettingsSection,
+  WalletsSection, PricingSection, ResellersSection,
+  ReportsSection, NotificationsSection,
 } from "@/components/admin/extra-sections";
+import {
+  TransactionsSection, ServicesSection, GatewaysSection,
+  WebsiteSection, SecuritySection, SettingsSection,
+} from "@/components/admin/functional-sections";
 
 /* ------------------------------------------------------------------ page */
 
@@ -669,132 +673,6 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
 }
 
 /* ---------------------------------------------------------- transactions */
-
-function TransactionsSection({ notify, fail }: { notify: (m: string) => void; fail: (e: any) => void }) {
-  const [rows, setRows] = useState<any[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [status, setStatus] = useState("");
-  const [kind, setKind] = useState("");
-  const [q, setQ] = useState("");
-  const [appliedQ, setAppliedQ] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [busyRef, setBusyRef] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ page: String(page) });
-      if (status) params.set("status", status);
-      if (kind) params.set("kind", kind);
-      if (appliedQ) params.set("q", appliedQ);
-      const r = await api(`/api/admin/transactions?${params.toString()}`);
-      setRows(r.transactions || []);
-      setTotal(r.total || 0);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, status, kind, appliedQ, fail]);
-
-  useEffect(() => { load(); }, [load]);
-
-  async function act(reference: string, action: "recheck" | "refund") {
-    if (action === "refund" && !window.confirm(`Refund ${reference}? The amount returns to the user's wallet immediately.`))
-      return;
-    setBusyRef(reference);
-    try {
-      const r = await api(`/api/admin/transactions/${encodeURIComponent(reference)}`, {
-        method: "POST",
-        body: JSON.stringify({ action }),
-      });
-      notify(action === "refund" ? `${reference} refunded` : `${reference}: ${r.outcome}`);
-      await load();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusyRef(null);
-    }
-  }
-
-  const pages = Math.max(1, Math.ceil(total / 25));
-
-  return (
-    <div className="adm-card">
-            <div className="adm-row" style={{ marginBottom: 12 }}>
-        <form
-          className="adm-row adm-grow"
-          onSubmit={(e) => { e.preventDefault(); setPage(1); setAppliedQ(q.trim()); }}
-        >
-          <input className="input adm-grow" placeholder="Search reference…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <button type="submit" className="btn adm-btn-sm"><Search size={14} /> Search</button>
-        </form>
-        <select className="input" style={{ width: 150 }} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-          <option value="">All statuses</option>
-          <option value="completed">Completed</option>
-          <option value="pending">Pending</option>
-          <option value="failed">Failed</option>
-        </select>
-        <select className="input" style={{ width: 160 }} value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}>
-          <option value="">All types</option>
-          <option value="deposit">Deposits</option>
-          <option value="purchase">Purchases</option>
-          <option value="refund">Refunds</option>
-          <option value="admin_adjustment">Admin adjustments</option>
-        </select>
-      </div>
-
-      {loading ? (
-        <div className="adm-empty"><Spinner size={24} /></div>
-      ) : (
-        <div className="adm-tablewrap">
-          <table className="adm-table">
-            <thead>
-              <tr><th>Reference</th><th>User</th><th>Type</th><th>Amount</th><th>Status</th><th>When</th><th>Actions</th></tr>
-            </thead>
-            <tbody>
-              {rows.map((t) => (
-                <tr key={t.reference}>
-                  <td style={{ fontFamily: "monospace", fontSize: 11 }}>{t.reference}</td>
-                  <td>{t.email || t.user_id.slice(0, 8) + "…"}<div className="muted" style={{ fontSize: 11 }}>{t.description || ""}</div></td>
-                  <td>{t.category || t.kind}</td>
-                  <td>{t.kind === "deposit" || t.kind === "refund" ? "+" : "−"}{formatNgn(Number(t.amount))}</td>
-                  <td>{statusPill(t.status)}{t.provider_status ? <div className="muted" style={{ fontSize: 11 }}>{t.provider_status}</div> : null}</td>
-                  <td>{fmtDate(t.created_at)}</td>
-                  <td>
-                    {t.status === "pending" ? (
-                      <div className="adm-actions">
-                        <button type="button" className="btn ghost adm-btn-sm" disabled={busyRef === t.reference} onClick={() => act(t.reference, "recheck")}>
-                          {busyRef === t.reference ? <Spinner size={13} /> : <RefreshCw size={13} />} Recheck
-                        </button>
-                        <button type="button" className="btn ghost adm-btn-sm" disabled={busyRef === t.reference} onClick={() => act(t.reference, "refund")}>
-                          Refund
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="muted">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
-                <tr><td colSpan={7} className="adm-empty">No transactions match</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <div className="adm-pager">
-        <span>{total} transactions · page {page}/{pages}</span>
-        <button type="button" className="btn ghost adm-btn-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={14} /></button>
-        <button type="button" className="btn ghost adm-btn-sm" disabled={page >= pages} onClick={() => setPage(page + 1)}><ChevronRight size={14} /></button>
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------- providers */
 
 function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail: (e: any) => void }) {
   const [data, setData] = useState<any>(null);

@@ -20,6 +20,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const status = url.searchParams.get("status") || "";
   const kind = url.searchParams.get("kind") || "";
+  const category = url.searchParams.get("category") || "";
   const q = (url.searchParams.get("q") || "").trim();
   const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
 
@@ -29,7 +30,15 @@ export async function GET(req: Request) {
     .order("created_at", { ascending: false });
   if (status) query = query.eq("status", status);
   if (kind) query = query.eq("kind", kind);
-  if (q) query = query.ilike("reference", `%${q}%`);
+  if (category) query = query.eq("category", category);
+  if (q) {
+    const { data: profs } = await admin.from("profiles").select("id").ilike("email", `%${q}%`).limit(50);
+    const ids = (profs || []).map((p) => p.id);
+    const safe = q.replace(/[%(),]/g, "");
+    const parts = [`reference.ilike.%${safe}%`, `description.ilike.%${safe}%`, `recipient.ilike.%${safe}%`];
+    if (ids.length) parts.push(`user_id.in.(${ids.join(",")})`);
+    query = query.or(parts.join(","));
+  }
 
   const { data, count, error } = await query.range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
