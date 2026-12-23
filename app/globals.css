@@ -112,7 +112,9 @@ select.input { appearance: auto; }
 .app-col { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .appbar {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 16px 0 14px; border-bottom: 1px solid var(--line); margin-bottom: 4px;
+  padding: 12px 0; border-bottom: 1px solid var(--line); margin-bottom: 4px;
+  position: sticky; top: 0; z-index: 60;
+  background: rgba(255,255,255,.94); backdrop-filter: blur(10px);
 }
 .appbar .logo { font-size: 1rem; }
 .app-nav { display: flex; gap: 6px; }

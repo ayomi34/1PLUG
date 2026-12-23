@@ -299,6 +299,9 @@ export default function DashboardPage() {
   const selectedCablePlan = cablePlans.find((p) => p.code === cablePlanCode);
   const activeCategory = CATEGORIES.find((c) => c.id === tab) || CATEGORIES[0];
   const initial = (userName.trim().charAt(0) || "N").toUpperCase();
+  // Display ID: exactly 8 digits, derived deterministically from the
+  // account UUID (digits only) so it is short and stable per user.
+  const shortUserId = userId ? (userId.replace(/\D/g, "") + "00000000").slice(0, 8) : "";
   const navActive = { home: view === "home", wallet: view === "wallet", history: view === "history", profile: view === "more" };
   const filteredTxs = txs.filter((t) => {
     if (historyStatus !== "all" && t.status !== historyStatus) return false;
@@ -514,7 +517,6 @@ export default function DashboardPage() {
     const link = `${window.location.origin}/register?ref=${userId}`;
     try {
       await navigator.clipboard.writeText(link);
-      flashNotice("Invite link copied — share it with friends.");
     } catch {
       flashError(`Copy your invite link: ${link}`);
     }
@@ -1355,24 +1357,24 @@ export default function DashboardPage() {
   return (
     <div className="app-page">
       <div className="app-col">
+        <div className="appbar">
+          <a className="logo" href="/">
+            <img src="/branding/logo-green.png" alt="1PLUG" style={{ height: 28, width: "auto", display: "block" }} />
+          </a>
+          <nav className="app-nav">
+            <button type="button" className={navActive.home ? "active" : ""} onClick={() => goView("home")}><IconHome size={17} /> Home</button>
+            <button type="button" className={navActive.wallet ? "active" : ""} onClick={() => goView("wallet")}><IconWallet size={17} /> Wallet</button>
+            <button type="button" className={navActive.history ? "active" : ""} onClick={() => goView("history")}><IconList size={17} /> History</button>
+            <button type="button" className={navActive.profile ? "active" : ""} onClick={() => goView("more")}><IconUser size={17} /> Profile</button>
+          </nav>
+          <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
+            <IconBell size={20} />
+            {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
+          </button>
+        </div>
+
         {view === "home" && (
           <>
-            <div className="appbar">
-              <a className="logo" href="/">
-                <img src="/branding/logo-green.png" alt="1PLUG" style={{ height: 28, width: "auto", display: "block" }} />
-              </a>
-              <nav className="app-nav">
-                <button type="button" className={navActive.home ? "active" : ""} onClick={() => goView("home")}><IconHome size={17} /> Home</button>
-                <button type="button" className={navActive.wallet ? "active" : ""} onClick={() => goView("wallet")}><IconWallet size={17} /> Wallet</button>
-                <button type="button" className={navActive.history ? "active" : ""} onClick={() => goView("history")}><IconList size={17} /> History</button>
-                <button type="button" className={navActive.profile ? "active" : ""} onClick={() => goView("more")}><IconUser size={17} /> Profile</button>
-              </nav>
-              <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
-                <IconBell size={20} />
-                {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
-              </button>
-            </div>
-
             <div className="greeting">
               <h1>
                 Welcome, {greetingName}
@@ -1859,7 +1861,7 @@ export default function DashboardPage() {
           {profError && <div className="alert error">{profError}</div>}
           {profNotice && <div className="alert success">{profNotice}</div>}
           <div className="summary-row"><span>Email</span><span>{userEmail}</span></div>
-          <div className="summary-row"><span>Account ID</span><span style={{ fontFamily: "monospace", fontSize: ".8rem" }} title={userId}>{userId ? `${userId.slice(0, 8)}…` : "—"}</span></div>
+          <div className="summary-row"><span>Account ID</span><span style={{ fontFamily: "monospace", fontSize: ".85rem", letterSpacing: ".08em" }}>{shortUserId || "—"}</span></div>
           <div className="summary-row"><span>Wallet balance</span><span>{formatNgn(balance)}</span></div>
           <form onSubmit={saveProfile} style={{ marginTop: 14 }}>
             <div className="field">
