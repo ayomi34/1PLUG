@@ -373,6 +373,7 @@ const EXAM_LIST: [string, string][] = [["waec", "WAEC"], ["neco", "NECO"], ["jam
 
 export function ServicesSection({ notify, fail }: SectionProps) {
   const [svc, setSvc] = useState<any>(null);
+  const [suppliers, setSuppliers] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ text: string; apply: () => void } | null>(null);
 
@@ -380,8 +381,32 @@ export function ServicesSection({ notify, fail }: SectionProps) {
     api("/api/admin/settings")
       .then((d) => setSvc(d.vtu_services))
       .catch(fail);
+    api("/api/admin/suppliers")
+      .then((d) => setSuppliers(d.suppliers))
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function testSupplier(id: string) {
+    setBusy(true);
+    try {
+      const r = await api("/api/admin/suppliers", { method: "POST", body: JSON.stringify({ action: "test", supplier: id }) });
+      notify(r.message || "Connected");
+      const d = await api("/api/admin/suppliers");
+      setSuppliers(d.suppliers);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function supplierLine(s: any) {
+    if (!s) return null;
+    if (!s.configured) return "Not configured";
+    const bal = s.balance !== null && s.balance !== undefined ? formatNgn(Number(s.balance)) : "balance unreadable";
+    return `${bal}${s.lowBalance ? " · low float" : ""}`;
+  }
 
   async function persist(next: any) {
     setBusy(true);
@@ -442,8 +467,22 @@ export function ServicesSection({ notify, fail }: SectionProps) {
       <div className="adm-card" style={{ marginBottom: 16 }}>
         <h3 className="adm-card-h">Providers</h3>
         {row("MZ Telecoms (primary)", svc.providers.mz, (v) => major("MZ Telecoms", (d) => { d.providers.mz = v; }))}
-        {row("SMEPlug (second supplier)", svc.providers.smeplug, (v) => major("SMEPlug", (d) => { d.providers.smeplug = v; }))}
+        {row("SMEPlug (second supplier)", svc.providers.smeplug !== false, (v) => major("SMEPlug", (d) => { d.providers.smeplug = v; }))}
         {row("VTpass (fallback)", svc.providers.vtpass, (v) => major("VTpass", (d) => { d.providers.vtpass = v; }))}
+        {suppliers && (
+          <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="adm-card-note">
+              MZ float: <b>{supplierLine(suppliers.mz)}</b>
+              {" · "}SMEPlug float: <b>{supplierLine(suppliers.smeplug)}</b>
+              {" · "}VTpass: <b>{suppliers.vtpass?.configured ? "Configured" : "Not configured"}</b>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" className="btn ghost adm-btn-sm" disabled={busy || !suppliers.mz?.configured} onClick={() => testSupplier("mz")}>Test MZ connection</button>
+              <button type="button" className="btn ghost adm-btn-sm" disabled={busy || !suppliers.smeplug?.configured} onClick={() => testSupplier("smeplug")}>Test SMEPlug connection</button>
+            </div>
+            <p className="adm-card-note">Routing for airtime &amp; data: MZ first, then SMEPlug, then VTpass. Cable, electricity and exam PINs: MZ then VTpass.</p>
+          </div>
+        )}
       </div>
 
       <div className="adm-card">
