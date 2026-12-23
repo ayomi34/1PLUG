@@ -1624,50 +1624,43 @@ export default function DashboardPage() {
             {alerts}
             {walletCard(false)}
             <div style={{ height: 16 }} />
-            <div className="sheet-card" style={{ maxWidth: 680, margin: "0 auto" }}>
-              <h3 style={{ fontSize: "1.05rem", marginBottom: 6 }}>My PalmPay Account</h3>
-              <p className="muted small" style={{ marginBottom: 14 }}>
-                Your own dedicated PalmPay account number. Transfer to it from any bank app and your 1PLUG wallet is credited automatically.
-              </p>
-              {!palmPay ? (
-                <p className="small muted">Loading your PalmPay account…</p>
-              ) : palmPay.account?.accountNumber ? (
-                <>
-                  <div className="summary-row"><span>Bank</span><span>PalmPay</span></div>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "10px 0" }}>
-                    <div>
-                      <div className="small muted">Account number</div>
-                      <div style={{ fontSize: "1.15rem", fontWeight: 600, letterSpacing: "0.04em" }}>{palmPay.account.accountNumber}</div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      onClick={async () => {
-                        try { await navigator.clipboard.writeText(palmPay.account.accountNumber); setPalmCopied(true); setTimeout(() => setPalmCopied(false), 2000); } catch { setPalmNotice("Copy failed — long-press the number to copy it."); }
-                      }}
-                    >
-                      <IconCopy size={14} /> {palmCopied ? "Copied" : "Copy"}
+            {palmPay && (palmPay.configured || palmPay.account?.accountNumber) && (
+              <>
+                <div className="sheet-card" style={{ maxWidth: 680, margin: "0 auto" }}>
+                  <h3 style={{ fontSize: "1.05rem", marginBottom: 6 }}>My PalmPay Account</h3>
+                  {palmPay.account?.accountNumber ? (
+                    <>
+                      <div className="summary-row"><span>Bank</span><span>PalmPay</span></div>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "10px 0" }}>
+                        <div>
+                          <div className="small muted">Account number</div>
+                          <div style={{ fontSize: "1.15rem", fontWeight: 600, letterSpacing: "0.04em" }}>{palmPay.account.accountNumber}</div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          onClick={async () => {
+                            try { await navigator.clipboard.writeText(palmPay.account.accountNumber); setPalmCopied(true); setTimeout(() => setPalmCopied(false), 2000); } catch { setPalmNotice("Copy failed — long-press the number to copy it."); }
+                          }}
+                        >
+                          <IconCopy size={14} /> {palmCopied ? "Copied" : "Copy"}
+                        </button>
+                      </div>
+                      {palmPay.account.accountName && <div className="summary-row"><span>Account name</span><span>{palmPay.account.accountName}</span></div>}
+                      <div className="summary-row"><span>Status</span><span>{palmPay.account.status || "Enabled"}</span></div>
+                    </>
+                  ) : !palmPay.kycVerified ? (
+                    <button type="button" className="btn block" onClick={() => openProfSheet("kyc")}>Verify KYC</button>
+                  ) : (
+                    <button type="button" className="btn block" disabled={palmBusy} onClick={createPalmPayAccount}>
+                      {palmBusy ? <><Spinner size={16} /> Creating…</> : "Create my PalmPay account"}
                     </button>
-                  </div>
-                  {palmPay.account.accountName && <div className="summary-row"><span>Account name</span><span>{palmPay.account.accountName}</span></div>}
-                  <div className="summary-row"><span>Status</span><span>{palmPay.account.status || "Enabled"}</span></div>
-                  <p className="small muted" style={{ marginTop: 10 }}>Send money to this number from any bank app — it credits only your wallet.</p>
-                </>
-              ) : !palmPay.configured ? (
-                <p className="small muted">PalmPay dedicated accounts are being activated. Paystack funding below works right now.</p>
-              ) : !palmPay.kycVerified ? (
-                <>
-                  <p className="small muted" style={{ marginBottom: 12 }}>Complete KYC verification with your BVN or NIN first — PalmPay needs it to issue your dedicated account number.</p>
-                  <button type="button" className="btn block" onClick={() => openProfSheet("kyc")}>Verify KYC</button>
-                </>
-              ) : (
-                <button type="button" className="btn block" disabled={palmBusy} onClick={createPalmPayAccount}>
-                  {palmBusy ? <><Spinner size={16} /> Creating…</> : "Create my PalmPay account"}
-                </button>
-              )}
-              {palmNotice && <p className="small" style={{ color: "#b42318", marginTop: 10 }}>{palmNotice}</p>}
-            </div>
-            <div style={{ height: 14 }} />
+                  )}
+                  {palmNotice && <div className="small" style={{ color: "#b42318", marginTop: 10 }}>{palmNotice}</div>}
+                </div>
+                <div style={{ height: 14 }} />
+              </>
+            )}
             <div className="sheet-card" style={{ maxWidth: 680, margin: "0 auto" }}>
               <h3 style={{ fontSize: "1.05rem", marginBottom: 6 }}>Fund Wallet</h3>
               <p className="muted small" style={{ marginBottom: 16 }}>
