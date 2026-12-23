@@ -17,6 +17,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { vtpassRequery, vtpassPay, resolvePlanPrice } from "@/lib/vtpass";
 import { mzConfig, mzBalance, mzVendAirtime, mzVendBill, mzVendData, mzVendCable, MZ_BILL_PROVIDERS, type MzOutcome } from "@/lib/mztelecoms";
 import { mzMatchDataPlan, mzMatchCablePlan } from "@/lib/mz-plans";
+import { smeplugConfig, smeplugBalance, smeVendAirtime, smeVendData, smeMatchDataPlan } from "@/lib/smeplug";
 import { completeTransaction, creditWallet, debitWallet, failAndRefund } from "@/lib/wallet-server";
 import { getVtuServices, getPlatform, serviceBlockReason, writeAudit } from "@/lib/settings";
 import { enqueueMzTopup, processMzTopups } from "@/lib/mz-topup";
@@ -85,12 +86,13 @@ async function vendRetry(tx: TxRow, newRef: string, byEmail: string): Promise<{ 
 
   let outcome: MzOutcome | any = null;
   let mzFailure: { message: string; providerStatus: string; raw: any } | undefined;
+  let smeFailure: { message: string; providerStatus: string; raw: any } | undefined;
+  let resolvedName: string | undefined;
 
   // MZ primary (where applicable), VTpass fallback — same routing as a
   // customer purchase, additionally honouring the provider toggles.
   if (services.providers.mz && mzConfig().live && category !== "exam") {
     let mzPlanId: string | undefined;
-    let resolvedName: string | undefined;
     if (category === "data" || category === "cable") {
       const plan = await resolvePlanPrice(serviceID, tx.variation_code || undefined);
       resolvedName = plan?.name;
@@ -134,6 +136,41 @@ async function vendRetry(tx: TxRow, newRef: string, byEmail: string): Promise<{ 
     }
   }
 
+  // SMEPlug second supplier (airtime + data), same routing as purchases.
+  if (!outcome && services.providers.smeplug && smeplugConfig().live && category !== "exam" && (category === "airtime" || category === "data")) {
+    try {
+      if (category === "airtime") {
+        const bal = await smeplugBalance();
+        if (bal !== null && bal < amount) {
+          smeFailure = { message: `SMEPlug balance ₦${bal} below ₦${amount}`, providerStatus: "low_balance", raw: { balance: bal } };
+        } else {
+          outcome = await smeVendAirtime({ phone: tx.recipient || "", network: serviceID, amount, customerReference: newRef });
+        }
+      } else {
+        if (!resolvedName) {
+          const plan = await resolvePlanPrice(serviceID, tx.variation_code || undefined);
+          resolvedName = plan?.name;
+        }
+        const match = await smeMatchDataPlan(serviceID, resolvedName);
+        if (!match) {
+          smeFailure = { message: "No matching SMEPlug data plan", providerStatus: "no_plan", raw: { planName: resolvedName } };
+        } else if (match.cost > amount) {
+          smeFailure = { message: "SMEPlug plan cost above selling price", providerStatus: "cost_above_price", raw: { planId: match.planId, cost: match.cost } };
+        } else {
+          outcome = await smeVendData({ phone: tx.recipient || "", network: serviceID, planId: match.planId, customerReference: newRef });
+        }
+      }
+      if (outcome && outcome.status !== "completed") {
+        smeFailure = { message: outcome.message || "SMEPlug purchase failed", providerStatus: outcome.providerStatus || "", raw: outcome.raw };
+        outcome = null;
+      }
+    } catch (e: any) {
+      if (e?.name === "TimeoutError" || e?.name === "AbortError") throw e;
+      smeFailure = { message: String(e?.message || e), providerStatus: "error", raw: { error: String(e) } };
+      outcome = null;
+    }
+  }
+
   if (!outcome && !services.providers.vtpass) {
     outcome = {
       status: "failed",
@@ -154,7 +191,7 @@ async function vendRetry(tx: TxRow, newRef: string, byEmail: string): Promise<{ 
       billersCode: billersCode || undefined,
       meterType: meterType || undefined,
     });
-    if (mzFailure) outcome.raw = { vtpass: outcome.raw, mzAttemptFailed: mzFailure };
+    if (mzFailure || smeFailure) outcome.raw = { vtpass: outcome.raw, mzAttemptFailed: mzFailure, smeAttemptFailed: smeFailure };
   }
   return outcome;
 }

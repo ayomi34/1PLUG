@@ -18,6 +18,9 @@ import {
 } from "@/lib/mztelecoms";
 import { mzMatchDataPlan, mzMatchCablePlan, mzResolveMzDataCode } from "@/lib/mz-plans";
 import { enqueueMzTopup, processMzTopups } from "@/lib/mz-topup";
+import {
+  smeplugConfig, smeplugBalance, smeVendAirtime, smeVendData, smeMatchDataPlan,
+} from "@/lib/smeplug";
 import { getUserFromRequest, debitWallet, completeTransaction, failAndRefund } from "@/lib/wallet-server";
 import { getVtuServices, getPlatform, serviceBlockReason } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -149,6 +152,7 @@ export async function POST(req: Request) {
     // is then unknown, so we refund instead of risking a double delivery.
     let outcome: any = null;
     let mzFailure: { message: string; providerStatus: string; raw: any } | undefined;
+    let smeFailure: { message: string; providerStatus: string; raw: any } | undefined;
     if (services.providers.mz && mzConfig().live) {
       await mzWarnIfLowBalance();
       const mzPlanId =
@@ -198,6 +202,49 @@ export async function POST(req: Request) {
         }
       }
     }
+    // SMEPlug is the SECOND supplier (airtime + data only) between MZ and
+    // VTpass. Same rules as MZ: clean failure → fall through to VTpass;
+    // timeout → unknown delivery, refund via the outer catch instead of
+    // risking a double delivery on the next supplier.
+    if (!outcome && services.providers.smeplug && smeplugConfig().live && (category === "airtime" || category === "data")) {
+      try {
+        if (category === "airtime") {
+          const bal = await smeplugBalance();
+          if (bal !== null && bal < chargedAmount) {
+            console.warn(`[smeplug] skipping SMEPlug for airtime: balance ₦${bal} < ₦${chargedAmount} — using VTpass`);
+            smeFailure = { message: `SMEPlug balance ₦${bal} below ₦${chargedAmount}`, providerStatus: "low_balance", raw: { balance: bal } };
+          } else {
+            outcome = await smeVendAirtime({ phone, network: serviceID, amount: chargedAmount, customerReference: reference });
+          }
+        } else {
+          const match = await smeMatchDataPlan(serviceID, resolvedPlanName);
+          if (!match) {
+            console.warn(`[smeplug] no WALLET data plan matching "${resolvedPlanName}" (${serviceID}) — using VTpass`);
+            smeFailure = { message: "No matching SMEPlug data plan", providerStatus: "no_plan", raw: { planName: resolvedPlanName } };
+          } else if (match.cost > chargedAmount) {
+            console.warn(`[smeplug] plan ${match.planId} costs ₦${match.cost} > customer price ₦${chargedAmount} — using VTpass`);
+            smeFailure = { message: "SMEPlug plan cost above selling price", providerStatus: "cost_above_price", raw: { planId: match.planId, cost: match.cost } };
+          } else {
+            outcome = await smeVendData({ phone, network: serviceID, planId: match.planId, customerReference: reference });
+          }
+        }
+        if (outcome?.status === "completed") {
+          const smeCharged = Number(outcome.chargedAmount);
+          if (Number.isFinite(smeCharged) && smeCharged > chargedAmount)
+            console.error(`[smeplug] LOSS RISK ${category}: SMEPlug charged ₦${smeCharged} but customer paid ₦${chargedAmount} (ref ${reference})`);
+        }
+        if (outcome && outcome.status !== "completed") {
+          smeFailure = { message: outcome.message || "SMEPlug purchase failed", providerStatus: outcome.providerStatus || "", raw: outcome.raw };
+          console.warn(`[smeplug] ${category} via SMEPlug failed (${smeFailure.message}) — falling back to VTpass`);
+          outcome = null;
+        }
+      } catch (e: any) {
+        if (e?.name === "TimeoutError" || e?.name === "AbortError") throw e;
+        console.warn(`[smeplug] ${category} via SMEPlug errored (${e?.message || e}) — falling back to VTpass`);
+        smeFailure = { message: String(e?.message || e), providerStatus: "error", raw: { error: String(e) } };
+        outcome = null;
+      }
+    }
     if (!outcome && mzDirect && !mzDirect.vtCode) {
       // MZ-only plan with no VTpass equivalent, and MZ could not fulfil it.
       outcome = {
@@ -205,7 +252,7 @@ export async function POST(req: Request) {
         providerStatus: "unavailable",
         providerCode: "MZ_ONLY",
         message: "This data plan is temporarily unavailable — please try again shortly",
-        raw: { mzId: mzDirect.mzId, mzAttemptFailed: mzFailure },
+        raw: { mzId: mzDirect.mzId, mzAttemptFailed: mzFailure, smeAttemptFailed: smeFailure },
       };
     }
     if (!outcome && !services.providers.vtpass) {
@@ -214,7 +261,7 @@ export async function POST(req: Request) {
         providerStatus: "unavailable",
         providerCode: "PROVIDER_OFF",
         message: "This service is temporarily unavailable — please try again shortly",
-        raw: { mzAttemptFailed: mzFailure },
+        raw: { mzAttemptFailed: mzFailure, smeAttemptFailed: smeFailure },
       };
     }
     if (!outcome) {
@@ -228,7 +275,7 @@ export async function POST(req: Request) {
         billersCode,
         meterType,
       });
-      if (mzFailure) outcome.raw = { vtpass: outcome.raw, mzAttemptFailed: mzFailure };
+      if (mzFailure || smeFailure) outcome.raw = { vtpass: outcome.raw, mzAttemptFailed: mzFailure, smeAttemptFailed: smeFailure };
     }
 
     if (outcome.status === "failed") {

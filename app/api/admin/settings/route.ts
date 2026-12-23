@@ -64,7 +64,7 @@ function sanitizeServices(v: any) {
   const d = DEFAULT_SERVICES;
   return {
     enabled: bool(v?.enabled, d.enabled),
-    providers: { mz: bool(v?.providers?.mz, true), vtpass: bool(v?.providers?.vtpass, true) },
+    providers: { mz: bool(v?.providers?.mz, true), smeplug: bool(v?.providers?.smeplug, true), vtpass: bool(v?.providers?.vtpass, true) },
     airtime: { enabled: bool(v?.airtime?.enabled, true), networks: boolMap(d.airtime.networks, v?.airtime?.networks) },
     data: { enabled: bool(v?.data?.enabled, true), networks: boolMap(d.data.networks, v?.data?.networks) },
     cable: { enabled: bool(v?.cable?.enabled, true), providers: boolMap(d.cable.providers, v?.cable?.providers) },

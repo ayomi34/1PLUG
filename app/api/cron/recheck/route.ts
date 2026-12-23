@@ -7,6 +7,7 @@ import { vtpassRequery, vtpassConfig } from "@/lib/vtpass";
 import { supabaseAdmin } from "@/lib/supabase";
 import { completeTransaction, failAndRefund } from "@/lib/wallet-server";
 import { processMzTopups } from "@/lib/mz-topup";
+import { smeplugConfig, smeRequery } from "@/lib/smeplug";
 import { getPlatform } from "@/lib/settings";
 
 export const runtime = "nodejs";
@@ -43,7 +44,15 @@ export async function GET(req: Request) {
   for (const tx of pending || []) {
     stats.checked++;
     try {
-      const r = await vtpassRequery(tx.reference);
+      // SMEPlug purchases settle by customer_reference (= our reference).
+      // Only a definitive SMEPlug status wins; anything else falls through
+      // to the VTpass requery below.
+      let r: any = null;
+      if (smeplugConfig().live) {
+        const sr = await smeRequery(tx.reference);
+        if (sr.status === "completed" || sr.status === "failed") r = { status: sr.status, raw: sr.raw };
+      }
+      if (!r) r = await vtpassRequery(tx.reference);
       if (r.status === "completed") {
         await completeTransaction({ reference: tx.reference, status: "completed", description: "Cron recheck — delivered", providerStatus: "delivered", providerResponse: r.raw });
         stats.completed++;

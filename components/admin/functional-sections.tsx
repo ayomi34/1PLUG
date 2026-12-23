@@ -442,6 +442,7 @@ export function ServicesSection({ notify, fail }: SectionProps) {
       <div className="adm-card" style={{ marginBottom: 16 }}>
         <h3 className="adm-card-h">Providers</h3>
         {row("MZ Telecoms (primary)", svc.providers.mz, (v) => major("MZ Telecoms", (d) => { d.providers.mz = v; }))}
+        {row("SMEPlug (second supplier)", svc.providers.smeplug, (v) => major("SMEPlug", (d) => { d.providers.smeplug = v; }))}
         {row("VTpass (fallback)", svc.providers.vtpass, (v) => major("VTpass", (d) => { d.providers.vtpass = v; }))}
       </div>
 

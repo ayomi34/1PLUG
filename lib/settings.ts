@@ -32,7 +32,7 @@ const on = (keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, t
 
 export const DEFAULT_SERVICES = {
   enabled: true, // master switch for VTU vending (volumes/tests aside)
-  providers: { mz: true, vtpass: true },
+  providers: { mz: true, smeplug: true, vtpass: true },
   airtime: { enabled: true, networks: on(NETWORKS) },
   data: { enabled: true, networks: on(NETWORKS) },
   cable: { enabled: true, providers: on(["dstv", "gotv", "startimes"]) },
@@ -158,7 +158,7 @@ export async function getVtuServices(): Promise<typeof DEFAULT_SERVICES> {
   if (!raw || typeof raw !== "object") return DEFAULT_SERVICES;
   return {
     enabled: raw.enabled !== false,
-    providers: { mz: raw.providers?.mz !== false, vtpass: raw.providers?.vtpass !== false },
+    providers: { mz: raw.providers?.mz !== false, smeplug: raw.providers?.smeplug !== false, vtpass: raw.providers?.vtpass !== false },
     airtime: { enabled: raw.airtime?.enabled !== false, networks: { ...DEFAULT_SERVICES.airtime.networks, ...(raw.airtime?.networks || {}) } },
     data: { enabled: raw.data?.enabled !== false, networks: { ...DEFAULT_SERVICES.data.networks, ...(raw.data?.networks || {}) } },
     cable: { enabled: raw.cable?.enabled !== false, providers: { ...DEFAULT_SERVICES.cable.providers, ...(raw.cable?.providers || {}) } },
