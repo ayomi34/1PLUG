@@ -282,7 +282,7 @@ function Overview({ notify, fail }: { notify: (m: string) => void; fail: (e: any
             <tbody>
               {(data.recent || []).map((t: any) => (
                 <tr key={t.reference}>
-                  <td style={{ fontFamily: "monospace", fontSize: 12.5 }}>{t.reference}</td>
+                  <td style={{ fontFamily: "monospace", fontSize: 12 }}>{t.reference}</td>
                   <td>{t.email || t.user_id.slice(0, 8) + "…"}</td>
                   <td>{t.category || t.kind}</td>
                   <td>{t.kind === "deposit" || t.kind === "refund" ? "+" : "−"}{formatNgn(Number(t.amount))}</td>
@@ -423,7 +423,7 @@ function UsersSection({ notify, fail }: { notify: (m: string) => void; fail: (e:
                   <tr key={u.id} style={selectedId === u.id ? { background: "#f2faf5" } : undefined}>
                     <td>
                       <b>{u.fullName || "—"}</b>
-                      <div className="muted" style={{ fontSize: 12.5 }}>{u.email || u.id}</div>
+                      <div className="muted" style={{ fontSize: 12 }}>{u.email || u.id}</div>
                     </td>
                     <td>{u.phone || "—"}</td>
                     <td>{formatNgn(Number(u.balance || 0))}</td>
@@ -483,7 +483,7 @@ function UsersSection({ notify, fail }: { notify: (m: string) => void; fail: (e:
                   {busy ? <Spinner size={14} /> : null} Apply
                 </button>
               </div>
-              <p className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>
+              <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
                 Every adjustment is recorded in the user&apos;s transaction history with your admin email. You cannot adjust your own wallet here.
               </p>
 
@@ -506,8 +506,8 @@ function UsersSection({ notify, fail }: { notify: (m: string) => void; fail: (e:
                   <tbody>
                     {(detail.transactions || []).map((t: any) => (
                       <tr key={t.reference}>
-                        <td style={{ fontFamily: "monospace", fontSize: 12.5 }}>{t.reference}</td>
-                        <td>{t.category || t.kind}<div className="muted" style={{ fontSize: 12 }}>{t.description || ""}</div></td>
+                        <td style={{ fontFamily: "monospace", fontSize: 12 }}>{t.reference}</td>
+                        <td>{t.category || t.kind}<div className="muted" style={{ fontSize: 11 }}>{t.description || ""}</div></td>
                         <td>{t.kind === "deposit" || t.kind === "refund" || (t.kind === "admin_adjustment" && t.description?.includes("+")) ? "+" : "−"}{formatNgn(Number(t.amount))}</td>
                         <td>{statusPill(t.status)}</td>
                         <td>{fmtDate(t.created_at)}</td>
@@ -616,11 +616,11 @@ function TransactionsSection({ notify, fail }: { notify: (m: string) => void; fa
             <tbody>
               {rows.map((t) => (
                 <tr key={t.reference}>
-                  <td style={{ fontFamily: "monospace", fontSize: 12.5 }}>{t.reference}</td>
-                  <td>{t.email || t.user_id.slice(0, 8) + "…"}<div className="muted" style={{ fontSize: 12 }}>{t.description || ""}</div></td>
+                  <td style={{ fontFamily: "monospace", fontSize: 12 }}>{t.reference}</td>
+                  <td>{t.email || t.user_id.slice(0, 8) + "…"}<div className="muted" style={{ fontSize: 11 }}>{t.description || ""}</div></td>
                   <td>{t.category || t.kind}</td>
                   <td>{t.kind === "deposit" || t.kind === "refund" ? "+" : "−"}{formatNgn(Number(t.amount))}</td>
-                  <td>{statusPill(t.status)}{t.provider_status ? <div className="muted" style={{ fontSize: 12 }}>{t.provider_status}</div> : null}</td>
+                  <td>{statusPill(t.status)}{t.provider_status ? <div className="muted" style={{ fontSize: 11 }}>{t.provider_status}</div> : null}</td>
                   <td>{fmtDate(t.created_at)}</td>
                   <td>
                     {t.status === "pending" ? (
@@ -711,14 +711,14 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
         </div>
         <div className="adm-stat">
           <div className="adm-stat-label">MZ auto top-up</div>
-          <div className="adm-stat-value" style={{ fontSize: 18, paddingTop: 4 }}>
+          <div className="adm-stat-value" style={{ fontSize: 17, paddingTop: 4 }}>
             {p.mzAutoTopup ? <Pill tone="ok">ON</Pill> : <Pill tone="warn">OFF</Pill>}
           </div>
           <div className="adm-stat-sub">per-purchase replenishment · min batch {formatNgn(p.mzTopupMinNgn || 0)} · alert below {formatNgn(p.mzLowBalanceThresholdNgn)}</div>
         </div>
         <div className="adm-stat">
           <div className="adm-stat-label">VTpass / markup</div>
-          <div className="adm-stat-value" style={{ fontSize: 18, paddingTop: 4 }}>
+          <div className="adm-stat-value" style={{ fontSize: 17, paddingTop: 4 }}>
             {p.vtpassLive ? <Pill tone="ok">VTpass live</Pill> : <Pill tone="bad">VTpass off</Pill>}
           </div>
           <div className="adm-stat-sub">markup {p.markupPercent}% (server env)</div>
@@ -735,7 +735,7 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
             <button type="button" className="btn ghost adm-btn-sm" onClick={load}><RefreshCw size={14} /> Refresh</button>
           </div>
         </div>
-        <p className="muted" style={{ fontSize: 13, margin: "8px 0 12px" }}>
+        <p className="muted" style={{ fontSize: 12, margin: "8px 0 12px" }}>
           After each completed MZ purchase, MZ&apos;s exact charge is queued here and transferred Paystack → MZ reserved account.
           Runs immediately after purchase; the 10-minute cron is the backstop.
         </p>
@@ -747,12 +747,12 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
             <tbody>
               {(data.topupQueue || []).map((t: any) => (
                 <tr key={t.id}>
-                  <td style={{ fontFamily: "monospace", fontSize: 12.5 }}>{t.reference}</td>
-                  <td style={{ fontFamily: "monospace", fontSize: 12.5 }}>{t.purchase_reference}</td>
+                  <td style={{ fontFamily: "monospace", fontSize: 12 }}>{t.reference}</td>
+                  <td style={{ fontFamily: "monospace", fontSize: 12 }}>{t.purchase_reference}</td>
                   <td>{formatNgn(Number(t.amount_naira))}</td>
                   <td>{statusPill(t.status === "transferred" ? "completed" : t.status)}</td>
                   <td>{t.attempts}</td>
-                  <td className="muted" style={{ fontSize: 12.5 }}>{t.last_error || "—"}</td>
+                  <td className="muted" style={{ fontSize: 12 }}>{t.last_error || "—"}</td>
                 </tr>
               ))}
               {(data.topupQueue || []).length === 0 && (
@@ -825,7 +825,7 @@ function SupportSection({ notify, fail }: { notify: (m: string) => void; fail: (
             <tbody>
               {tickets.map((t) => (
                 <tr key={t.id} style={selectedId === t.id ? { background: "#f2faf5" } : undefined}>
-                  <td><b>{t.subject}</b><div className="muted" style={{ fontSize: 12.5 }}>{(t.message || "").slice(0, 80)}…</div></td>
+                  <td><b>{t.subject}</b><div className="muted" style={{ fontSize: 12 }}>{(t.message || "").slice(0, 80)}…</div></td>
                   <td>{t.email || t.user_id.slice(0, 8) + "…"}</td>
                   <td>{t.category}</td>
                   <td>{statusPill(t.status)}</td>
@@ -916,7 +916,7 @@ function KycSection({ notify, fail }: { notify: (m: string) => void; fail: (e: a
   return (
     <div className="adm-card">
       <h2>KYC verification queue</h2>
-      <p className="muted" style={{ fontSize: 13, marginTop: -6 }}>
+      <p className="muted" style={{ fontSize: 12, marginTop: -6 }}>
         Pending ID checks submitted from user profiles. Decided applications leave this queue.
       </p>
       {loading ? (
@@ -934,13 +934,13 @@ function KycSection({ notify, fail }: { notify: (m: string) => void; fail: (e: a
                 <tr key={a.user_id}>
                   <td>
                     <b>{a.legal_name}</b>
-                    <div className="muted" style={{ fontSize: 12.5 }}>{a.email}</div>
-                    <div className="muted" style={{ fontSize: 12.5 }}>DOB {a.dob}</div>
+                    <div className="muted" style={{ fontSize: 12 }}>{a.email}</div>
+                    <div className="muted" style={{ fontSize: 12 }}>DOB {a.dob}</div>
                   </td>
                   <td>
                     {String(a.id_type).toUpperCase()} ({a.id_last4 ? `••••${a.id_last4}` : ""})
-                    <div style={{ fontFamily: "monospace", fontSize: 12.5 }}>{a.id_number}</div>
-                    {a.provider_status && <div className="muted" style={{ fontSize: 12.5 }}>MZ check: {a.provider_status}</div>}
+                    <div style={{ fontFamily: "monospace", fontSize: 12 }}>{a.id_number}</div>
+                    {a.provider_status && <div className="muted" style={{ fontSize: 12 }}>MZ check: {a.provider_status}</div>}
                   </td>
                   <td>{fmtDate(a.created_at)}</td>
                   <td>

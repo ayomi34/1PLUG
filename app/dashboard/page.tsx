@@ -1400,9 +1400,9 @@ export default function DashboardPage() {
                       <div className="plan-list">
                         {filteredDataPlans.map((pl) => { const sz = planSize(pl.name); return (
                           <button type="button" key={pl.code} className={`plan-row${pl.code === planCode ? " selected" : ""}`} onClick={() => setPlanCode(pl.code)}>
-                            <span style={{ fontWeight: 700, minWidth: 0 }}>{sz.value}{sz.unit} <span style={{ fontWeight: 500, color: "#6b7f75", fontSize: ".82rem" }}>{planValidity(pl.name) || pl.name}</span></span>
+                            <span style={{ fontWeight: 600, minWidth: 0 }}>{sz.value}{sz.unit} <span style={{ fontWeight: 400, color: "#6b7f75", fontSize: ".82rem" }}>{planValidity(pl.name) || pl.name}</span></span>
                             {isSmePlan(pl) && <span className="sme-badge">SME</span>}
-                            <span style={{ fontWeight: 800, flexShrink: 0 }}>{formatNgn(pl.amount)}</span>
+                            <span style={{ fontWeight: 600, flexShrink: 0 }}>{formatNgn(pl.amount)}</span>
                           </button> ); })}
                       </div>
                     )}
@@ -1440,8 +1440,8 @@ export default function DashboardPage() {
                         <div className="plan-list" style={{ marginTop: 2 }}>
                           {cablePlans.map((pl) => (
                             <button type="button" key={pl.code} className={`plan-row${pl.code === cablePlanCode ? " selected" : ""}`} onClick={() => setCablePlanCode(pl.code)}>
-                              <span style={{ fontWeight: 600, minWidth: 0, overflowWrap: "anywhere" }}>{pl.name}</span>
-                              <span style={{ fontWeight: 800, flexShrink: 0 }}>{formatNgn(pl.amount)}</span>
+                              <span style={{ fontWeight: 500, minWidth: 0, overflowWrap: "anywhere" }}>{pl.name}</span>
+                              <span style={{ fontWeight: 600, flexShrink: 0 }}>{formatNgn(pl.amount)}</span>
                             </button>
                           ))}
                         </div>
@@ -1485,7 +1485,7 @@ export default function DashboardPage() {
                     <button type="button" className="btn ghost sm" disabled={busy === "verify"} onClick={() => verify(disco.serviceId, meter, setMeterCustomer, meterType)} style={{ marginBottom: 12 }}>
                       {busy === "verify" ? <><Spinner size={15} /> Verifying</> : "Verify Meter"}
                     </button>
-                    {meterCustomer && <div className="small" style={{ color: "var(--green-700)", fontWeight: 700, marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}><IconCheck size={15} /> {meterCustomer}</div>}
+                    {meterCustomer && <div className="small" style={{ color: "var(--green-700)", fontWeight: 600, marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}><IconCheck size={15} /> {meterCustomer}</div>}
                     <div className="field" style={{ marginBottom: 0 }}>
                       <label>Amount (₦)</label>
                       <input className="input" required type="number" min={100} value={elecAmount} onChange={(e) => setElecAmount(e.target.value)} />
@@ -1622,7 +1622,7 @@ export default function DashboardPage() {
             <div className="profile-card">
               <div className="profile-ava">{initial}</div>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 800, color: "#16281f", fontSize: "1.02rem" }}>{userName}</div>
+                <div style={{ fontWeight: 600, color: "#16281f", fontSize: "1.02rem" }}>{userName}</div>
                 <div className="small" style={{ color: "#5d6f66" }}>{userEmail}</div>
               </div>
             </div>
@@ -1930,7 +1930,7 @@ export default function DashboardPage() {
           {apiNotice && <div className="alert success">{apiNotice}</div>}
           {createdApiKey && (
             <div style={{ background: "#eef8f2", border: "1px solid #bfe3cf", borderRadius: 12, padding: 12, marginBottom: 12 }}>
-              <div style={{ fontWeight: 800, marginBottom: 6 }}>Copy your new API key now</div>
+              <div style={{ fontWeight: 600, marginBottom: 6 }}>Copy your new API key now</div>
               <div style={{ fontFamily: "monospace", fontSize: ".78rem", overflowWrap: "anywhere" }}>{createdApiKey}</div>
               <p className="small muted" style={{ marginTop: 6 }}>This secret is shown only once. Store it in your server environment — never expose it in browser/frontend code.</p>
               <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={copyCreatedApiKey}>Copy API Key</button>
@@ -1944,7 +1944,7 @@ export default function DashboardPage() {
             <button className="btn block" disabled={apiBusy}>{apiBusy ? <><Spinner size={16} /> Creating…</> : "Create API Key"}</button>
           </form>
           <div style={{ marginTop: 16 }}>
-            <div style={{ fontWeight: 800, marginBottom: 8 }}>Your API keys</div>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>Your API keys</div>
             {apiLoading ? (
               <LoadingRow label="Loading API keys" />
             ) : apiKeys.length === 0 ? (
@@ -1963,7 +1963,7 @@ export default function DashboardPage() {
             )}
           </div>
           <div style={{ background: "#f7faf8", border: "1px solid var(--line)", borderRadius: 12, padding: 12, marginTop: 14 }}>
-            <div style={{ fontWeight: 800, marginBottom: 6 }}>Example: check wallet balance</div>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>Example: check wallet balance</div>
             <code style={{ fontSize: ".78rem", overflowWrap: "anywhere" }}>GET /api/v1/wallet</code>
             <p className="small muted" style={{ marginTop: 6 }}>Send the <code>x-api-key</code> header with your secret key from your server. Never put it in frontend/browser code.</p>
           </div>
@@ -2036,7 +2036,7 @@ export default function DashboardPage() {
             <button className="btn block" disabled={supportBusy}>{supportBusy ? <><Spinner size={16} /> Sending…</> : "Send Message"}</button>
           </form>
           <div style={{ marginTop: 16 }}>
-            <div style={{ fontWeight: 800, marginBottom: 8 }}>Your recent tickets</div>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>Your recent tickets</div>
             {supportLoading ? (
               <LoadingRow label="Loading tickets" />
             ) : supportTickets.length === 0 ? (
