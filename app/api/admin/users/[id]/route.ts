@@ -19,9 +19,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const { id } = await ctx.params;
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid user id" }, { status: 400 });
 
-  const [profRes, walletRes, txRes, authRes] = await Promise.all([
+  const [profRes, walletRes, kycRes, palmpayRes, txRes, authRes] = await Promise.all([
     admin.from("profiles").select("*").eq("id", id).maybeSingle(),
     admin.from("wallets").select("*").eq("user_id", id).maybeSingle(),
+    admin.from("kyc_verifications").select("status,id_type,id_last4,legal_name,created_at").eq("user_id", id).maybeSingle(),
+    admin.from("palmpay_virtual_accounts").select("virtual_account_no,virtual_account_name,bank_name,status,created_at").eq("user_id", id).maybeSingle(),
     admin
       .from("wallet_transactions")
       .select("reference,kind,category,amount,status,description,recipient,created_at")
@@ -44,6 +46,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
           bannedUntil: authUser.banned_until || null,
         }
       : null,
+    kyc: kycRes.data || null,
+    palmpay: palmpayRes.data || null,
     transactions: txRes.data || [],
   });
 }

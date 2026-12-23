@@ -58,6 +58,16 @@ export async function GET(req: Request) {
     paystackLive() ? paystackBalance().catch(() => null) : Promise.resolve(null),
   ]);
 
+  const [
+    { count: kycPending },
+    { count: ticketsOpen },
+    { data: todayRefundRows },
+  ] = await Promise.all([
+    admin.from("kyc_verifications").select("*", { count: "exact", head: true }).eq("status", "pending"),
+    admin.from("support_tickets").select("*", { count: "exact", head: true }).eq("status", "open"),
+    admin.from("wallet_transactions").select("amount").eq("kind", "refund").eq("status", "completed").gte("created_at", dayIso).limit(2000),
+  ]);
+
   const liabilities = r2((walletsRes.data || []).reduce((s, w) => s + Number(w.balance || 0), 0));
   const pendingTopupAmount = r2((pendTopups.data || []).reduce((s, t) => s + Number(t.amount_naira || 0), 0));
 
@@ -93,6 +103,9 @@ export async function GET(req: Request) {
       failedToday: todayFailed,
       purchaseVolumeTodayNgn: r2(purchaseVolume),
       depositVolumeTodayNgn: r2(depositVolume),
+      refundVolumeTodayNgn: r2((todayRefundRows || []).reduce((s, t) => s + Number(t.amount || 0), 0)),
+      kycPending: kycPending || 0,
+      ticketsOpen: ticketsOpen || 0,
       stuckPending: stuckPending,
       mzTopupPendingCount: (pendTopups.data || []).length,
       mzTopupPendingAmountNgn: pendingTopupAmount,

@@ -7,6 +7,7 @@ import { vtpassConfig, markupPercent } from "@/lib/vtpass";
 import { mzConfig, mzBalance, mzIsLowBalance, mzLowBalanceThreshold } from "@/lib/mztelecoms";
 import { mzAutoTopupEnabled, mzTopupMinNgn, processMzTopups } from "@/lib/mz-topup";
 import { paystackLive, paystackBalance } from "@/lib/paystack";
+import { NIN_SLIP_OPTIONS, ninSlipSellPrice } from "@/lib/id-slip";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export async function GET(req: Request) {
       paystackBalanceNgn: psBalance,
       markupPercent: markupPercent(),
     },
+    slipPrices: NIN_SLIP_OPTIONS.map((o) => ({ value: o.value, label: o.label, sellPriceNgn: ninSlipSellPrice(o.value), defaultPriceNgn: o.price })),
     topupQueue: queue || [],
   });
 }

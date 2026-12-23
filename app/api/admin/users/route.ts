@@ -34,6 +34,15 @@ export async function GET(req: Request) {
   );
   const slice = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
+  const kycById = new Map<string, string>();
+  if (slice.length) {
+    const { data: kycRows } = await admin
+      .from("kyc_verifications")
+      .select("user_id,status,id_type")
+      .in("user_id", slice.map((p) => p.id));
+    for (const k of kycRows || []) kycById.set(k.user_id, k.status);
+  }
+
   return NextResponse.json({
     users: slice.map((p) => ({
       id: p.id,
@@ -42,6 +51,7 @@ export async function GET(req: Request) {
       phone: p.phone || "",
       createdAt: p.created_at,
       balance: balById.get(p.id) ?? 0,
+      kycStatus: kycById.get(p.id) || null,
     })),
     total: all.length,
     page,

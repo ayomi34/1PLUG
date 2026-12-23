@@ -4,7 +4,7 @@ import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 
 export default function SiteFooter() {
   const pathname = usePathname();
-  if (pathname?.startsWith("/dashboard") || pathname === "/login" || pathname === "/register" || pathname === "/") return null;
+  if (pathname?.startsWith("/dashboard") || pathname?.startsWith("/admin") || pathname === "/login" || pathname === "/register" || pathname === "/") return null;
   return (
     <footer>
       <div className="wrap">

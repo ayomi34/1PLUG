@@ -3,61 +3,54 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Users, Receipt, Server, LifeBuoy, ShieldCheck,
-  RefreshCw, Ban, Search, ChevronLeft, ChevronRight, Wallet, ArrowLeft, LogOut,
+  RefreshCw, Ban, Search, ChevronLeft, ChevronRight, Wallet, LogOut,
+  Menu, Bell, Globe, Zap, Tag, CreditCard, Network, BarChart3, Settings,
+  ArrowLeftRight, AlertTriangle, ArrowDownCircle, Landmark, X,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase";
 import { formatNgn } from "@/lib/site";
 import { Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
-
-type Tab = "overview" | "users" | "transactions" | "providers" | "support" | "kyc";
-
-async function authHeaders(): Promise<Record<string, string>> {
-  const sb = supabaseBrowser();
-  if (!sb) return {};
-  let { data } = await sb.auth.getSession();
-  let session = data.session;
-  const expiresAt = session?.expires_at ? session.expires_at * 1000 : 0;
-  if (!session || !expiresAt || expiresAt - Date.now() < 120_000) {
-    const refreshed = await sb.auth.refreshSession().catch(() => null);
-    if (refreshed?.data?.session) session = refreshed.data.session;
-  }
-  return session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
-}
-
-async function api(path: string, init?: RequestInit): Promise<any> {
-  const headers = await authHeaders();
-  const res = await fetch(path, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...headers, ...(init?.headers || {}) },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
-  return data;
-}
-
-const fmtDate = (iso?: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" }) : "—";
-
-function Pill({ tone, children }: { tone: "ok" | "warn" | "bad" | "mut"; children: React.ReactNode }) {
-  return <span className={`adm-pill ${tone}`}>{children}</span>;
-}
-
-function statusPill(status: string) {
-  if (status === "completed" || status === "verified" || status === "responded")
-    return <Pill tone="ok">{status}</Pill>;
-  if (status === "pending" || status === "open") return <Pill tone="warn">{status}</Pill>;
-  if (status === "failed" || status === "rejected") return <Pill tone="bad">{status}</Pill>;
-  return <Pill tone="mut">{status}</Pill>;
-}
+import { api, fmtDate, Pill, statusPill, Kpi, type SectionId, type SectionProps } from "@/components/admin/shared";
+import {
+  WalletsSection, ServicesSection, PricingSection, GatewaysSection, ResellersSection,
+  ReportsSection, NotificationsSection, WebsiteSection, SecuritySection, SettingsSection,
+} from "@/components/admin/extra-sections";
 
 /* ------------------------------------------------------------------ page */
+
+const VALID_TABS: SectionId[] = [
+  "dashboard", "users", "wallets", "transactions", "services", "pricing", "providers",
+  "gateways", "resellers", "reports", "notifications", "support", "website", "security", "settings",
+];
+
+const PAGE_META: Record<SectionId, { title: string; sub: string }> = {
+  dashboard: { title: "Dashboard", sub: "Platform overview, provider health and quick actions" },
+  users: { title: "User Management", sub: "Accounts, KYC status, bans and manual wallet adjustments" },
+  wallets: { title: "Wallet Management", sub: "Liabilities, deposits, refunds and admin adjustments" },
+  transactions: { title: "Transactions", sub: "Every wallet ledger entry — recheck or refund stuck purchases" },
+  services: { title: "VTU Services", sub: "Airtime, data, cable, electricity, exam and ID services routing" },
+  pricing: { title: "Pricing & Profit", sub: "Markup, NIN slip prices and MZ replenishment settings" },
+  providers: { title: "API Providers", sub: "MZ Telecoms float, VTpass and the replenishment queue" },
+  gateways: { title: "Payment Gateways", sub: "Paystack funding and PalmPay dedicated accounts" },
+  resellers: { title: "Resellers & Agents", sub: "Developer API key holders and their activity" },
+  reports: { title: "Reports & Analytics", sub: "Volume trends, service breakdowns and active users" },
+  notifications: { title: "Notifications", sub: "System alerts that need your attention" },
+  support: { title: "Customer Support", sub: "Support ticket inbox" },
+  website: { title: "Website Management", sub: "Live flags, public pages and brand assets" },
+  security: { title: "Security & Admins", sub: "Who can administer 1PLUG and which secrets are set" },
+  settings: { title: "System Settings", sub: "Live server configuration and manual operations" },
+};
 
 export default function AdminPage() {
   const [checking, setChecking] = useState(true);
   const [authorized, setAuthorized] = useState(false);
   const [adminEmail, setAdminEmail] = useState("");
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<SectionId>("dashboard");
+  const [usersSub, setUsersSub] = useState<"list" | "kyc">("list");
+  const [focusUserId, setFocusUserId] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [badges, setBadges] = useState({ kycPending: 0, ticketsOpen: 0, stuckPending: 0 });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -68,6 +61,13 @@ export default function AdminPage() {
     noticeTimer.current = setTimeout(() => setNotice(null), 4000);
   }, []);
   const fail = useCallback((e: any) => setError(e?.message || "Something failed. Please try again."), []);
+
+  const go = useCallback((target: SectionId, opts?: { kyc?: boolean; userId?: string }) => {
+    setTab(target);
+    if (target === "users") setUsersSub(opts?.kyc ? "kyc" : "list");
+    if (opts?.userId) setFocusUserId(opts.userId);
+    setSidebarOpen(false);
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -87,6 +87,37 @@ export default function AdminPage() {
     })();
   }, []);
 
+  // Deep-link via hash (#transactions, …) + keep the URL in sync when navigating.
+  useEffect(() => {
+    const h = window.location.hash.replace(/^#/, "");
+    if (h === "kyc") { setTab("users"); setUsersSub("kyc"); return; }
+    if (VALID_TABS.includes(h as SectionId)) setTab(h as SectionId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!checking && authorized) {
+      try { window.history.replaceState(null, "", `#${tab}`); } catch { /* noop */ }
+    }
+  }, [tab, checking, authorized]);
+
+  // Sidebar badge counts (refreshed whenever the section changes).
+  useEffect(() => {
+    if (!authorized) return;
+    let live = true;
+    api("/api/admin/overview")
+      .then((r) => {
+        if (!live) return;
+        setBadges({
+          kycPending: Number(r.stats?.kycPending || 0),
+          ticketsOpen: Number(r.stats?.ticketsOpen || 0),
+          stuckPending: Number(r.stats?.stuckPending || 0),
+        });
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [authorized, tab]);
+
   async function logout() {
     const sb = supabaseBrowser();
     if (sb) await sb.auth.signOut().catch(() => {});
@@ -95,7 +126,7 @@ export default function AdminPage() {
 
   if (checking) {
     return (
-      <div className="adm-shell" style={{ textAlign: "center", paddingTop: 90 }}>
+      <div className="adm-center">
         <Spinner size={34} />
         <p className="muted" style={{ marginTop: 12 }}>Checking admin access…</p>
       </div>
@@ -104,8 +135,8 @@ export default function AdminPage() {
 
   if (!authorized) {
     return (
-      <div className="adm-shell">
-        <div className="adm-card" style={{ textAlign: "center", padding: 40 }}>
+      <div className="adm-center">
+        <div className="adm-card" style={{ textAlign: "center", padding: 40, maxWidth: 560, width: "100%" }}>
           <ShieldCheck size={40} style={{ color: "#b42318" }} />
           <h2 style={{ marginTop: 10 }}>Admin access only</h2>
           <p className="muted">
@@ -122,52 +153,145 @@ export default function AdminPage() {
     );
   }
 
-  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
-    { id: "overview", label: "Overview", icon: <LayoutDashboard size={16} /> },
-    { id: "users", label: "Users", icon: <Users size={16} /> },
-    { id: "transactions", label: "Transactions", icon: <Receipt size={16} /> },
-    { id: "providers", label: "Providers & MZ", icon: <Server size={16} /> },
-    { id: "support", label: "Support", icon: <LifeBuoy size={16} /> },
-    { id: "kyc", label: "KYC Queue", icon: <ShieldCheck size={16} /> },
+  const secProps: SectionProps = { notify, fail, go };
+  const alertTotal = badges.kycPending + badges.ticketsOpen + badges.stuckPending;
+
+  const navMain: { id: SectionId; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={17} /> },
+    { id: "users", label: "User Management", icon: <Users size={17} />, badge: badges.kycPending || undefined },
+    { id: "wallets", label: "Wallet Management", icon: <Wallet size={17} /> },
+    { id: "transactions", label: "Transactions", icon: <ArrowLeftRight size={17} />, badge: badges.stuckPending || undefined },
+    { id: "services", label: "VTU Services", icon: <Zap size={17} /> },
+    { id: "pricing", label: "Pricing & Profit", icon: <Tag size={17} /> },
+    { id: "providers", label: "API Providers", icon: <Server size={17} /> },
+    { id: "gateways", label: "Payment Gateways", icon: <CreditCard size={17} /> },
+    { id: "resellers", label: "Resellers & Agents", icon: <Network size={17} /> },
+    { id: "reports", label: "Reports & Analytics", icon: <BarChart3 size={17} /> },
+  ];
+  const navMgmt: { id: SectionId; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: "notifications", label: "Notifications", icon: <Bell size={17} />, badge: alertTotal || undefined },
+    { id: "support", label: "Customer Support", icon: <LifeBuoy size={17} />, badge: badges.ticketsOpen || undefined },
+    { id: "website", label: "Website Management", icon: <Globe size={17} /> },
+    { id: "security", label: "Security & Admins", icon: <ShieldCheck size={17} /> },
+    { id: "settings", label: "System Settings", icon: <Settings size={17} /> },
   ];
 
+  const navItem = (item: { id: SectionId; label: string; icon: React.ReactNode; badge?: number }) => (
+    <button
+      key={item.id}
+      type="button"
+      className={`adm-nav-item${tab === item.id ? " active" : ""}`}
+      onClick={() => go(item.id)}
+    >
+      <span className="adm-nav-ico">{item.icon}</span>
+      <span className="adm-nav-label">{item.label}</span>
+      {item.badge ? <span className="adm-nav-badge">{item.badge}</span> : null}
+    </button>
+  );
+
   return (
-    <div className="adm-shell">
-      {error && <ErrorPopup message={error} onClose={() => setError(null)} />}
-      <div className="adm-head">
-        <div>
-          <h1>Admin Panel</h1>
-          <p>Signed in as {adminEmail}</p>
+    <div className="adm-layout">
+      {sidebarOpen && <button type="button" aria-label="Close menu" className="adm-overlay" onClick={() => setSidebarOpen(false)} />}
+      <aside className={`adm-sidebar${sidebarOpen ? " open" : ""}`}>
+        <div className="adm-brand">
+          <span className="logo-mark">1</span>
+          <span className="adm-brand-text">
+            <b>1PLUG</b>
+            <small>Admin Panel</small>
+          </span>
+          <button type="button" className="adm-hamb adm-brand-close" aria-label="Close menu" onClick={() => setSidebarOpen(false)}><X size={18} /></button>
         </div>
-        <div className="adm-row">
-          <a className="btn ghost adm-btn-sm" href="/dashboard"><ArrowLeft size={15} /> Dashboard</a>
-          <button type="button" className="btn ghost adm-btn-sm" onClick={logout}><LogOut size={15} /> Log out</button>
-        </div>
-      </div>
 
-      <div className="adm-tabs">
-        {tabs.map((t) => (
-          <button key={t.id} type="button" className={`adm-tab${tab === t.id ? " active" : ""}`} onClick={() => setTab(t.id)}>
-            {t.icon} {t.label}
+        <nav className="adm-nav">
+          <div className="adm-nav-group">MAIN MENU</div>
+          {navMain.map(navItem)}
+          <div className="adm-nav-group">MANAGEMENT</div>
+          {navMgmt.map(navItem)}
+        </nav>
+
+        <div className="adm-side-foot">
+          <div className="adm-admin-chip">
+            <span className="adm-avatar">{(adminEmail[0] || "?").toUpperCase()}</span>
+            <span className="adm-admin-meta">
+              <b>{adminEmail || "Admin"}</b>
+              <small>Administrator</small>
+            </span>
+          </div>
+          <a className="adm-nav-item" href="/dashboard">
+            <span className="adm-nav-ico"><Globe size={17} /></span>
+            <span className="adm-nav-label">View user site</span>
+          </a>
+          <button type="button" className="adm-nav-item danger" onClick={logout}>
+            <span className="adm-nav-ico"><LogOut size={17} /></span>
+            <span className="adm-nav-label">Logout</span>
           </button>
-        ))}
+        </div>
+      </aside>
+
+      <div className="adm-main">
+        <header className="adm-topbar">
+          <button type="button" className="adm-hamb" aria-label="Open menu" onClick={() => setSidebarOpen(true)}><Menu size={20} /></button>
+          <div className="adm-topbar-title">
+            <h1>{PAGE_META[tab].title}</h1>
+            <p>{PAGE_META[tab].sub}</p>
+          </div>
+          <div className="adm-topbar-actions">
+            <button type="button" className="adm-icon-btn" aria-label="Notifications" onClick={() => go("notifications")}>
+              <Bell size={18} />
+              {alertTotal > 0 && <span className="adm-icon-dot">{alertTotal > 9 ? "9+" : alertTotal}</span>}
+            </button>
+            <span className="adm-top-admin">
+              <span className="adm-avatar">{(adminEmail[0] || "?").toUpperCase()}</span>
+              <span className="adm-top-admin-name">{adminEmail || "Admin"}</span>
+            </span>
+          </div>
+        </header>
+
+        <main className="adm-content">
+          {error && <ErrorPopup message={error} onClose={() => setError(null)} />}
+          {notice && <div className="adm-notice">{notice}</div>}
+
+          {tab === "dashboard" && <Overview {...secProps} />}
+          {tab === "users" && (
+            <>
+              <div className="adm-subtabs">
+                <button type="button" className={`adm-chip${usersSub === "list" ? " active" : ""}`} onClick={() => setUsersSub("list")}>
+                  <Users size={14} /> All Users
+                </button>
+                <button type="button" className={`adm-chip${usersSub === "kyc" ? " active" : ""}`} onClick={() => setUsersSub("kyc")}>
+                  <ShieldCheck size={14} /> KYC Queue
+                  {badges.kycPending > 0 && <span className="adm-nav-badge">{badges.kycPending}</span>}
+                </button>
+              </div>
+              {usersSub === "list" ? (
+                <UsersSection {...secProps} focusUserId={focusUserId} />
+              ) : (
+                <KycSection {...secProps} />
+              )}
+            </>
+          )}
+          {tab === "wallets" && <WalletsSection {...secProps} />}
+          {tab === "transactions" && <TransactionsSection {...secProps} />}
+          {tab === "services" && <ServicesSection {...secProps} />}
+          {tab === "pricing" && <PricingSection {...secProps} />}
+          {tab === "providers" && <ProvidersSection {...secProps} />}
+          {tab === "gateways" && <GatewaysSection {...secProps} />}
+          {tab === "resellers" && <ResellersSection {...secProps} />}
+          {tab === "reports" && <ReportsSection {...secProps} />}
+          {tab === "notifications" && <NotificationsSection {...secProps} />}
+          {tab === "support" && <SupportSection {...secProps} />}
+          {tab === "website" && <WebsiteSection {...secProps} />}
+          {tab === "security" && <SecuritySection {...secProps} />}
+          {tab === "settings" && <SettingsSection {...secProps} />}
+        </main>
       </div>
-
-      {notice && <div className="adm-notice">{notice}</div>}
-
-      {tab === "overview" && <Overview notify={notify} fail={fail} />}
-      {tab === "users" && <UsersSection notify={notify} fail={fail} />}
-      {tab === "transactions" && <TransactionsSection notify={notify} fail={fail} />}
-      {tab === "providers" && <ProvidersSection notify={notify} fail={fail} />}
-      {tab === "support" && <SupportSection notify={notify} fail={fail} />}
-      {tab === "kyc" && <KycSection notify={notify} fail={fail} />}
     </div>
   );
 }
 
 /* -------------------------------------------------------------- overview */
 
-function Overview({ notify, fail }: { notify: (m: string) => void; fail: (e: any) => void }) {
+function Overview({ notify, fail, go }: SectionProps) {
   const [data, setData] = useState<any>(null);
   const [busy, setBusy] = useState(false);
 
@@ -209,72 +333,85 @@ function Overview({ notify, fail }: { notify: (m: string) => void; fail: (e: any
   const s = data.stats;
   const p = data.providers;
   const psBal = p.paystackBalanceNgn ? p.paystackBalanceNgn["NGN"] : null;
+  const showAlert = p.mzLowBalance || s.stuckPending > 0 || (s.kycPending || 0) > 0;
 
   return (
     <>
+      {showAlert && (
+        <div className="adm-alert warn">
+          <AlertTriangle size={18} />
+          <div style={{ flex: 1 }}>
+            <b>Needs attention</b>
+            <div className="muted" style={{ fontSize: 11 }}>
+              {[
+                p.mzLowBalance ? "MZ float is low" : null,
+                s.stuckPending > 0 ? `${s.stuckPending} stuck transaction(s)` : null,
+                (s.kycPending || 0) > 0 ? `${s.kycPending} KYC application(s) waiting` : null,
+              ].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+          <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("notifications")}>Open alerts</button>
+        </div>
+      )}
+
       <div className="adm-grid">
-        <div className="adm-stat">
-          <div className="adm-stat-label">Wallet liabilities</div>
-          <div className="adm-stat-value">{formatNgn(s.walletLiabilitiesNgn)}</div>
-          <div className="adm-stat-sub">across {s.userCount} wallets</div>
-        </div>
-        <div className="adm-stat">
-          <div className="adm-stat-label">Purchases today</div>
-          <div className="adm-stat-value">{formatNgn(s.purchaseVolumeTodayNgn)}</div>
-          <div className="adm-stat-sub">{s.completedToday} completed · {s.failedToday} failed · {s.txToday} total txs</div>
-        </div>
-        <div className="adm-stat">
-          <div className="adm-stat-label">Deposits today</div>
-          <div className="adm-stat-value">{formatNgn(s.depositVolumeTodayNgn)}</div>
-          <div className="adm-stat-sub">credited via Paystack + admin</div>
-        </div>
-        <div className="adm-stat">
-          <div className="adm-stat-label">Stuck pending (&gt;10 min)</div>
-          <div className="adm-stat-value">{s.stuckPending}</div>
-          <div className="adm-stat-sub">MZ top-up queue: {s.mzTopupPendingCount} · {formatNgn(s.mzTopupPendingAmountNgn)}</div>
-        </div>
-        <div className="adm-stat">
-          <div className="adm-stat-label">MZ float balance</div>
-          <div className="adm-stat-value">{p.mzBalanceNgn == null ? "—" : formatNgn(p.mzBalanceNgn)}</div>
-          <div className="adm-stat-sub">
-            {p.mzLowBalance ? <Pill tone="bad">LOW — below {formatNgn(p.mzLowBalanceThresholdNgn)}</Pill> : <Pill tone="ok">healthy</Pill>}
+        <Kpi icon={<Wallet size={16} />} label="Wallet liabilities" value={formatNgn(s.walletLiabilitiesNgn)} sub={`across ${s.userCount} wallets`} />
+        <Kpi icon={<Receipt size={16} />} label="Purchases today" value={formatNgn(s.purchaseVolumeTodayNgn)} sub={`${s.completedToday} completed · ${s.failedToday} failed · ${s.txToday} total txs`} />
+        <Kpi icon={<ArrowDownCircle size={16} />} label="Deposits today" value={formatNgn(s.depositVolumeTodayNgn)} sub="credited via Paystack + admin" />
+        <Kpi icon={<AlertTriangle size={16} />} label="Stuck pending (>10 min)" value={s.stuckPending} sub={`MZ top-up queue: ${s.mzTopupPendingCount} · ${formatNgn(s.mzTopupPendingAmountNgn)}`} tone={s.stuckPending > 0 ? "bad" : undefined} />
+        <Kpi icon={<Server size={16} />} label="MZ float balance" value={p.mzBalanceNgn == null ? "—" : formatNgn(p.mzBalanceNgn)} sub={p.mzLowBalance ? <Pill tone="bad">LOW — below {formatNgn(p.mzLowBalanceThresholdNgn)}</Pill> : <Pill tone="ok">healthy</Pill>} tone={p.mzLowBalance ? "bad" : undefined} />
+        <Kpi icon={<Landmark size={16} />} label="Paystack settled balance" value={psBal == null ? "—" : formatNgn(psBal)} sub={p.paystackLive ? "live keys" : "not configured"} />
+      </div>
+
+      <div className="adm-two">
+        <div className="adm-card" style={{ marginBottom: 0 }}>
+          <h2>Provider health</h2>
+          <dl className="adm-kv">
+            <dt>VTpass</dt>
+            <dd>{p.vtpassLive ? <Pill tone="ok">live</Pill> : <Pill tone="bad">not configured</Pill>}</dd>
+            <dt>MZ Telecoms</dt>
+            <dd>{p.mzConfigured ? <Pill tone="ok">live</Pill> : <Pill tone="mut">not configured</Pill>} · auto top-up {p.mzAutoTopup ? <Pill tone="ok">on</Pill> : <Pill tone="warn">off</Pill>} · min batch {formatNgn(p.mzTopupMinNgn || 0)}</dd>
+            <dt>Paystack</dt>
+            <dd>{p.paystackLive ? <><img src="/logos/paystack.png" alt="Paystack" style={{ width: 20, height: 20, objectFit: "contain", verticalAlign: -5, marginRight: 4 }} /><Pill tone="ok">live</Pill></> : <Pill tone="bad">not configured</Pill>}</dd>
+            <dt>Price markup</dt>
+            <dd>{p.markupPercent}% (env PRICE_MARKUP_PERCENT)</dd>
+          </dl>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+            <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("providers")}><Server size={14} /> Providers</button>
+            <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("gateways")}><CreditCard size={14} /> Gateways</button>
+            <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("reports")}><BarChart3 size={14} /> Reports</button>
           </div>
         </div>
-        <div className="adm-stat">
-          <div className="adm-stat-label">Paystack settled balance</div>
-          <div className="adm-stat-value">{psBal == null ? "—" : formatNgn(psBal)}</div>
-          <div className="adm-stat-sub">{p.paystackLive ? "live keys" : "not configured"}</div>
+
+        <div className="adm-card" style={{ marginBottom: 0 }}>
+          <h2>Quick actions</h2>
+          <div className="adm-quickgrid">
+            <button type="button" className="adm-quick" disabled={busy} onClick={() => quick("topups")}>
+              {busy ? <Spinner size={16} /> : <RefreshCw size={16} />}
+              <span><b>Process MZ top-ups</b><small>Move queued charges Paystack → MZ</small></span>
+            </button>
+            <button type="button" className="adm-quick" disabled={busy} onClick={() => quick("recheck")}>
+              <RefreshCw size={16} />
+              <span><b>Recheck stuck transactions</b><small>Requery pendings older than 10 min</small></span>
+            </button>
+            <button type="button" className="adm-quick" onClick={() => go("users", { kyc: true })}>
+              <ShieldCheck size={16} />
+              <span><b>Review KYC queue</b><small>{(s.kycPending || 0) > 0 ? `${s.kycPending} waiting` : "Nothing waiting"}</small></span>
+            </button>
+            <button type="button" className="adm-quick" onClick={() => go("support")}>
+              <LifeBuoy size={16} />
+              <span><b>Support inbox</b><small>{(s.ticketsOpen || 0) > 0 ? `${s.ticketsOpen} open ticket(s)` : "No open tickets"}</small></span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="adm-card">
-        <h2>Provider health</h2>
-        <dl className="adm-kv">
-          <dt>VTpass</dt>
-          <dd>{p.vtpassLive ? <Pill tone="ok">live</Pill> : <Pill tone="bad">not configured</Pill>}</dd>
-          <dt>MZ Telecoms</dt>
-          <dd>{p.mzConfigured ? <Pill tone="ok">live</Pill> : <Pill tone="mut">not configured</Pill>} · auto top-up {p.mzAutoTopup ? <Pill tone="ok">on</Pill> : <Pill tone="warn">off</Pill>} · min batch {formatNgn(p.mzTopupMinNgn || 0)}</dd>
-          <dt>Paystack</dt>
-          <dd>{p.paystackLive ? <Pill tone="ok">live</Pill> : <Pill tone="bad">not configured</Pill>}</dd>
-          <dt>Price markup</dt>
-          <dd>{p.markupPercent}% (env PRICE_MARKUP_PERCENT)</dd>
-        </dl>
-        <div className="adm-actions" style={{ marginTop: 14 }}>
-          <button type="button" className="btn adm-btn-sm" disabled={busy} onClick={() => quick("topups")}>
-            {busy ? <Spinner size={14} /> : <RefreshCw size={14} />} Process MZ top-ups now
-          </button>
-          <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => quick("recheck")}>
-            <RefreshCw size={14} /> Recheck stuck transactions
-          </button>
-          <button type="button" className="btn ghost adm-btn-sm" onClick={load}>
-            <RefreshCw size={14} /> Refresh
-          </button>
+      <div className="adm-card" style={{ marginTop: 18 }}>
+        <div className="adm-row" style={{ justifyContent: "space-between" }}>
+          <h2 style={{ margin: 0 }}>Recent transactions</h2>
+          <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("transactions")}>View all</button>
         </div>
-      </div>
-
-      <div className="adm-card">
-        <h2>Recent transactions</h2>
-        <div className="adm-tablewrap">
+        <div className="adm-tablewrap" style={{ marginTop: 12 }}>
           <table className="adm-table">
             <thead>
               <tr><th>Reference</th><th>User</th><th>Type</th><th>Amount</th><th>Status</th><th>When</th></tr>
@@ -303,7 +440,7 @@ function Overview({ notify, fail }: { notify: (m: string) => void; fail: (e: any
 
 /* ----------------------------------------------------------------- users */
 
-function UsersSection({ notify, fail }: { notify: (m: string) => void; fail: (e: any) => void }) {
+function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserId?: string | null }) {
   const [users, setUsers] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -346,6 +483,11 @@ function UsersSection({ notify, fail }: { notify: (m: string) => void; fail: (e:
   useEffect(() => {
     if (selectedId) loadDetail(selectedId);
   }, [selectedId, loadDetail]);
+
+  // Wallet Management / Resellers can jump straight to a user's profile.
+  useEffect(() => {
+    if (focusUserId) setSelectedId(focusUserId);
+  }, [focusUserId]);
 
   async function adjust() {
     const amt = Number(adjAmount);
@@ -392,7 +534,7 @@ function UsersSection({ notify, fail }: { notify: (m: string) => void; fail: (e:
   return (
     <>
       <div className="adm-card">
-        <h2>Users</h2>
+        <h2>All users</h2>
         <form
           className="adm-row"
           onSubmit={(e) => {
@@ -416,7 +558,7 @@ function UsersSection({ notify, fail }: { notify: (m: string) => void; fail: (e:
           <div className="adm-tablewrap" style={{ marginTop: 12 }}>
             <table className="adm-table">
               <thead>
-                <tr><th>User</th><th>Phone</th><th>Balance</th><th>Joined</th><th></th></tr>
+                <tr><th>User</th><th>Phone</th><th>Balance</th><th>KYC</th><th>Joined</th><th></th></tr>
               </thead>
               <tbody>
                 {users.map((u) => (
@@ -427,6 +569,7 @@ function UsersSection({ notify, fail }: { notify: (m: string) => void; fail: (e:
                     </td>
                     <td>{u.phone || "—"}</td>
                     <td>{formatNgn(Number(u.balance || 0))}</td>
+                    <td>{u.kycStatus ? statusPill(u.kycStatus) : <Pill tone="mut">none</Pill>}</td>
                     <td>{fmtDate(u.createdAt)}</td>
                     <td>
                       <button type="button" className="btn ghost adm-btn-sm" onClick={() => setSelectedId(u.id)}>
@@ -436,7 +579,7 @@ function UsersSection({ notify, fail }: { notify: (m: string) => void; fail: (e:
                   </tr>
                 ))}
                 {users.length === 0 && (
-                  <tr><td colSpan={5} className="adm-empty">No users found</td></tr>
+                  <tr><td colSpan={6} className="adm-empty">No users found</td></tr>
                 )}
               </tbody>
             </table>
@@ -469,6 +612,10 @@ function UsersSection({ notify, fail }: { notify: (m: string) => void; fail: (e:
                 <dd>{fmtDate(detail.auth?.lastSignInAt)}</dd>
                 <dt>Status</dt>
                 <dd>{isBanned ? <Pill tone="bad">banned until {fmtDate(detail.auth.bannedUntil)}</Pill> : <Pill tone="ok">active</Pill>}</dd>
+                <dt>KYC</dt>
+                <dd>{detail.kyc ? <>{statusPill(detail.kyc.status)} <span className="muted">{String(detail.kyc.id_type || "").toUpperCase()}{detail.kyc.id_last4 ? ` ••••${detail.kyc.id_last4}` : ""} · {detail.kyc.legal_name || ""}</span></> : <span className="muted">Not submitted</span>}</dd>
+                <dt>PalmPay account</dt>
+                <dd>{detail.palmpay?.virtual_account_no ? <span style={{ fontFamily: "monospace" }}>{detail.palmpay.virtual_account_no}</span> : <span className="muted">None yet</span>} {detail.palmpay?.status ? statusPill(detail.palmpay.status) : null}</dd>
               </dl>
 
               <h3><Wallet size={15} style={{ verticalAlign: -2 }} /> Manual wallet adjustment</h3>
