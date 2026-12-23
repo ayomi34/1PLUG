@@ -25,21 +25,21 @@ const VALID_TABS: SectionId[] = [
 ];
 
 const PAGE_META: Record<SectionId, { title: string; sub: string }> = {
-  dashboard: { title: "Dashboard", sub: "Platform overview, provider health and quick actions" },
-  users: { title: "User Management", sub: "Accounts, KYC status, bans and manual wallet adjustments" },
-  wallets: { title: "Wallet Management", sub: "Liabilities, deposits, refunds and admin adjustments" },
-  transactions: { title: "Transactions", sub: "Every wallet ledger entry — recheck or refund stuck purchases" },
-  services: { title: "VTU Services", sub: "Airtime, data, cable, electricity, exam and ID services routing" },
-  pricing: { title: "Pricing & Profit", sub: "Markup, NIN slip prices and MZ replenishment settings" },
-  providers: { title: "API Providers", sub: "MZ Telecoms float, VTpass and the replenishment queue" },
-  gateways: { title: "Payment Gateways", sub: "Paystack funding and PalmPay dedicated accounts" },
-  resellers: { title: "Resellers & Agents", sub: "Developer API key holders and their activity" },
-  reports: { title: "Reports & Analytics", sub: "Volume trends, service breakdowns and active users" },
-  notifications: { title: "Notifications", sub: "System alerts that need your attention" },
-  support: { title: "Customer Support", sub: "Support ticket inbox" },
-  website: { title: "Website Management", sub: "Live flags, public pages and brand assets" },
-  security: { title: "Security & Admins", sub: "Who can administer 1PLUG and which secrets are set" },
-  settings: { title: "System Settings", sub: "Live server configuration and manual operations" },
+  dashboard: { title: "Dashboard", sub: "" },
+  users: { title: "User Management", sub: "" },
+  wallets: { title: "Wallet Management", sub: "" },
+  transactions: { title: "Transactions", sub: "" },
+  services: { title: "VTU Services", sub: "" },
+  pricing: { title: "Pricing & Profit", sub: "" },
+  providers: { title: "API Providers", sub: "" },
+  gateways: { title: "Payment Gateways", sub: "" },
+  resellers: { title: "Resellers & Agents", sub: "" },
+  reports: { title: "Reports & Analytics", sub: "" },
+  notifications: { title: "Notifications", sub: "" },
+  support: { title: "Customer Support", sub: "" },
+  website: { title: "Website Management", sub: "" },
+  security: { title: "Security & Admins", sub: "" },
+  settings: { title: "System Settings", sub: "" },
 };
 
 export default function AdminPage() {
@@ -139,10 +139,7 @@ export default function AdminPage() {
         <div className="adm-card" style={{ textAlign: "center", padding: 40, maxWidth: 560, width: "100%" }}>
           <ShieldCheck size={40} style={{ color: "#b42318" }} />
           <h2 style={{ marginTop: 10 }}>Admin access only</h2>
-          <p className="muted">
-            This area is restricted to the 1PLUG administrator account
-            {adminEmail ? ` (${adminEmail})` : ""}. If you manage this platform, sign in with the owner account.
-          </p>
+          <p className="muted">Admins only{adminEmail ? ` (${adminEmail})` : ""}. Sign in with the owner account.</p>
           <div className="adm-row" style={{ justifyContent: "center", marginTop: 16 }}>
             <a className="btn adm-btn-sm" href="/dashboard">Go to dashboard</a>
             <a className="btn adm-btn-sm" href="/admin/login">Switch to admin login</a>
@@ -233,7 +230,7 @@ export default function AdminPage() {
           <button type="button" className="adm-hamb" aria-label="Open menu" onClick={() => setSidebarOpen(true)}><Menu size={20} /></button>
           <div className="adm-topbar-title">
             <h1>{PAGE_META[tab].title}</h1>
-            <p>{PAGE_META[tab].sub}</p>
+            {PAGE_META[tab].sub ? <p>{PAGE_META[tab].sub}</p> : null}
           </div>
           <div className="adm-topbar-actions">
             <button type="button" className="adm-icon-btn" aria-label="Notifications" onClick={() => go("notifications")}>
@@ -534,8 +531,7 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
   return (
     <>
       <div className="adm-card">
-        <h2>All users</h2>
-        <form
+                <form
           className="adm-row"
           onSubmit={(e) => {
             e.preventDefault();
@@ -545,7 +541,7 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
         >
           <input
             className="input adm-grow"
-            placeholder="Search email, name, phone or user ID…"
+            placeholder="Search users…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -630,9 +626,7 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
                   {busy ? <Spinner size={14} /> : null} Apply
                 </button>
               </div>
-              <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>
-                Every adjustment is recorded in the user&apos;s transaction history with your admin email. You cannot adjust your own wallet here.
-              </p>
+              <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>Recorded in user history. You can’t adjust your own wallet.</p>
 
               <div className="adm-actions" style={{ marginTop: 6 }}>
                 {isBanned ? (
@@ -728,8 +722,7 @@ function TransactionsSection({ notify, fail }: { notify: (m: string) => void; fa
 
   return (
     <div className="adm-card">
-      <h2>Transactions</h2>
-      <div className="adm-row" style={{ marginBottom: 12 }}>
+            <div className="adm-row" style={{ marginBottom: 12 }}>
         <form
           className="adm-row adm-grow"
           onSubmit={(e) => { e.preventDefault(); setPage(1); setAppliedQ(q.trim()); }}
@@ -882,10 +875,7 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
             <button type="button" className="btn ghost adm-btn-sm" onClick={load}><RefreshCw size={14} /> Refresh</button>
           </div>
         </div>
-        <p className="muted" style={{ fontSize: 11, margin: "8px 0 12px" }}>
-          After each completed MZ purchase, MZ&apos;s exact charge is queued here and transferred Paystack → MZ reserved account.
-          Runs immediately after purchase; the 10-minute cron is the backstop.
-        </p>
+        <p className="muted" style={{ fontSize: 11, margin: "8px 0 12px" }}>Exact MZ charge queued after each purchase.</p>
         <div className="adm-tablewrap">
           <table className="adm-table">
             <thead>
@@ -958,8 +948,7 @@ function SupportSection({ notify, fail }: { notify: (m: string) => void; fail: (
 
   return (
     <div className="adm-card">
-      <h2>Support tickets</h2>
-      {loading ? (
+            {loading ? (
         <div className="adm-empty"><Spinner size={24} /></div>
       ) : tickets.length === 0 ? (
         <div className="adm-empty">No support tickets yet</div>
@@ -1062,10 +1051,6 @@ function KycSection({ notify, fail }: { notify: (m: string) => void; fail: (e: a
 
   return (
     <div className="adm-card">
-      <h2>KYC verification queue</h2>
-      <p className="muted" style={{ fontSize: 11, marginTop: -6 }}>
-        Pending ID checks submitted from user profiles. Decided applications leave this queue.
-      </p>
       {loading ? (
         <div className="adm-empty"><Spinner size={24} /></div>
       ) : apps.length === 0 ? (

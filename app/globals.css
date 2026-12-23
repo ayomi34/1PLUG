@@ -569,7 +569,7 @@ img, svg, video { max-width: 100%; }
   display: grid; grid-template-columns: minmax(340px, 40%) 60%; align-items: stretch; min-height: 600px;
 }
 .ep-hero-copy { align-self: center; padding-bottom: 64px; }
-.ep-hero-copy h1 { font-size: clamp(1.8rem, 2.4vw, 2.3rem); line-height: 1.12; letter-spacing: -.03em; font-weight: 400; color: #0b0d0c; max-width: 400px; }
+.ep-hero-copy h1 { font-size: clamp(1.55rem, 2vw, 1.9rem); line-height: 1.12; letter-spacing: -.03em; font-weight: 400; color: #0b0d0c; max-width: 400px; }
 .ep-hero-copy p { margin: 16px 0 22px; font-size: .86rem; line-height: 1.5; font-weight: 400; color: #6a726c; max-width: 380px; }
 .ep-hero-media { position: relative; min-width: 0; }
 .ep-hero-media img {
@@ -888,7 +888,7 @@ img, svg, video { max-width: 100%; }
 .adm-hamb { display: none; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; flex-shrink: 0; }
 .adm-brand-close { display: none; background: transparent; border-color: rgba(255,255,255,.2); color: #fff; }
 .adm-topbar-title { flex: 1; min-width: 0; }
-.adm-topbar-title h1 { font-size: 19px; margin: 0; font-weight: 600; letter-spacing: -.01em; }
+.adm-topbar-title h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: -.01em; }
 .adm-topbar-title p { margin: 1px 0 0; color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adm-topbar-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .adm-icon-btn { position: relative; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); display: grid; place-items: center; cursor: pointer; }

@@ -55,15 +55,15 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     setNotice(null);
     if (isRegister) {
       if (password.length < 8) {
-        setError("Password must be at least 8 characters (e.g. musa1234).");
+        setError("Password must be at least 8 characters.");
         return;
       }
       if (password !== confirm) {
-        setError("Passwords do not match. Please enter the same password twice.");
+        setError("Passwords do not match.");
         return;
       }
       if (!agree) {
-        setError("Please agree to the Terms & Conditions and Privacy Policy to create your account.");
+        setError("Agree to the Terms & Privacy Policy first.");
         return;
       }
     }
@@ -117,11 +117,11 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     setError(null);
     setNotice(null);
     if (!/^\d{4}$/.test(txPin)) {
-      setError("Your transaction PIN must be exactly 4 digits.");
+      setError("PIN must be 4 digits.");
       return;
     }
     if (txPin !== txPinConfirm) {
-      setError("Transaction PINs do not match. Please enter the same PIN twice.");
+      setError("PINs do not match.");
       return;
     }
     setBusy(true);
@@ -162,7 +162,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       return;
     }
     if (!email.trim()) {
-      setError("Enter your email address above, then tap Forgot Password.");
+      setError("Enter your email first.");
       return;
     }
     try {
@@ -181,7 +181,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     setError(null);
     setNotice(null);
     if (newPassword.length < 8) {
-      setError("Password must be at least 8 characters (e.g. musa1234).");
+      setError("Password must be at least 8 characters.");
       return;
     }
     setBusy(true);
@@ -219,7 +219,6 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         {pinStep ? (
           <>
             <h1>Set Your Transaction PIN</h1>
-            <p className="auth-sub">Your account has been created. Create a 4-digit transaction PIN for extra protection on your wallet.</p>
             {error && <ErrorPopup message={error} onClose={() => setError(null)} />}
             {notice && <div className="alert success">{notice}</div>}
             <form onSubmit={submitTxPin}>
@@ -231,7 +230,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                   onChange={(e) => setTxPin(e.target.value.replace(/\D/g, ""))}
                   placeholder="Enter 4-digit PIN" autoComplete="new-password"
                 />
-                <div className="auth-hint">Exactly 4 digits. Do not share it with anyone.</div>
+                <div className="auth-hint">4 digits. Don’t share it.</div>
               </div>
               <div className="field">
                 <label htmlFor="txPinConfirm">Confirm Transaction PIN</label>
@@ -241,7 +240,6 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                   onChange={(e) => setTxPinConfirm(e.target.value.replace(/\D/g, ""))}
                   placeholder="Confirm 4-digit PIN" autoComplete="new-password"
                 />
-                <div className="auth-hint">Enter the same PIN as before</div>
               </div>
               <button className="btn-auth" disabled={busy} type="submit">
                 {busy ? <><Spinner size={17} /> Please wait</> : <>Set PIN &amp; Continue <IconArrowRight size={19} /></>}
@@ -250,12 +248,10 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             <p className="auth-switch">
               <button type="button" className="auth-link" onClick={skipTxPin}>Skip for now</button>
             </p>
-            <p className="auth-switch" style={{ marginTop: 0 }}>You can set or change your PIN anytime in Profile → Change PIN.</p>
           </>
         ) : resetting ? (
           <>
             <h1>Set New Password</h1>
-            <p className="auth-sub">Choose a new password for your account.</p>
             {error && <ErrorPopup message={error} onClose={() => setError(null)} />}
             {notice && <div className="alert success">{notice}</div>}
             <form onSubmit={submitReset}>
@@ -283,11 +279,6 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         ) : (
           <>
             <h1>{isRegister ? "Create Account" : "Welcome Back!"}</h1>
-            <p className="auth-sub">
-              {isRegister
-                ? `Join thousands of users on ${SITE_NAME}`
-                : "Sign in to your account to continue"}
-            </p>
 
             {error && <ErrorPopup message={error} onClose={() => setError(null)} />}
             {notice && <div className="alert success">{notice}</div>}

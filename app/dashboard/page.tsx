@@ -47,11 +47,6 @@ const CAT_COLOR: Record<string, string> = {
   airtime: "#a183e0", data: "#2f9df4", cable: "#ff5c7a",
   electricity: "#ffa902", exam: "#12b981", wallet: "#14b8a6",
 };
-const PROMOS = [
-  { pill: "New User Offer", icon: <IconGift size={11} />, titleA: "Save more on", titleB: "every recharge", sub: "Buy airtime, data & pay bills — delivered in seconds.", tag: "%" },
-  { pill: "Fast Delivery", icon: <IconBolt size={11} />, titleA: "Airtime in", titleB: "seconds", sub: "All networks — MTN, Airtel, Glo & 9mobile, day and night.", tag: "24/7" },
-  { pill: "Bills Made Easy", icon: <IconTv size={11} />, titleA: "Cable & electricity,", titleB: "instantly", sub: "Renew TV subscriptions and pay DISCO bills from one wallet.", tag: "All DISCOs" },
-];
 type PlanTab = "hot" | "sme" | "night" | "daily" | "weekly" | "monthly";
 const PLAN_TABS: { id: PlanTab; label: string }[] = [
   { id: "hot", label: "HOT" },
@@ -266,7 +261,6 @@ export default function DashboardPage() {
 
   // buy template state
   const [netMenuOpen, setNetMenuOpen] = useState(false);
-  const [promoIdx, setPromoIdx] = useState(0);
   const [planTab, setPlanTab] = useState<PlanTab>("hot");
   const [planView, setPlanView] = useState<"grid" | "list">("grid");
   const phoneRef = useRef<HTMLInputElement>(null);
@@ -469,10 +463,6 @@ export default function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, examId, fetchPlans]);
 
-  useEffect(() => {
-    const id = setInterval(() => setPromoIdx((i) => (i + 1) % PROMOS.length), 4500);
-    return () => clearInterval(id);
-  }, []);
   useEffect(() => { setPlanTab("hot"); }, [networkId]);
   useEffect(() => {
     if (!balancePopup) return;
@@ -563,7 +553,7 @@ export default function DashboardPage() {
       else if (msg.includes("logged in")) {
         // Session truly expired (refresh failed too): send the user to
         // log in again instead of leaving them on a dead dashboard.
-        flashError("Your session has expired. Please log in again to continue.");
+        flashError("Session expired. Please log in again.");
         setTimeout(async () => {
           const sb = supabaseBrowser();
           if (sb) await sb.auth.signOut().catch(() => {});
@@ -587,7 +577,7 @@ export default function DashboardPage() {
 
   async function verify(serviceID: string, billersCode: string, setter: (s: string) => void, type?: string) {
     setError(null);
-    if (!billersCode.trim()) { flashError("Enter the number first, then tap Verify."); return false; }
+    if (!billersCode.trim()) { flashError("Enter number, then tap Verify."); return false; }
     setBusy("verify");
     try {
       const res = await fetch("/api/vtpass/verify", {
@@ -936,7 +926,7 @@ export default function DashboardPage() {
     e.preventDefault();
     setPinError(null);
     setPinNotice(null);
-    if (pinLocked) { setPinError("Your PIN is temporarily locked after too many incorrect attempts. Please wait a few minutes."); return; }
+    if (pinLocked) { setPinError("PIN locked. Try again in a few minutes."); return; }
     if (!/^\d{4}$/.test(pinNew)) { setPinError("Your transaction PIN must be exactly 4 digits."); return; }
     if (pinNew !== pinConfirm) { setPinError("New PINs do not match."); return; }
     if (pinHas && !/^\d{4}$/.test(pinCurrent)) { setPinError("Enter your current 4-digit PIN."); return; }
@@ -1226,25 +1216,17 @@ export default function DashboardPage() {
     </div>
   );
 
-  const buyHead = (title: string, sub: string) => (
+  const buyHead = (title: string, sub?: string) => (
     <div className="buy-head">
       <button type="button" className="back-btn" onClick={() => goView("home")} aria-label="Back home"><IconArrowLeft size={16} /></button>
       <div>
         <h1>{title}</h1>
-        <div className="sub">{sub}</div>
+        {sub ? <div className="sub">{sub}</div> : null}
       </div>
       <div className="buy-balance">
         <div className="k">Balance</div>
         <div className="v">{showBalance ? formatNgn(balance) : "₦••••"}</div>
       </div>
-    </div>
-  );
-
-  const infoBanner = (sm: string, big: string, pill: string) => (
-    <div className="tpl-banner">
-      <span className="deco"><IconBolt size={44} /></span>
-      <div className="sm">{sm}</div>
-      <div className="big">{big}<span className="tpl-banner-pill">{pill}</span></div>
     </div>
   );
 
@@ -1354,7 +1336,7 @@ export default function DashboardPage() {
             <div className="promo-card">
               <div>
                 <h4 style={{ display: "flex", alignItems: "center", gap: 8 }}><IconGift size={18} /> Refer &amp; earn</h4>
-                <p>Share your invite link with friends so they can start recharging cheaper.</p>
+                <p>Share your invite link.</p>
               </div>
               <button type="button" className="btn sm" style={{ background: "#fff", color: "#0a3524", flexShrink: 0 }} onClick={copyInvite}>
                 <IconCopy size={15} /> Copy link
@@ -1367,7 +1349,7 @@ export default function DashboardPage() {
             </div>
             <div className="tx-list">
               {txs.length === 0 ? (
-                <div className="empty">No transactions yet.<br />Fund your wallet and buy your first service from Quick Actions.</div>
+                <div className="empty">No transactions yet.</div>
               ) : (
                 txs.slice(0, 5).map(txRow)
               )}
@@ -1386,31 +1368,7 @@ export default function DashboardPage() {
 
               {alerts}
 
-              <div className="tpl-promo" aria-label="Offers">
-                <div className="tpl-track" style={{ transform: `translateX(-${promoIdx * 100}%)` }}>
-                  {PROMOS.map((s) => (
-                    <div className="tpl-slide" key={s.pill}>
-                      <span className="tpl-pill">{s.icon}{s.pill}</span>
-                      <h4>{s.titleA} <span>{s.titleB}</span></h4>
-                      <p>{s.sub}</p>
-                      <div className="tpl-deco"><span className="tpl-deco-ring" /><span className="tpl-deco-tag">{s.tag}</span></div>
-                    </div>
-                  ))}
-                </div>
-                <div className="tpl-dots">
-                  {PROMOS.map((s, i) => (
-                    <button type="button" key={s.pill} aria-label={`Offer ${i + 1}`} className={i === promoIdx ? "on" : ""} onClick={() => setPromoIdx(i)} />
-                  ))}
-                </div>
-              </div>
-
               {(tab === "airtime" || tab === "data") && phoneBar}
-
-              {tab === "airtime" && infoBanner("Low on Airtime?", "Recharge instantly", "All networks")}
-              {tab === "data" && infoBanner("Top-up your Data anytime, anywhere", "Cheap data bundles", "Best rates")}
-              {tab === "cable" && infoBanner("Never miss your favourite shows", "Renew in seconds", "DStv · GOtv · Startimes")}
-              {tab === "electricity" && infoBanner("Pay light bills from your wallet", "Prepaid tokens in seconds", "All DISCOs")}
-              {tab === "exam" && infoBanner("Check results faster", "Instant exam PINs", "WAEC · JAMB")}
 
               <div className="tpl-card">
                 {tab === "airtime" && (
@@ -1444,7 +1402,7 @@ export default function DashboardPage() {
                       ))}
                     </div>
                     {filteredDataPlans.length === 0 ? (
-                      plansLoading && !dataPlans.length ? <PlanSkeleton /> : <p className="muted small" style={{ marginTop: 14 }}>{dataPlans.length ? "No plans in this category yet. Try the HOT tab." : "Data plans are unavailable right now. Please check back shortly."}</p>
+                      plansLoading && !dataPlans.length ? <PlanSkeleton /> : <p className="muted small" style={{ marginTop: 14 }}>{dataPlans.length ? "No plans here. Try HOT." : "Plans unavailable. Try again shortly."}</p>
                     ) : planView === "grid" ? (
                       <div className="plan-grid">
                         {filteredDataPlans.map((pl) => { const sz = planSize(pl.name); return (
@@ -1472,7 +1430,7 @@ export default function DashboardPage() {
                 )}
 
                 {tab === "cable" && (
-                  <form onSubmit={(e) => { e.preventDefault(); if (!cableCustomer) { flashError("Verify the IUC number first — tap “Verify IUC”."); return; } if (!selectedCablePlan) { flashError("Select a subscription plan."); return; } if (!checkBalance(selectedCablePlan.amount)) return; buy({ serviceID: cableProvider.serviceId, phone: cablePhone, amount: selectedCablePlan.amount, variation_code: selectedCablePlan.code, billersCode: iuc.trim() }, "cable", `${cableProvider.label} — ${selectedCablePlan.name} for ${iuc.trim()}`, iuc.trim(), cableProvider.label); }}>
+                  <form onSubmit={(e) => { e.preventDefault(); if (!cableCustomer) { flashError("Verify IUC first."); return; } if (!selectedCablePlan) { flashError("Select a subscription plan."); return; } if (!checkBalance(selectedCablePlan.amount)) return; buy({ serviceID: cableProvider.serviceId, phone: cablePhone, amount: selectedCablePlan.amount, variation_code: selectedCablePlan.code, billersCode: iuc.trim() }, "cable", `${cableProvider.label} — ${selectedCablePlan.name} for ${iuc.trim()}`, iuc.trim(), cableProvider.label); }}>
                     <h3 className="tpl-card-title" style={{ marginBottom: 14 }}>{cableProvider.label} Subscription</h3>
                     <div className="field">
                       <label>Provider</label>
@@ -1505,7 +1463,7 @@ export default function DashboardPage() {
                           ))}
                         </div>
                       ) : (
-                        plansLoading ? <PlanSkeleton /> : <p className="muted small">Subscription plans are unavailable right now. Please check back shortly.</p>
+                        plansLoading ? <PlanSkeleton /> : <p className="muted small">Plans unavailable. Try again shortly.</p>
                       )}
                     </div>
                     <div className="field">
@@ -1519,7 +1477,7 @@ export default function DashboardPage() {
                 )}
 
                 {tab === "electricity" && (
-                  <form onSubmit={(e) => { e.preventDefault(); if (!meterCustomer) { flashError("Verify the meter number first — tap “Verify meter”."); return; } const amt = Number(elecAmount); if (!checkBalance(amt)) return; buy({ serviceID: disco.serviceId, phone: elecPhone, amount: amt, billersCode: meter.trim(), meterType }, "electricity", `Electricity — ${disco.label.split(" — ")[0]} ${meterType} meter ${meter.trim()}`, meter.trim(), disco.label); }}>
+                  <form onSubmit={(e) => { e.preventDefault(); if (!meterCustomer) { flashError("Verify meter first."); return; } const amt = Number(elecAmount); if (!checkBalance(amt)) return; buy({ serviceID: disco.serviceId, phone: elecPhone, amount: amt, billersCode: meter.trim(), meterType }, "electricity", `Electricity — ${disco.label.split(" — ")[0]} ${meterType} meter ${meter.trim()}`, meter.trim(), disco.label); }}>
                     <h3 className="tpl-card-title" style={{ marginBottom: 14 }}>Electricity Payment</h3>
                     <div className="field">
                       <label>Distribution Company (DISCO)</label>
@@ -1564,7 +1522,7 @@ export default function DashboardPage() {
                 )}
 
                 {tab === "exam" && (
-                  <form onSubmit={(e) => { e.preventDefault(); if (!selectedExamPlan) { flashError(`${exam.label} is not available from VTPass right now.`); return; } if (examId === "jamb" && jambVerifiedFor !== `${jambCode}|${selectedExamPlan.code}`) { flashError("Verify the JAMB Profile Code first — tap “Verify Profile Code” to confirm the candidate name."); return; } if (!checkBalance(selectedExamPlan.amount)) return; buy({ serviceID: exam.serviceId, phone: examId === "jamb" ? examPhone : examRef.trim(), amount: selectedExamPlan.amount, variation_code: selectedExamPlan.code, billersCode: examId === "jamb" ? jambCode : examRef.trim() }, "exam", `Exam PIN — ${exam.label} (${examRef.trim()})`, examRef.trim(), exam.label); }}>
+                  <form onSubmit={(e) => { e.preventDefault(); if (!selectedExamPlan) { flashError(`${exam.label} is not available from VTPass right now.`); return; } if (examId === "jamb" && jambVerifiedFor !== `${jambCode}|${selectedExamPlan.code}`) { flashError("Verify JAMB profile code first."); return; } if (!checkBalance(selectedExamPlan.amount)) return; buy({ serviceID: exam.serviceId, phone: examId === "jamb" ? examPhone : examRef.trim(), amount: selectedExamPlan.amount, variation_code: selectedExamPlan.code, billersCode: examId === "jamb" ? jambCode : examRef.trim() }, "exam", `Exam PIN — ${exam.label} (${examRef.trim()})`, examRef.trim(), exam.label); }}>
                     <h3 className="tpl-card-title" style={{ marginBottom: 14 }}>Buy Exam PIN</h3>
                     <div className="field">
                       <label>Exam Body</label>
@@ -1598,7 +1556,7 @@ export default function DashboardPage() {
                           {jambCandidate && jambVerifiedFor.startsWith(`${jambCode}|`) ? (
                             <div className="verified-note" style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10 }}><IconCheck size={15} /> Candidate: {jambCandidate}</div>
                           ) : (
-                            <p className="hint" style={{ marginTop: 8 }}>Tap “Verify Profile Code” to confirm the candidate name before buying.</p>
+                            <p className="hint" style={{ marginTop: 8 }}>Tap “Verify Profile Code” first.</p>
                           )}
                         </div>
                       )}
@@ -1620,7 +1578,7 @@ export default function DashboardPage() {
 
         {view === "wallet" && (
           <>
-            {buyHead("Wallet", "Fund & balance")}
+            {buyHead("Wallet")}
             {alerts}
             {walletCard(false)}
             <div style={{ height: 16 }} />
@@ -1663,16 +1621,12 @@ export default function DashboardPage() {
             )}
             <div className="sheet-card" style={{ maxWidth: 680, margin: "0 auto" }}>
               <h3 style={{ fontSize: "1.05rem", marginBottom: 6 }}>Fund Wallet</h3>
-              <p className="muted small" style={{ marginBottom: 16 }}>
-                {health.paystackLive
-                  ? "Pay securely with Paystack — card or bank transfer. Minimum ₦100. Credited instantly."
-                  : "Pay securely with Paystack — card or bank transfer. Minimum ₦100. (Paystack is not configured on the server yet.)"}
-              </p>
+              
               <div className="method-row selected">
                 <div className="method-ico"><img src="/logos/paystack.png" alt="Paystack" style={{ width: 38, height: 38, objectFit: "contain", display: "block" }} /></div>
                 <div className="method-main">
                   <b>Paystack</b>
-                  <span>Card / bank transfer · credited instantly</span>
+                  <span>Min ₦100 · Instant</span>
                 </div>
                 <span style={{ color: "var(--green-700)", display: "inline-flex" }}><IconCheck size={18} /></span>
               </div>
@@ -1684,8 +1638,7 @@ export default function DashboardPage() {
               <button className="btn block" disabled={busy === "fund"} onClick={fundWallet}>
                 {busy === "fund" ? <><Spinner size={16} /> Processing…</> : "Fund with Paystack"}
               </button>
-              <p className="small muted" style={{ marginTop: 11 }}>Current balance: <b>{formatNgn(balance)}</b></p>
-            </div>
+                          </div>
             <div style={{ height: 14 }} />
             <button type="button" className="list-row" onClick={() => goView("history")}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}><IconReceipt size={17} /> Transaction history</span><span className="v">{txs.length} record{txs.length === 1 ? "" : "s"} ›</span>
@@ -1703,7 +1656,7 @@ export default function DashboardPage() {
             </div>
             <div className="tx-list" style={{ maxWidth: 820 }}>
               {filteredTxs.length === 0 ? (
-                <div className="empty">{txs.length === 0 ? "No transactions yet. Your purchases, funding and refunds will appear here." : "No transactions match your search."}</div>
+                <div className="empty">{txs.length === 0 ? "No transactions yet." : "No transactions match your search."}</div>
               ) : (
                 filteredTxs.map(txRow)
               )}
@@ -1713,7 +1666,7 @@ export default function DashboardPage() {
 
         {view === "more" && (
           <>
-            {buyHead("Profile", "Settings & account")}
+            {buyHead("Profile")}
             {alerts}
             <div className="profile-card">
               <div className="profile-ava">{initial}</div>
@@ -1727,27 +1680,27 @@ export default function DashboardPage() {
             <div className="prof-group">
               <button type="button" className="prof-row" onClick={() => openProfSheet("details")}>
                 <span className="prof-ico" style={{ background: "#e9f7f0", color: "#0a7a4d" }}><IconUser size={19} /></span>
-                <span className="prof-main"><b>Profile</b><span>View your account details</span></span>
+                <span className="prof-main"><b>Profile</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
               <button type="button" className="prof-row" onClick={() => openProfSheet("kyc")}>
                 <span className="prof-ico" style={{ background: "#fdf3e3", color: "#b45309" }}><IconShield size={19} /></span>
-                <span className="prof-main"><b>KYC Verification</b><span>Verify your account to unlock full access</span></span>
+                <span className="prof-main"><b>KYC</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
               <button type="button" className="prof-row" onClick={() => openProfSheet("password")}>
                 <span className="prof-ico" style={{ background: "#e8f1fe", color: "#1d4ed8" }}><IconLock size={19} /></span>
-                <span className="prof-main"><b>Change Password</b><span>Update your account password</span></span>
+                <span className="prof-main"><b>Change Password</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
               <button type="button" className="prof-row" onClick={() => openProfSheet("pin")}>
                 <span className="prof-ico" style={{ background: "#f1eafd", color: "#6d28d9" }}><IconKey size={19} /></span>
-                <span className="prof-main"><b>Change PIN</b><span>Update your transaction PIN</span></span>
+                <span className="prof-main"><b>Change PIN</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
               <button type="button" className="prof-row" onClick={() => openProfSheet("payout")}>
                 <span className="prof-ico" style={{ background: "#e6f7f4", color: "#0f766e" }}><IconBank size={19} /></span>
-                <span className="prof-main"><b>Payout Account</b><span>Manage your withdrawal bank account</span></span>
+                <span className="prof-main"><b>Payout Account</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
             </div>
@@ -1756,17 +1709,17 @@ export default function DashboardPage() {
             <div className="prof-group">
               <button type="button" className="prof-row" onClick={() => openProfSheet("support")}>
                 <span className="prof-ico" style={{ background: "#e6f7f4", color: "#0f766e" }}><IconChat size={19} /></span>
-                <span className="prof-main"><b>Contact Support</b><span>WhatsApp, Community &amp; Live Chat</span></span>
+                <span className="prof-main"><b>Contact Support</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
               <a className="prof-row" href="/faq" style={{ textDecoration: "none" }}>
                 <span className="prof-ico" style={{ background: "#eef3f0", color: "#435359" }}><IconHelp size={19} /></span>
-                <span className="prof-main"><b>FAQs</b><span>Frequently asked questions</span></span>
+                <span className="prof-main"><b>FAQs</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </a>
               <a className="prof-row" href="/terms" target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
                 <span className="prof-ico" style={{ background: "#eef2f7", color: "#475569" }}><IconFileText size={19} /></span>
-                <span className="prof-main"><b>Terms &amp; Conditions</b><span>Read our terms of service</span></span>
+                <span className="prof-main"><b>Terms &amp; Conditions</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </a>
             </div>
@@ -1775,15 +1728,12 @@ export default function DashboardPage() {
             <div className="prof-group">
               <button type="button" className="prof-row" onClick={() => openProfSheet("api")}>
                 <span className="prof-ico" style={{ background: "#eef2ff", color: "#3730a3" }}><IconCode size={19} /></span>
-                <span className="prof-main"><b>API &amp; Integrations</b><span>Manage your API access</span></span>
+                <span className="prof-main"><b>API Keys</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
             </div>
 
             <button type="button" className="prof-logout" onClick={logout}><IconLogout size={17} /> Logout</button>
-            <p className="small" style={{ textAlign: "center", color: "#7d99a5", marginTop: 14 }}>
-              {SITE_NAME} · Vending via VTPass · Funding via Paystack
-            </p>
           </>
         )}
       </div>
@@ -1797,7 +1747,7 @@ export default function DashboardPage() {
       </nav>
 
       {/* profile action sheets */}
-      {profSheet === "details" && profSheetShell("Profile Details", (
+      {profSheet === "details" && profSheetShell("Profile", (
         <>
           <div className="summary-row"><span>Full name</span><span>{userName}</span></div>
           <div className="summary-row"><span>Username</span><span>{userUsername || "—"}</span></div>
@@ -1809,7 +1759,7 @@ export default function DashboardPage() {
           <button type="button" className="btn block" style={{ marginTop: 14 }} onClick={() => setProfSheet(null)}>Done</button>
         </>
       ))}
-      {profSheet === "kyc" && profSheetShell("KYC Verification", (
+      {profSheet === "kyc" && profSheetShell("KYC", (
         <>
           {kycError && <div className="alert error">{kycError}</div>}
           {kycNotice && <div className="alert success">{kycNotice}</div>}
@@ -1817,27 +1767,19 @@ export default function DashboardPage() {
             <LoadingRow label="Loading your KYC status" />
           ) : (
             <>
-              <div className="summary-row"><span>Verification status</span><span>{kycRecord ? (kycRecord.status === "verified" ? "Verified" : kycRecord.status === "rejected" ? "Rejected" : "Pending review") : "Not submitted"}</span></div>
+              <div className="summary-row"><span>Status</span><span>{kycRecord ? (kycRecord.status === "verified" ? "Verified" : kycRecord.status === "rejected" ? "Rejected" : "Pending review") : "Not submitted"}</span></div>
               {kycRecord && (
                 <>
-                  <div className="summary-row"><span>Submitted ID</span><span>{kycRecord.id_type.toUpperCase()} •••{kycRecord.id_last4}</span></div>
-                  <div className="summary-row"><span>Legal name</span><span>{kycRecord.legal_name}</span></div>
+                  <div className="summary-row"><span>ID</span><span>{kycRecord.id_type.toUpperCase()} •••{kycRecord.id_last4}</span></div>
+                  <div className="summary-row"><span>Name</span><span>{kycRecord.legal_name}</span></div>
                   {kycRecord.review_note && <div className="summary-row"><span>Review note</span><span>{kycRecord.review_note}</span></div>}
                 </>
               )}
-              {kycRecord?.status === "verified" ? (
-                <p className="muted small" style={{ lineHeight: 1.65, marginTop: 10 }}>Your account identity has been verified. Your account now has full access to features that require KYC.</p>
-              ) : (
+              {kycRecord?.status !== "verified" && (
                 <form onSubmit={submitKyc} style={{ marginTop: 12 }}>
-                  <p className="muted small" style={{ lineHeight: 1.65, marginBottom: 10 }}>
-                    {kycRecord?.status === "rejected"
-                      ? "Your previous submission was rejected. Correct the details below and resubmit."
-                      : kycRecord
-                        ? "Your KYC is pending review. You can still update the details below while it is pending."
-                        : "Submit your BVN or NIN — we verify it automatically with MZ Telecoms where possible, otherwise our team reviews it — to unlock full access."}
-                  </p>
+                  {kycRecord?.status === "rejected" ? <p className="muted small" style={{ marginBottom: 10 }}>Rejected. Fix the details and resubmit.</p> : kycRecord ? <p className="muted small" style={{ marginBottom: 10 }}>Pending review.</p> : null}
                   <div className="field">
-                    <label>Legal Full Name</label>
+                    <label>Full name</label>
                     <input className="input" required value={kycLegalName} onChange={(e) => setKycLegalName(e.target.value)} placeholder="As on your BVN/NIN" autoComplete="name" />
                   </div>
                   <div className="field">
@@ -1845,7 +1787,7 @@ export default function DashboardPage() {
                     <input className="input" required type="date" value={kycDob} onChange={(e) => setKycDob(e.target.value)} />
                   </div>
                   <div className="field">
-                    <label>Verification ID Type</label>
+                    <label>ID type</label>
                     <select className="input" value={kycIdType} onChange={(e) => setKycIdType(e.target.value === "nin" ? "nin" : "bvn")}>
                       <option value="bvn">BVN</option>
                       <option value="nin">NIN</option>
@@ -1854,15 +1796,15 @@ export default function DashboardPage() {
                   <div className="field">
                     <label>{kycIdType === "bvn" ? "BVN" : "NIN"}</label>
                     <input className="input" required={!kycRecord} inputMode="numeric" maxLength={11} value={kycIdNumber} onChange={(e) => setKycIdNumber(e.target.value.replace(/\D/g, ""))} placeholder={kycRecord ? `Leave blank to keep •••${kycRecord.id_last4}` : "Enter 11-digit number"} />
-                    <div className="hint">11 digits. We only show the last 4 digits back to you.</div>
+                    <div className="hint">11 digits · Last 4 shown</div>
                   </div>
                   <div className="field">
                     <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400, lineHeight: 1.5 }}>
                       <input type="checkbox" checked={kycConsent} onChange={(e) => setKycConsent(e.target.checked)} style={{ marginTop: 3 }} />
-                      <span>I consent to 1PLUG checking my {kycIdType === "bvn" ? "BVN" : "NIN"} with MZ Telecoms to verify my identity.</span>
+                      <span>I consent to 1PLUG verifying my {kycIdType === "bvn" ? "BVN" : "NIN"}.</span>
                     </label>
                   </div>
-                  <button className="btn block" disabled={kycBusy}>{kycBusy ? <><Spinner size={16} /> Verifying…</> : kycRecord ? "Re-verify & Submit KYC" : "Verify & Submit KYC"}</button>
+                  <button className="btn block" disabled={kycBusy}>{kycBusy ? <><Spinner size={16} /> Verifying…</> : kycRecord ? "Resubmit" : "Verify"}</button>
                 </form>
               )}
             </>
@@ -1874,7 +1816,7 @@ export default function DashboardPage() {
           {ninError && <div className="alert error">{ninError}</div>}
           {ninResult ? (
             <div>
-              <div className="alert success">NIN verified successfully — {ninResult.slipLabel} ({formatNgn(Number(ninResult.amount || 0))} paid from your wallet).</div>
+              <div className="alert success">NIN verified successfully — {ninResult.slipLabel} · {formatNgn(Number(ninResult.amount || 0))}.</div>
               {ninResult.record && (
                 <>
                   {([["Surname", ninResult.record.lastName], ["First Name", ninResult.record.firstName], ["Middle Name", ninResult.record.middleName], ["Full Name", ninResult.record.fullName], ["Gender", ninResult.record.gender], ["Date of Birth", ninResult.record.dob], ["Phone", ninResult.record.phone], ["Address", ninResult.record.address], ["State", ninResult.record.state], ["LGA", ninResult.record.lga]] as [string, any][]).filter(([, v]) => v).map(([k, v]) => (
@@ -1885,14 +1827,14 @@ export default function DashboardPage() {
               <div className="summary-row"><span>Reference</span><span style={{ fontSize: ".72rem" }}>{ninResult.reference}</span></div>
               {ninResult.transId && <div className="summary-row"><span>Transaction ID</span><span style={{ fontSize: ".72rem" }}>{ninResult.transId}</span></div>}
               {ninResult.slipUrl && (
-                <a className="btn block" href={ninResult.slipUrl} target="_blank" rel="noreferrer" style={{ marginTop: 12 }}>Print / View Slip</a>
+                <a className="btn block" href={ninResult.slipUrl} target="_blank" rel="noreferrer" style={{ marginTop: 12 }}>View slip</a>
               )}
-              <button type="button" className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setNinResult(null)}>Verify Another NIN</button>
+              <button type="button" className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setNinResult(null)}>Verify another</button>
             </div>
           ) : (
             <form onSubmit={submitNinSlip}>
               <p className="muted small" style={{ lineHeight: 1.65, marginBottom: 10 }}>
-                Verify a NIN and get the holder&rsquo;s information — or print an official slip — paid securely from your 1PLUG wallet. If verification fails, your payment is refunded automatically.
+                Failed verification is refunded automatically.
               </p>
               <div className="field">
                 <label>Method</label>
@@ -1911,7 +1853,7 @@ export default function DashboardPage() {
                 <div className="hint">{NIN_SLIP_OPTIONS.find((o) => o.value === ninSlip)?.blurb}</div>
               </div>
               <div className="field">
-                <label>{ninMethod === "nin" ? "ID Number (NIN)" : "Phone Number"}</label>
+                <label>{ninMethod === "nin" ? "NIN" : "Phone Number"}</label>
                 <input className="input" required inputMode="numeric" maxLength={11} value={ninIdNumber} onChange={(e) => setNinIdNumber(e.target.value.replace(/\D/g, ""))} placeholder={ninMethod === "nin" ? "Enter 11-digit NIN" : "Enter phone number linked to NIN"} />
                 <div className="hint">11 digits.</div>
               </div>
@@ -1922,7 +1864,7 @@ export default function DashboardPage() {
               <div className="field">
                 <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400, lineHeight: 1.5 }}>
                   <input type="checkbox" checked={ninConsent} onChange={(e) => setNinConsent(e.target.checked)} style={{ marginTop: 3 }} />
-                  <span>I acknowledge that I have gotten consent from the data subject to use their data for verification purposes on our platform</span>
+                  <span>I have the data subject&rsquo;s consent.</span>
                 </label>
               </div>
               <button className="btn block" disabled={ninBusy}>{ninBusy ? <><Spinner size={16} /> Verifying…</> : "VERIFY"}</button>
@@ -1939,13 +1881,13 @@ export default function DashboardPage() {
           ) : pinLocked ? (
             <div style={{ textAlign: "center", padding: "8px 4px 2px" }}>
               <div style={{ color: "#b6c4bc", display: "flex", justifyContent: "center", marginBottom: 10 }}><IconLock size={38} /></div>
-              <p className="muted small" style={{ lineHeight: 1.65 }}>Your transaction PIN is temporarily locked after too many incorrect attempts. Please wait a few minutes and try again.</p>
+              <p className="muted small" style={{ lineHeight: 1.65 }}>PIN locked. Try again in a few minutes.</p>
               <button type="button" className="btn ghost block" style={{ marginTop: 14 }} onClick={() => setProfSheet(null)}>Got it</button>
             </div>
           ) : (
             <form onSubmit={submitPin}>
               <p className="muted small" style={{ lineHeight: 1.65, marginBottom: 12 }}>
-                {pinHas ? "Enter your current PIN, then choose a new 4-digit transaction PIN." : "Create a 4-digit transaction PIN for extra protection on your wallet."}
+                {pinHas ? "Enter current PIN, then a new 4-digit PIN." : "4-digit PIN for purchases."}
               </p>
               {pinHas && (
                 <div className="field">
@@ -1956,7 +1898,7 @@ export default function DashboardPage() {
               <div className="field">
                 <label>{pinHas ? "New PIN" : "Create PIN"}</label>
                 <input className="input" required inputMode="numeric" maxLength={4} type="password" value={pinNew} onChange={(e) => setPinNew(e.target.value.replace(/\D/g, ""))} placeholder="4-digit PIN" autoComplete="new-password" />
-                <div className="hint">Exactly 4 digits. Do not share it with anyone.</div>
+                <div className="hint">4 digits. Don’t share it.</div>
               </div>
               <div className="field">
                 <label>Confirm PIN</label>
@@ -1974,7 +1916,7 @@ export default function DashboardPage() {
           {payoutLoading ? (
             <LoadingRow label="Loading saved bank accounts" />
           ) : payoutAccounts.length === 0 ? (
-            <p className="muted small" style={{ marginBottom: 12 }}>No payout account saved yet. Add the bank account you want withdrawals paid into.</p>
+            <p className="muted small" style={{ marginBottom: 12 }}>No payout account saved.</p>
           ) : (
             <div>
               {payoutAccounts.map((acc) => (
@@ -2020,7 +1962,7 @@ export default function DashboardPage() {
           </form>
         </>
       ))}
-      {profSheet === "api" && profSheetShell("API & Integrations", (
+      {profSheet === "api" && profSheetShell("API Keys", (
         <>
           {apiError && <div className="alert error">{apiError}</div>}
           {apiNotice && <div className="alert success">{apiNotice}</div>}
@@ -2028,7 +1970,7 @@ export default function DashboardPage() {
             <div style={{ background: "#eef8f2", border: "1px solid #bfe3cf", borderRadius: 12, padding: 12, marginBottom: 12 }}>
               <div style={{ fontWeight: 500, marginBottom: 6 }}>Copy your new API key now</div>
               <div style={{ fontFamily: "monospace", fontSize: ".78rem", overflowWrap: "anywhere" }}>{createdApiKey}</div>
-              <p className="small muted" style={{ marginTop: 6 }}>This secret is shown only once. Store it in your server environment — never expose it in browser/frontend code.</p>
+              <p className="small muted" style={{ marginTop: 6 }}>Shown once. Save it securely.</p>
               <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={copyCreatedApiKey}>Copy API Key</button>
             </div>
           )}
@@ -2044,7 +1986,7 @@ export default function DashboardPage() {
             {apiLoading ? (
               <LoadingRow label="Loading API keys" />
             ) : apiKeys.length === 0 ? (
-              <p className="muted small">No API keys yet. Create one to start integrating.</p>
+              <p className="muted small">No API keys yet.</p>
             ) : (
               apiKeys.map((k) => (
                 <div key={k.id} className="list-row" style={{ alignItems: "flex-start" }}>
@@ -2061,7 +2003,7 @@ export default function DashboardPage() {
           <div style={{ background: "#f7faf8", border: "1px solid var(--line)", borderRadius: 12, padding: 12, marginTop: 14 }}>
             <div style={{ fontWeight: 500, marginBottom: 6 }}>Example: check wallet balance</div>
             <code style={{ fontSize: ".78rem", overflowWrap: "anywhere" }}>GET /api/v1/wallet</code>
-            <p className="small muted" style={{ marginTop: 6 }}>Send the <code>x-api-key</code> header with your secret key from your server. Never put it in frontend/browser code.</p>
+            <p className="small muted" style={{ marginTop: 6 }}>Send as <code>x-api-key</code> header. Keep server-side only.</p>
           </div>
         </>
       ))}
@@ -2087,11 +2029,10 @@ export default function DashboardPage() {
           <button className="btn block" disabled={profBusy}>{profBusy ? <><Spinner size={16} /> Updating…</> : "Update Password"}</button>
         </form>
       ))}
-      {profSheet === "support" && profSheetShell("Contact Support", (
+      {profSheet === "support" && profSheetShell("Support", (
         <>
           {supportError && <div className="alert error">{supportError}</div>}
           {supportNotice && <div className="alert success">{supportNotice}</div>}
-          <p className="muted small" style={{ marginBottom: 12 }}>Send us a message below and we will reply on your ticket. You can also use these channels if they are set up:</p>
           {supportWhatsApp ? (
             <a className="list-row" href={`https://wa.me/${supportWhatsApp}`} target="_blank" rel="noreferrer">
               <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}><IconChat size={17} /> WhatsApp</span><span className="v">Chat ›</span>
@@ -2164,7 +2105,7 @@ export default function DashboardPage() {
             {txs.length === 0 ? (
               <div style={{ textAlign: "center", padding: "22px 10px 10px" }}>
                 <div style={{ color: "#b6c4bc", display: "flex", justifyContent: "center", marginBottom: 10 }}><IconBell size={36} /></div>
-                <p className="muted small">No notifications yet.<br />Updates about your purchases and wallet activity will appear here.</p>
+                <p className="muted small">No notifications yet.</p>
               </div>
             ) : (
               <div className="tx-list">{txs.slice(0, 10).map(txRow)}</div>

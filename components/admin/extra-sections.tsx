@@ -69,7 +69,7 @@ export function WalletsSection({ notify, fail, go }: SectionProps) {
       <div className="adm-card">
         <h2>Find a wallet &amp; adjust balance</h2>
         <form className="adm-row" onSubmit={(e) => { e.preventDefault(); searchUsers(q.trim()); }}>
-          <input className="input adm-grow" placeholder="Search by email, name, phone or user ID…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input adm-grow" placeholder="Search users…" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="submit" className="btn adm-btn-sm" disabled={searching}>{searching ? <Spinner size={14} /> : <Search size={14} />} Search</button>
         </form>
         {found && (
@@ -135,7 +135,7 @@ export function WalletsSection({ notify, fail, go }: SectionProps) {
           </div>
         </div>
       </div>
-      <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Manual credit/debit still happens from User Management → a user&apos;s profile, so every adjustment stays tied to that user&apos;s history with your admin email.</p>
+      <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Adjust from User Management.</p>
     </>
   );
 }
@@ -144,9 +144,9 @@ export function WalletsSection({ notify, fail, go }: SectionProps) {
 
 const SERVICE_DEFS = [
   { id: "airtime", label: "Airtime", icon: <Smartphone size={18} />, route: "MZ Telecoms → VTpass fallback", blurb: "All networks · ₦50 minimum" },
-  { id: "data", label: "Data", icon: <Database size={18} />, route: "MZ matched plan → VTpass fallback", blurb: "SME & direct bundles, dynamic price matching" },
+  { id: "data", label: "Data", icon: <Database size={18} />, route: "MZ matched plan → VTpass fallback", blurb: "SME & direct bundles" },
   { id: "cable", label: "Cable TV", icon: <Tv size={18} />, route: "MZ matched plan → VTpass fallback", blurb: "DStv · GOtv · StarTimes" },
-  { id: "electricity", label: "Electricity", icon: <Lightbulb size={18} />, route: "MZ (9 discos) → VTpass fallback", blurb: "Prepaid & postpaid meter vending" },
+  { id: "electricity", label: "Electricity", icon: <Lightbulb size={18} />, route: "MZ (9 discos) → VTpass fallback", blurb: "Prepaid & postpaid" },
   { id: "exam", label: "Exam Pins", icon: <GraduationCap size={18} />, route: "VTpass only", blurb: "WAEC · NECO · JAMB · NABTEB" },
   { id: "id_slip", label: "NIN Slip / ID Verify", icon: <FileText size={18} />, route: "MZ Telecoms only", blurb: "NIN slip types information → premium" },
 ];
@@ -251,11 +251,11 @@ export function PricingSection({ fail }: SectionProps) {
           <h2>How prices are set</h2>
           <dl className="adm-kv">
             <dt>Airtime / Data / Cable / Electricity</dt>
-            <dd>Server resolves the sell price per purchase — MZ&apos;s exact charge when MZ vends, otherwise the matched VTpass plan price, plus the markup above. Customers can&apos;t set their own price.</dd>
+            <dd>Sell price set server-side per purchase.</dd>
             <dt>Exam pins</dt>
-            <dd>VTpass catalogue prices (with the fixed sell-price overrides in code), never below VTpass cost.</dd>
+            <dd>VTpass catalogue prices.</dd>
             <dt>MZ replenishment</dt>
-            <dd>After each completed MZ purchase, MZ&apos;s exact charge is queued and transferred Paystack → MZ. Minimum batch: <b>{formatNgn(p.mzTopupMinNgn || 0)}</b> (0 = immediately after each purchase). Low-float alert below <b>{formatNgn(p.mzLowBalanceThresholdNgn)}</b>.</dd>
+            <dd>Exact MZ charge queued per purchase · Min batch <b>{formatNgn(p.mzTopupMinNgn || 0)}</b> · Alert below <b>{formatNgn(p.mzLowBalanceThresholdNgn)}</b></dd>
             <dt>Cost recovery</dt>
             <dd>MZ Telecoms float: {p.mzBalanceNgn == null ? "—" : formatNgn(p.mzBalanceNgn)} · Paystack settled: {p.paystackBalanceNgn?.["NGN"] != null ? formatNgn(p.paystackBalanceNgn["NGN"]) : "—"}</dd>
           </dl>
@@ -277,7 +277,7 @@ export function PricingSection({ fail }: SectionProps) {
               </tbody>
             </table>
           </div>
-          <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Defaults live in code; override any slip with <code>MZ_NIN_SLIP_SELL_&lt;TYPE&gt;_NGN</code> in the server env (takes effect on next deployment).</p>
+          <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Override with <code>MZ_NIN_SLIP_SELL_&lt;TYPE&gt;_NGN</code> in server env.</p>
         </div>
       </div>
     </>
@@ -363,7 +363,7 @@ export function GatewaysSection({ fail, go }: SectionProps) {
                   <td>{fmtDate(a.created_at)}</td>
                 </tr>
               ))}
-              {(pp.recentAccounts || []).length === 0 && <EmptyRow colSpan={5}>No PalmPay accounts yet — they appear here once users create theirs after PalmPay activation.</EmptyRow>}
+              {(pp.recentAccounts || []).length === 0 && <EmptyRow colSpan={5}>No PalmPay accounts yet.</EmptyRow>}
             </tbody>
           </table>
         </div>
@@ -403,7 +403,7 @@ export function ResellersSection({ fail, go }: SectionProps) {
         <Kpi icon={<Network size={16} />} label="API resellers" value={t.apiUsers} sub="users with developer keys" />
         <Kpi icon={<KeyRound size={16} />} label="Active API keys" value={t.activeKeys} sub={`${t.totalKeys} issued in total`} />
         <Kpi icon={<Coins size={16} />} label="Reseller purchases · 30d" value={formatNgn(Number(t.purchaseVolume30dNgn || 0))} sub="completed purchase volume" />
-        <Kpi icon={<Users size={16} />} label="How reselling works" value={<span style={{ fontSize: 13 }}>Profile → Developer API keys</span>} sub="users create keys in their own profile; you can revoke via their key list" />
+        <Kpi icon={<Users size={16} />} label="How reselling works" value={<span style={{ fontSize: 13 }}>Profile → Developer API keys</span>} sub="Created in Profile → API Keys" />
       </div>
 
       <div className="adm-card">
@@ -423,7 +423,7 @@ export function ResellersSection({ fail, go }: SectionProps) {
                   <td><button type="button" className="btn ghost adm-btn-sm" onClick={() => go("users", { userId: r.userId })}><Eye size={13} /> View</button></td>
                 </tr>
               ))}
-              {(data.resellers || []).length === 0 && <EmptyRow colSpan={7}>No API resellers yet. When a user creates a developer key in their profile, they’ll appear here.</EmptyRow>}
+              {(data.resellers || []).length === 0 && <EmptyRow colSpan={7}>No API resellers yet.</EmptyRow>}
             </tbody>
           </table>
         </div>
@@ -580,17 +580,17 @@ export function NotificationsSection({ fail, go }: SectionProps) {
 
   const alerts: { tone: "bad" | "warn" | "info"; title: string; body: string; action: string; tab: any; opts?: any }[] = [];
   if (p.mzLowBalance)
-    alerts.push({ tone: "bad", title: "MZ float is low", body: `MZ Telecoms balance is below ${formatNgn(p.mzLowBalanceThresholdNgn)} — purchases may fall back to VTpass or fail.`, action: "Open API Providers", tab: "providers" });
+    alerts.push({ tone: "bad", title: "MZ float is low", body: `MZ Telecoms balance is below ${formatNgn(p.mzLowBalanceThresholdNgn)} — top up MZ.`, action: "Open API Providers", tab: "providers" });
   if (s.stuckPending > 0)
-    alerts.push({ tone: "bad", title: `${s.stuckPending} stuck transaction(s)`, body: "Purchases pending over 10 minutes need a recheck or refund.", action: "Review transactions", tab: "transactions" });
+    alerts.push({ tone: "bad", title: `${s.stuckPending} stuck transaction(s)`, body: "Pending over 10 min.", action: "Review transactions", tab: "transactions" });
   if (counts.kycPending > 0)
-    alerts.push({ tone: "warn", title: `${counts.kycPending} KYC application(s) waiting`, body: "Users are waiting on identity verification — PalmPay accounts also depend on verified KYC.", action: "Review KYC queue", tab: "users", opts: { kyc: true } });
+    alerts.push({ tone: "warn", title: `${counts.kycPending} KYC application(s) waiting`, body: "Users waiting for verification.", action: "Review KYC queue", tab: "users", opts: { kyc: true } });
   if (counts.ticketsOpen > 0)
     alerts.push({ tone: "warn", title: `${counts.ticketsOpen} open support ticket(s)`, body: "Customers are waiting for a reply.", action: "Open support inbox", tab: "support" });
   if (s.mzTopupPendingCount > 0)
     alerts.push({ tone: "warn", title: `${s.mzTopupPendingCount} MZ top-up(s) queued`, body: `${formatNgn(s.mzTopupPendingAmountNgn)} waiting to move from Paystack to MZ.`, action: "Process top-ups", tab: "providers" });
   if (!p.paystackLive)
-    alerts.push({ tone: "bad", title: "Paystack is not configured", body: "Wallet funding and MZ top-ups need PAYSTACK_SECRET_KEY on the server.", action: "See Payment Gateways", tab: "gateways" });
+    alerts.push({ tone: "bad", title: "Paystack is not configured", body: "Set PAYSTACK_SECRET_KEY on the server.", action: "See Payment Gateways", tab: "gateways" });
   if (!p.vtpassLive)
     alerts.push({ tone: "warn", title: "VTpass is not live", body: "Fallback vending and exam pins need live VTpass keys.", action: "Open API Providers", tab: "providers" });
 
@@ -607,7 +607,7 @@ export function NotificationsSection({ fail, go }: SectionProps) {
         {alerts.length === 0 ? (
           <div className="adm-alert ok">
             <CheckCircle2 size={18} />
-            <div><b>Everything looks healthy</b><div className="muted" style={{ fontSize: 11 }}>No low balances, stuck transactions or waiting queues right now.</div></div>
+            <div><b>Everything looks healthy</b><div className="muted" style={{ fontSize: 11 }}>No alerts right now.</div></div>
           </div>
         ) : (
           alerts.map((a, i) => (
@@ -640,7 +640,7 @@ export function NotificationsSection({ fail, go }: SectionProps) {
             </tbody>
           </table>
         </div>
-        <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>These are the latest manual wallet credits/debits made from this panel — the audit trail lives in each user&apos;s history.</p>
+        <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Audit trail is in each user’s history.</p>
       </div>
     </>
   );
@@ -714,7 +714,7 @@ export function WebsiteSection({ fail }: SectionProps) {
           <h3>Support channels (Profile page)</h3>
           <dl className="adm-kv">
             <dt><Phone size={13} style={{ verticalAlign: -2 }} /> WhatsApp</dt>
-            <dd>{whatsapp ? whatsapp : <span className="muted">Not set — profile shows “Not set up yet”</span>}</dd>
+            <dd>{whatsapp ? whatsapp : <span className="muted">Not set</span>}</dd>
             <dt>Community</dt>
             <dd>{community ? <a href={community} target="_blank" rel="noreferrer" style={{ color: "var(--green-700)" }}>{community}</a> : <span className="muted">Not set</span>}</dd>
           </dl>
@@ -728,7 +728,7 @@ export function WebsiteSection({ fail }: SectionProps) {
           <div className="adm-brandtile dark"><img src="/branding/logo-white.png" alt="1PLUG logo (white on dark)" /><span>Logo — dark surfaces</span></div>
           <div className="adm-brandtile"><img src="/logos/paystack.png" alt="Paystack logo" style={{ height: 34 }} /><span>Paystack logo (transparent)</span></div>
         </div>
-        <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Support numbers and community links are build-time public env vars — update them in Vercel env settings, then redeploy.</p>
+        <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Update in Vercel env, then redeploy.</p>
       </div>
     </>
   );
@@ -780,7 +780,7 @@ export function SecuritySection({ fail, go }: SectionProps) {
         <div className="adm-card" style={{ marginBottom: 0 }}>
           <h2>Who can administer 1PLUG</h2>
           <p className="muted" style={{ fontSize: 11, marginBottom: 10 }}>
-            Access is enforced on the <b>server</b> for every admin API by the email allowlist. Signed in now: <b>{data.currentAdmin}</b>
+            Server-enforced allowlist. Signed in: <b>{data.currentAdmin}</b>
           </p>
           <div className="adm-adminlist">
             {(data.admins || []).map((email: string) => (
@@ -791,7 +791,7 @@ export function SecuritySection({ fail, go }: SectionProps) {
               </div>
             ))}
           </div>
-          <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Add or remove admins by editing <code>ADMIN_EMAILS</code> (comma-separated) in the server env — this page shows who is allowed, it can’t change the list from the browser.</p>
+          <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Edit <code>ADMIN_EMAILS</code> in server env to change this list.</p>
           <div className="adm-actions" style={{ marginTop: 10 }}>
             <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("users", { kyc: true })}><ShieldCheck size={14} /> Review KYC queue</button>
             <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("resellers")}><KeyRound size={14} /> API keys</button>
@@ -808,7 +808,7 @@ export function SecuritySection({ fail, go }: SectionProps) {
               </div>
             ))}
           </div>
-          <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Values are never shown here — only whether each secret exists on the server. Set missing ones in Vercel environment variables, then redeploy.</p>
+          <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Presence only — values hidden. Set missing in Vercel env.</p>
         </div>
       </div>
     </>
@@ -872,7 +872,7 @@ export function SettingsSection({ notify, fail, go }: SectionProps) {
             <dt>MZ Telecoms</dt><dd>{providers.mzConfigured ? <Pill tone="ok">live</Pill> : <Pill tone="mut">not configured</Pill>}</dd>
             <dt>Cron secret</dt><dd>{security?.env?.CRON_SECRET ? <Pill tone="ok">set</Pill> : <Pill tone="warn">missing</Pill>}</dd>
           </dl>
-          <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>These values come from the deployment’s environment variables. To change them, update the env in Vercel and redeploy — nothing here writes secrets from the browser.</p>
+          <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Change in Vercel env, then redeploy.</p>
           <div className="adm-actions" style={{ marginTop: 10 }}>
             <a className="btn ghost adm-btn-sm" href="https://vercel.com/mides-projects-1f24f98f/1plug/settings/environment-variables" target="_blank" rel="noreferrer"><Settings size={14} /> Vercel env settings <ExternalLink size={12} /></a>
             <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("security")}><ShieldCheck size={14} /> Security checklist</button>
@@ -881,7 +881,7 @@ export function SettingsSection({ notify, fail, go }: SectionProps) {
 
         <div className="adm-card" style={{ marginBottom: 0 }}>
           <h2>Operations</h2>
-          <p className="muted" style={{ fontSize: 11, marginBottom: 12 }}>Manual runs of the same jobs the cron performs automatically. Safe to run any time — both are idempotent.</p>
+          <p className="muted" style={{ fontSize: 11, marginBottom: 12 }}>Both jobs are idempotent.</p>
           <div className="adm-actions">
             <button type="button" className="btn adm-btn-sm" disabled={!!busy} onClick={() => run("topups")}>
               {busy === "topups" ? <Spinner size={14} /> : <RefreshCw size={14} />} Process MZ top-ups now
@@ -893,9 +893,9 @@ export function SettingsSection({ notify, fail, go }: SectionProps) {
           </div>
           <dl className="adm-kv" style={{ marginTop: 16 }}>
             <dt>Daily cron</dt>
-            <dd>recheck + top-up backstop (Vercel cron, authenticated by CRON_SECRET)</dd>
+            <dd>Daily recheck + top-up backstop</dd>
             <dt>Per-purchase</dt>
-            <dd>completed MZ purchases queue their exact charge for immediate Paystack → MZ transfer</dd>
+            <dd>Exact MZ charge queued per purchase</dd>
           </dl>
         </div>
       </div>

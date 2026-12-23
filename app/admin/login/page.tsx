@@ -89,10 +89,6 @@ export default function AdminLoginPage() {
         <h1 style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <ShieldCheck size={22} style={{ color: "var(--green-600)" }} /> Admin Login
         </h1>
-        <p className="auth-sub">
-          Restricted area for the {SITE_NAME} administrator. Sign in with the
-          owner admin account to manage users, wallets, providers and support.
-        </p>
 
         {checking ? (
           <div style={{ textAlign: "center", padding: "28px 0" }}>

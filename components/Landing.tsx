@@ -5,10 +5,10 @@
 // card, testimonials carousel, dark footer) — recoloured 1PLUG green
 // with 1PLUG copy and imagery in the same slots.
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import {
-  IconArrowRight, IconChevronDown, IconChevronLeft, IconChevronRight,
+  IconArrowRight, IconChevronDown,
   IconWallet, IconLock, IconShield, IconList, IconGift, IconCheckCircle,
 } from "@/components/icons";
 
@@ -25,18 +25,6 @@ function Logo({ light = false }: { light?: boolean }) {
     <a className="ep-logo" href="/">
       <img src={light ? "/branding/logo-white.png" : "/branding/logo-green.png"} alt="1PLUG" style={{ height: 30, width: "auto", display: "block" }} />
     </a>
-  );
-}
-
-function Stars() {
-  return (
-    <div className="ep-stars" aria-label="Rated 5 out of 5">
-      {[0, 1, 2, 3, 4].map((i) => (
-        <svg key={i} viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7L5.8 21l1.6-7L2 9.2l7.1-.6z" />
-        </svg>
-      ))}
-    </div>
   );
 }
 
@@ -113,38 +101,8 @@ function EpHeader() {
   );
 }
 
-const TESTIMONIALS: { quote: string; name: string; role: string; initials: string; avatar?: string }[] = [
-  {
-    quote: "I buy my data and renew DSTV from one wallet now. Everything lands in seconds, and my history shows exactly what I paid.",
-    name: "Daniel Adewale", role: "Motion Designer", initials: "DA", avatar: "/landing/avatar.jpg",
-  },
-  {
-    quote: "Electricity tokens, airtime for the family, exam PINs for my younger sister — I sort it all in one place without stress.",
-    name: "Amaka Okonkwo", role: "Product Manager", initials: "AO",
-  },
-  {
-    quote: "I run payments for my shop customers from one balance. Receipts are clear and failed orders are refunded automatically.",
-    name: "Ibrahim Musa", role: "Small Business Owner", initials: "IM",
-  },
-  {
-    quote: "Data prices are clear before I pay, SME plans actually show under Monthly, and delivery is always fast.",
-    name: "Blessing Eze", role: "Student", initials: "BE",
-  },
-  {
-    quote: "The wallet API key was easy to set up. I check my balance from my own app without logging in every time.",
-    name: "Tunde Bakare", role: "Developer", initials: "TB",
-  },
-];
 
 export default function Landing() {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const scrollTrack = (dir: 1 | -1) => {
-    const el = trackRef.current;
-    if (!el) return;
-    const card = el.querySelector<HTMLElement>(".ep-tcard");
-    const step = card ? card.offsetWidth + 20 : 340;
-    el.scrollBy({ left: dir * step, behavior: "smooth" });
-  };
   const supportWhatsApp = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "").replace(/\D/g, "");
 
   return (
@@ -156,7 +114,7 @@ export default function Landing() {
         <div className="ep-hero-inner">
           <div className="ep-hero-copy">
             <h1>Recharge made<br />easy for<br />everyone.</h1>
-            <p>No stress, no confusion. Just airtime, data and bills that work the way you need them to.</p>
+            <p>Airtime, data and bills. Delivered in seconds.</p>
             <a className="ep-btn-primary ep-btn-lg" href="/register">Get Started</a>
           </div>
           <div className="ep-hero-media">
@@ -165,7 +123,7 @@ export default function Landing() {
               <span className="ep-hero-notif-ico"><IconCheckCircle size={20} /></span>
               <div>
                 <b>Payment delivered</b>
-                <small>Your ₦1,000 MTN airtime was delivered to 0803… in seconds.</small>
+                <small>₦1,000 MTN airtime delivered to 0803…</small>
               </div>
             </div>
           </div>
@@ -190,11 +148,7 @@ export default function Landing() {
           <div className="ep-mark-big" aria-hidden="true">N</div>
           <h2>Delivered in seconds, every time.</h2>
           <span className="ep-success-div" aria-hidden="true" />
-          <p>
-            With {SITE_NAME}, you get fast, stress-free transactions every day. Airtime lands instantly,
-            data arrives in seconds, cable and electricity tokens are delivered right away — and on the
-            rare occasion something slips, your wallet is refunded automatically.
-          </p>
+          <p>Fast delivery on every purchase. Failed orders refunded automatically.</p>
         </div>
       </section>
 
@@ -205,7 +159,7 @@ export default function Landing() {
           <div className="ep-card-copy">
             <span className="ep-kicker">Airtime &amp; Data</span>
             <h2>Top up any network, instantly.</h2>
-            <p>MTN, Airtel, Glo and 9mobile airtime and data bundles — including SME plans — delivered in seconds, with clear prices before you pay.</p>
+            <p>All networks, including SME plans.</p>
             <a className="ep-btn-outline" href="/dashboard?service=airtime">
               Buy airtime <span className="ep-btn-arrow"><IconArrowRight size={14} /></span>
             </a>
@@ -222,8 +176,7 @@ export default function Landing() {
           <div className="ep-card-copy">
             <span className="ep-kicker">Bills</span>
             <h2>Every service you pay for, one app.</h2>
-            <p>Airtime, data, cable TV, electricity and exam PINs. All paid in seconds from one wallet.</p>
-            <a className="ep-btn-outline" href="/dashboard">
+                        <a className="ep-btn-outline" href="/dashboard">
               Pay a bill now <span className="ep-btn-arrow"><IconArrowRight size={14} /></span>
             </a>
           </div>
@@ -233,7 +186,7 @@ export default function Landing() {
           <div className="ep-card-copy">
             <span className="ep-kicker">Wallet</span>
             <h2>Fund once, pay everything.</h2>
-            <p>Top up your wallet from ₦100 with Paystack and settle every bill from one balance — with a clear receipt for every transaction.</p>
+            <p>From ₦100 via Paystack.</p>
             <a className="ep-btn-outline" href="/dashboard">
               Fund your wallet <span className="ep-btn-arrow"><IconArrowRight size={14} /></span>
             </a>
@@ -265,7 +218,7 @@ export default function Landing() {
           <div className="ep-card-copy">
             <span className="ep-kicker">Transaction PIN</span>
             <h2>Extra protection on every payment.</h2>
-            <p>Set a 4-digit transaction PIN right after creating your account, and change it anytime from your profile.</p>
+            <p>4-digit PIN. Change it anytime in Profile.</p>
             <a className="ep-btn-outline" href="/register">
               Create account <span className="ep-btn-arrow"><IconArrowRight size={14} /></span>
             </a>
@@ -278,9 +231,8 @@ export default function Landing() {
         <Plexus />
         <div className="ep-future-inner">
           <div className="ep-future-head">
-            <h2>The future of recharge is already here.</h2>
-            <p>Most VTU apps keep you waiting. {SITE_NAME} thinks faster.</p>
-            <a className="ep-btn-primary ep-btn-lg" href="/register">Create an account</a>
+            <h2>Why 1PLUG</h2>
+                        <a className="ep-btn-primary ep-btn-lg" href="/register">Create an account</a>
           </div>
           <hr className="ep-future-rule" />
           <div className="ep-future-grid">
@@ -290,8 +242,6 @@ export default function Landing() {
                 <div className="ep-chat them">Delivered — ₦1,000 airtime sent to 0803… ✓</div>
               </div>
               <h3>Delivered in seconds</h3>
-              <p>Airtime, data and tokens arrive almost instantly — no long waits, no stories.</p>
-              <a href="/dashboard?service=airtime">Learn more <IconArrowRight size={15} /></a>
             </div>
             <div className="ep-future-card">
               <div className="ep-future-ui" aria-hidden="true">
@@ -300,22 +250,18 @@ export default function Landing() {
                 <div className="ep-receipt-row"><span>Ref</span><b>PLUG-DATA-…</b></div>
               </div>
               <h3>Clear receipts</h3>
-              <p>Every purchase comes with a receipt — amount, token or PIN, and status, saved in your history.</p>
-              <a href="/dashboard">Learn more <IconArrowRight size={15} /></a>
             </div>
             <div className="ep-future-card">
               <div className="ep-future-ui ep-future-ui-row" aria-hidden="true">
-                <div className="ep-donut"><span>Data<br />42%</span></div>
+                <div className="ep-donut"><span>Data</span></div>
                 <div className="ep-legend">
-                  <div><i style={{ background: "#12a86b" }} />Data <b>42%</b></div>
-                  <div><i style={{ background: "#43534a" }} />Airtime <b>28%</b></div>
-                  <div><i style={{ background: "#2b352f" }} />Cable <b>18%</b></div>
-                  <div><i style={{ background: "#1d2521" }} />Electricity <b>12%</b></div>
+                  <div><i style={{ background: "#12a86b" }} />Data</div>
+                  <div><i style={{ background: "#43534a" }} />Airtime</div>
+                  <div><i style={{ background: "#2b352f" }} />Cable</div>
+                  <div><i style={{ background: "#1d2521" }} />Electricity</div>
                 </div>
               </div>
               <h3>Know where it goes</h3>
-              <p>See exactly where every naira goes with a full transaction history for your wallet.</p>
-              <a href="/dashboard">Learn more <IconArrowRight size={15} /></a>
             </div>
           </div>
         </div>
@@ -329,8 +275,8 @@ export default function Landing() {
           </div>
           <div className="ep-card-copy">
             <span className="ep-kicker">API Access</span>
-            <h2>Power your shop with our wallet API.</h2>
-            <p>Create a developer API key from your profile and check your wallet balance programmatically — perfect for agents, resellers and developers processing payments at scale.</p>
+            <h2>Wallet API for agents.</h2>
+            <p>API key from your profile. Check balance from your own app.</p>
             <a className="ep-btn-primary" href="/register">Get API access</a>
           </div>
         </article>
@@ -341,7 +287,7 @@ export default function Landing() {
         <article className="ep-card">
           <div className="ep-card-copy">
             <h2>Built on trust.<br />Backed by security.</h2>
-            <p>Your money is protected every step of the way. Every debit is written to your ledger, failed deliveries are refunded automatically, and your transaction PIN is stored as a secure hash — so you can recharge with confidence, not caution.</p>
+            <p>Every debit recorded. Failed deliveries refunded. PIN hashed securely.</p>
             <div className="ep-badges">
               <div className="ep-badge"><span className="ep-badge-ico"><IconLock size={22} /></span><b>SSL Secured</b><small>Encrypted connection</small></div>
               <div className="ep-badge"><span className="ep-badge-ico"><IconShield size={22} /></span><b>Auto-refund</b><small>On failed delivery</small></div>
@@ -353,38 +299,11 @@ export default function Landing() {
         </article>
       </section>
 
-      {/* ---------- testimonials ---------- */}
-      <section className="ep-testimonials">
-        <MarkLines className="ep-marklines-soft" />
-        <h2>Spoiler alert: They love it.</h2>
-        <p className="ep-testimonials-sub">Don&apos;t take our word for it. Here&apos;s what {SITE_NAME} users think.</p>
-        <div className="ep-ttrack" ref={trackRef}>
-          {TESTIMONIALS.map((t) => (
-            <article className="ep-tcard" key={t.name}>
-              <Stars />
-              <p>{t.quote}</p>
-              <div className="ep-tperson">
-                {t.avatar ? (
-                  <img src={t.avatar} alt={t.name} />
-                ) : (
-                  <span className="ep-tinitials">{t.initials}</span>
-                )}
-                <div><b>{t.name}</b><small>{t.role}</small></div>
-              </div>
-            </article>
-          ))}
-        </div>
-        <div className="ep-tbuttons">
-          <button type="button" className="ep-tbtn prev" onClick={() => scrollTrack(-1)} aria-label="Previous testimonial"><IconChevronLeft size={19} /></button>
-          <button type="button" className="ep-tbtn next" onClick={() => scrollTrack(1)} aria-label="Next testimonial"><IconChevronRight size={19} /></button>
-        </div>
-      </section>
-
       {/* ---------- footer ---------- */}
       <footer className="ep-footer">
         <div className="ep-footer-inner">
           <div className="ep-footer-cta">
-            <h2>Your recharges deserve better. Start using {SITE_NAME} today.</h2>
+            <h2>Start recharging in seconds.</h2>
             <div className="ep-footer-ctabtns">
               <a className="ep-btn-primary" href="/register">Create free account</a>
               <a className="ep-btn-outline-light" href="/login">Log in</a>
@@ -427,11 +346,7 @@ export default function Landing() {
               <Logo light />
               <p><em>{SITE_TAGLINE}</em></p>
             </div>
-            <p className="ep-footer-legal">
-              {SITE_NAME} is a Nigerian VTU service for airtime, data, cable TV, electricity and exam PINs.
-              Vending is provided through VTPass, wallet funding through Paystack, and accounts are secured on Supabase.
-              © {new Date().getFullYear()} {SITE_NAME}. All Rights Reserved.
-            </p>
+            <p className="ep-footer-legal">Airtime · Data · Cable · Electricity · Exam PINs. © {new Date().getFullYear()} {SITE_NAME}.</p>
           </div>
         </div>
         <div className="ep-footer-mark" aria-hidden="true">1PLUG</div>
