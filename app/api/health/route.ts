@@ -7,6 +7,7 @@ import { paystackLive } from "@/lib/paystack";
 import { supabaseConfigured, supabaseAdmin } from "@/lib/supabase";
 import { mzConfig, mzIsLowBalance, mzLowBalanceThreshold } from "@/lib/mztelecoms";
 import { mzAutoTopupEnabled } from "@/lib/mz-topup";
+import { palmpayConfigured, palmpayWebhookConfigured } from "@/lib/palmpay";
 import { SITE_NAME } from "@/lib/site";
 
 export const runtime = "nodejs";
@@ -22,6 +23,8 @@ export async function GET() {
     mzLowBalanceThresholdNgn: mzLowBalanceThreshold(),
     mzAutoTopup: mzAutoTopupEnabled(),
     paystackLive: paystackLive(),
+    palmpayConfigured: palmpayConfigured(),
+    palmpayWebhookConfigured: palmpayWebhookConfigured(),
     supabaseConfigured: supabaseConfigured(),
     supabaseAdminConfigured: !!supabaseAdmin(),
     markupPercent: markupPercent(),
