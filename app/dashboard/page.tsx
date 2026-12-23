@@ -13,7 +13,7 @@ import type { WalletTx } from "@/lib/types";
 import {
   IconSmartphone, IconSignal, IconBolt, IconTv, IconCap, IconWallet, IconList, IconGrid,
   IconHome, IconUser, IconCopy, IconCheckCircle, IconArrowLeft, IconChevronRight,
-  IconPlusCircle, IconSearch, IconEye, IconEyeOff, IconBell, IconShield, IconLock, IconKey, IconBank, IconChat, IconHelp, IconFileText, IconCode, IconLogout, IconRefresh, IconReceipt, IconGift, IconCheck, IconChevronLeft, IconChevronDown, IconContact, IconX,
+  IconPlusCircle, IconSearch, IconEye, IconEyeOff, IconBell, IconShield, IconLock, IconKey, IconBank, IconChat, IconHelp, IconFileText, IconCode, IconLogout, IconRefresh, IconReceipt, IconGift, IconCheck, IconChevronLeft, IconChevronDown, IconContact, IconX, IconFilter,
 } from "@/components/icons";
 import { DashboardSkeleton, LoadingRow, PlanSkeleton, Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
@@ -143,6 +143,8 @@ export default function DashboardPage() {
   const [showBalance, setShowBalance] = useState(true);
   const [txs, setTxs] = useState<WalletTx[]>([]);
   const [historyQuery, setHistoryQuery] = useState("");
+  const [historyStatus, setHistoryStatus] = useState<"all" | WalletTx["status"]>("all");
+  const [historyMenuOpen, setHistoryMenuOpen] = useState(false);
   const [tab, setTab] = useState<Category>("airtime");
 
   const [error, setError] = useState<string | null>(null);
@@ -293,10 +295,18 @@ export default function DashboardPage() {
   const initial = (userName.trim().charAt(0) || "N").toUpperCase();
   const navActive = { home: view === "home", wallet: view === "wallet", history: view === "history", profile: view === "more" };
   const filteredTxs = txs.filter((t) => {
+    if (historyStatus !== "all" && t.status !== historyStatus) return false;
     const q = historyQuery.trim().toLowerCase();
     if (!q) return true;
-    return (t.description + " " + t.reference + " " + (t.recipient || "")).toLowerCase().includes(q);
+    return (t.description + " " + t.reference + " " + (t.recipient || "") + " " + (t.serviceLabel || "")).toLowerCase().includes(q);
   });
+  const hasHistoryFilters = historyStatus !== "all" || historyQuery.trim() !== "";
+  const historyStatusOptions: { id: "all" | WalletTx["status"]; label: string }[] = [
+    { id: "all", label: "All" },
+    { id: "completed", label: "Completed" },
+    { id: "pending", label: "Pending" },
+    { id: "failed", label: "Failed" },
+  ];
   const pendingCount = txs.filter((t) => t.status === "pending").length;
   const supportWhatsApp = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "").replace(/\D/g, "");
   const supportCommunity = process.env.NEXT_PUBLIC_SUPPORT_COMMUNITY_URL || "";
@@ -368,7 +378,7 @@ export default function DashboardPage() {
     }
   }, []);
 
-  const goView = (v: View) => { setView(v); };
+  const goView = (v: View) => { setView(v); setHistoryMenuOpen(false); };
   const goBuy = (cat: Category) => { setTab(cat); setView("buy"); };
 
   useEffect(() => { if (ready) window.scrollTo({ top: 0 }); }, [view, ready]);
@@ -1668,15 +1678,36 @@ export default function DashboardPage() {
 
         {view === "history" && (
           <>
-            {buyHead("Transactions", `${txs.length} record${txs.length === 1 ? "" : "s"}`)}
+            {buyHead("Transactions", hasHistoryFilters ? `${filteredTxs.length} of ${txs.length} record${txs.length === 1 ? "" : "s"}` : `${txs.length} record${txs.length === 1 ? "" : "s"}`)}
             {alerts}
-            <div style={{ position: "relative", marginBottom: 14, maxWidth: 820, marginLeft: "auto", marginRight: "auto" }}>
-              <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#7d99a5", display: "inline-flex" }}><IconSearch size={16} /></span>
-              <input className="input" style={{ paddingLeft: 42 }} placeholder="Search by service, reference or number…" value={historyQuery} onChange={(e) => setHistoryQuery(e.target.value)} />
+            <div style={{ display: "flex", gap: 9, marginBottom: 14, maxWidth: 820, marginLeft: "auto", marginRight: "auto" }}>
+              <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#7d99a5", display: "inline-flex" }}><IconSearch size={16} /></span>
+                <input className="input" style={{ paddingLeft: 42 }} placeholder="Search by service, reference or number…" value={historyQuery} onChange={(e) => setHistoryQuery(e.target.value)} />
+              </div>
+              <div className="tx-filter-wrap">
+                <button type="button" className={`tx-filter-btn${historyStatus !== "all" ? " active" : ""}`} aria-label="Filter by status" aria-haspopup="menu" aria-expanded={historyMenuOpen} onClick={() => setHistoryMenuOpen((o) => !o)}>
+                  <IconFilter size={18} />
+                  {historyStatus !== "all" && <span className="tx-filter-dot" />}
+                </button>
+                {historyMenuOpen && (
+                  <>
+                    <div className="tx-filter-backdrop" onClick={() => setHistoryMenuOpen(false)} />
+                    <div className="tx-filter-menu" role="menu" aria-label="Filter by status">
+                      {historyStatusOptions.map((o) => (
+                        <button key={o.id} type="button" role="menuitemradio" aria-checked={historyStatus === o.id} className={`tx-filter-opt${historyStatus === o.id ? " active" : ""}`} onClick={() => { setHistoryStatus(o.id); setHistoryMenuOpen(false); }}>
+                          <span>{o.label}</span>
+                          {historyStatus === o.id && <IconCheck size={15} />}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
             <div className="tx-list" style={{ maxWidth: 820 }}>
               {filteredTxs.length === 0 ? (
-                <div className="empty">{txs.length === 0 ? "No transactions yet." : "No transactions match your search."}</div>
+                <div className="empty">{txs.length === 0 ? "No transactions yet." : "No transactions found."}</div>
               ) : (
                 filteredTxs.map(txRow)
               )}
@@ -2197,4 +2228,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

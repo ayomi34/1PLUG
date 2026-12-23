@@ -3,7 +3,7 @@
 import {
   Smartphone, Wifi, Zap, Tv, GraduationCap, Wallet, List, LayoutGrid,
   Home, User, Copy, CircleCheck, ArrowLeft, ChevronRight, Send, CirclePlus,
-  Search, Eye, EyeOff, ArrowRight, Bell, ShieldCheck, Lock, KeyRound, Landmark, MessageCircle, CircleHelp, FileText, Code, LogOut, RefreshCw, Check, ReceiptText, CreditCard, Database, Link2, Gift, ChevronLeft, ChevronDown, ContactRound, X,
+  Search, Eye, EyeOff, ArrowRight, Bell, ShieldCheck, Lock, KeyRound, Landmark, MessageCircle, CircleHelp, FileText, Code, LogOut, RefreshCw, Check, ReceiptText, CreditCard, Database, Link2, Gift, ChevronLeft, ChevronDown, ContactRound, X, ListFilter,
   type LucideIcon,
 } from "lucide-react";
 
@@ -56,3 +56,4 @@ export const IconHelp = wrap(CircleHelp);
 export const IconFileText = wrap(FileText);
 export const IconCode = wrap(Code);
 export const IconX = wrap(X);
+export const IconFilter = wrap(ListFilter);
