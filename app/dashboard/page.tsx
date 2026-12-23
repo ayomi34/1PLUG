@@ -163,6 +163,7 @@ export default function DashboardPage() {
   const [kycLoading, setKycLoading] = useState(false);
   const [kycBusy, setKycBusy] = useState(false);
   const [kycRecord, setKycRecord] = useState<KycRecord | null>(null);
+  const [kycStatus, setKycStatus] = useState("");
   const [kycLegalName, setKycLegalName] = useState("");
   const [kycDob, setKycDob] = useState("");
   const [kycIdType, setKycIdType] = useState<"bvn" | "nin">("bvn");
@@ -312,11 +313,13 @@ export default function DashboardPage() {
   const refreshLive = useCallback(async (uid: string) => {
     const sb = supabaseBrowser();
     if (!sb) return;
-    const [{ data: wallet }, { data: rows }] = await Promise.all([
+    const [{ data: wallet }, { data: rows }, { data: kycRow }] = await Promise.all([
       sb.from("wallets").select("balance").eq("user_id", uid).maybeSingle(),
       sb.from("wallet_transactions").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(100),
+      sb.from("kyc_verifications").select("status").eq("user_id", uid).maybeSingle(),
     ]);
     setBalance(Number(wallet?.balance ?? 0));
+    setKycStatus(kycRow?.status || "");
     setTxs(
       (rows || []).map((r: any) => ({
         id: r.id,
@@ -710,6 +713,7 @@ export default function DashboardPage() {
       if (error) throw error;
       const rec = (data as KycRecord | null) || null;
       setKycRecord(rec);
+      setKycStatus(rec?.status || "");
       setKycLegalName(rec?.legal_name || userName || "");
       setKycDob(rec?.dob ? String(rec.dob).slice(0, 10) : "");
       setKycIdType(rec?.id_type === "nin" ? "nin" : "bvn");
@@ -1237,6 +1241,12 @@ export default function DashboardPage() {
     </div>
   );
 
+  const greetingName = (() => {
+    const fromEmail = (userEmail.split("@")[0] || "").split(/[._-]+/).filter(Boolean)[0] || "";
+    const fromName = userName && !userName.includes("@") ? userName.trim().split(/\s+/)[0] : "";
+    return (fromName || fromEmail || "there").toUpperCase();
+  })();
+
   if (!ready) {
     return <DashboardSkeleton />;
   }
@@ -1263,8 +1273,15 @@ export default function DashboardPage() {
             </div>
 
             <div className="greeting">
-              <span className="hi">Hello,</span>
-              <h1>{userName}</h1>
+              <h1>
+                Welcome, {greetingName}
+                {kycStatus === "verified" && (
+                  <svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Verified" style={{ marginLeft: 6, verticalAlign: "-3px", flexShrink: 0 }}>
+                    <path fill="#1d9bf0" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" />
+                    <path fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="m8.8 12.2 2.1 2.1 4.2-4.3" />
+                  </svg>
+                )}
+              </h1>
             </div>
 
             {alerts}
