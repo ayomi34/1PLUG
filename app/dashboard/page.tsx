@@ -159,10 +159,16 @@ export default function DashboardPage() {
   const [userUsername, setUserUsername] = useState("");
   const [userAddress, setUserAddress] = useState("");
   const [profSheet, setProfSheet] = useState<ProfSheet | null>(null);
+  const [profCurrentPw, setProfCurrentPw] = useState("");
   const [profNewPw, setProfNewPw] = useState("");
   const [profConfirmPw, setProfConfirmPw] = useState("");
+  const [profShowCurrent, setProfShowCurrent] = useState(false);
   const [profShowPw, setProfShowPw] = useState(false);
   const [profShowConfirm, setProfShowConfirm] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editUsername, setEditUsername] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editAddress, setEditAddress] = useState("");
   const [profBusy, setProfBusy] = useState(false);
   const [profError, setProfError] = useState<string | null>(null);
   const [profNotice, setProfNotice] = useState<string | null>(null);
@@ -416,7 +422,7 @@ export default function DashboardPage() {
         setUserUsername(String(user.user_metadata?.username || ""));
         setUserAddress(String(user.user_metadata?.address || ""));
         const { data: profile } = await sb.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
-        setUserName(profile?.full_name || user.email || "there");
+        setUserName(profile?.full_name || String(user.user_metadata?.full_name || "") || user.email || "there");
         await refreshLive(user.id);
 
         if (params.get("funded") === "1" && params.get("reference")) {
@@ -709,10 +715,16 @@ export default function DashboardPage() {
     setProfSheet(k);
     setProfError(null);
     setProfNotice(null);
+    setProfCurrentPw("");
     setProfNewPw("");
     setProfConfirmPw("");
+    setProfShowCurrent(false);
     setProfShowPw(false);
     setProfShowConfirm(false);
+    setEditName(userName);
+    setEditUsername(userUsername);
+    setEditPhone(userPhone);
+    setEditAddress(userAddress);
     setKycError(null);
     setKycNotice(null);
     setPinCurrent("");
@@ -738,19 +750,63 @@ export default function DashboardPage() {
     e.preventDefault();
     setProfError(null);
     setProfNotice(null);
+    if (!profCurrentPw) { setProfError("Enter your current password to continue."); return; }
     if (profNewPw.length < 8) { setProfError("Password must be at least 8 characters (e.g. musa1234)."); return; }
     if (profNewPw !== profConfirmPw) { setProfError("Passwords do not match."); return; }
+    if (profNewPw === profCurrentPw) { setProfError("New password must be different from your current password."); return; }
     setProfBusy(true);
     try {
       const sb = supabaseBrowser();
       if (!sb) throw new Error("Accounts are not configured on this site yet.");
+      // Security check: verify the current password by signing in again
+      // before allowing a change.
+      const { error: reauthError } = await sb.auth.signInWithPassword({ email: userEmail, password: profCurrentPw });
+      if (reauthError) { setProfError("Your current password is incorrect."); return; }
       const { error } = await sb.auth.updateUser({ password: profNewPw });
       if (error) throw error;
       setProfNotice("Password updated successfully.");
+      setProfCurrentPw("");
       setProfNewPw("");
       setProfConfirmPw("");
     } catch (err: any) {
       setProfError(err?.message || "Could not update your password. Please try again.");
+    } finally {
+      setProfBusy(false);
+    }
+  }
+
+  async function saveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setProfError(null);
+    setProfNotice(null);
+    const name = editName.trim();
+    const username = editUsername.trim().toLowerCase();
+    const phone = editPhone.trim();
+    const address = editAddress.trim();
+    if (name.length < 2) { setProfError("Please enter your full name."); return; }
+    if (username && !/^[a-z0-9_.-]{3,20}$/.test(username)) { setProfError("Username must be 3–20 characters: letters, numbers, _ . or -"); return; }
+    if (phone && !/^[+0-9][0-9\s-]{6,18}$/.test(phone)) { setProfError("Please enter a valid phone number."); return; }
+    setProfBusy(true);
+    try {
+      const sb = supabaseBrowser();
+      if (!sb || !userId) throw new Error("Accounts are not configured on this site yet.");
+      // profiles rows are created at registration; RLS allows owners to
+      // update their own row (insert is blocked), so update first and only
+      // try inserting if no row exists yet.
+      const { data: updatedRows, error: profileError } = await sb.from("profiles").update({ full_name: name, phone }).eq("id", userId).select("id");
+      if (profileError) throw profileError;
+      if (!updatedRows || updatedRows.length === 0) {
+        await sb.from("profiles").insert({ id: userId, full_name: name, phone, email: userEmail });
+      }
+      const { error: metaError } = await sb.auth.updateUser({ data: { full_name: name, username, phone, address } });
+      if (metaError) throw metaError;
+      setUserName(name);
+      setUserUsername(username);
+      setUserPhone(phone);
+      setUserAddress(address);
+      setProfNotice("Profile updated successfully.");
+    } catch (err: any) {
+      setProfError(err?.message || "Could not save your profile. Please try again.");
     } finally {
       setProfBusy(false);
     }
@@ -1800,14 +1856,31 @@ export default function DashboardPage() {
       {/* profile action sheets */}
       {profSheet === "details" && profSheetShell("Profile", (
         <>
-          <div className="summary-row"><span>Full name</span><span>{userName}</span></div>
-          <div className="summary-row"><span>Username</span><span>{userUsername || "—"}</span></div>
+          {profError && <div className="alert error">{profError}</div>}
+          {profNotice && <div className="alert success">{profNotice}</div>}
           <div className="summary-row"><span>Email</span><span>{userEmail}</span></div>
-          <div className="summary-row"><span>Phone</span><span>{userPhone || "—"}</span></div>
-          <div className="summary-row"><span>Address</span><span>{userAddress || "—"}</span></div>
+          <div className="summary-row"><span>Account ID</span><span style={{ fontFamily: "monospace", fontSize: ".8rem" }} title={userId}>{userId ? `${userId.slice(0, 8)}…` : "—"}</span></div>
           <div className="summary-row"><span>Wallet balance</span><span>{formatNgn(balance)}</span></div>
-          <div className="summary-row"><span>Account ID</span><span style={{ fontFamily: "monospace", fontSize: ".72rem" }}>{userId}</span></div>
-          <button type="button" className="btn block" style={{ marginTop: 14 }} onClick={() => setProfSheet(null)}>Done</button>
+          <form onSubmit={saveProfile} style={{ marginTop: 14 }}>
+            <div className="field">
+              <label>Full name</label>
+              <input className="input" required value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Your full name" autoComplete="name" />
+            </div>
+            <div className="field">
+              <label>Username</label>
+              <input className="input" value={editUsername} onChange={(e) => setEditUsername(e.target.value)} placeholder="e.g. musa_123" autoComplete="username" />
+              <div className="hint">3–20 characters: letters, numbers, _ . or -</div>
+            </div>
+            <div className="field">
+              <label>Phone number</label>
+              <input className="input" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} placeholder="0803 000 0000" inputMode="tel" autoComplete="tel" />
+            </div>
+            <div className="field">
+              <label>Address</label>
+              <input className="input" value={editAddress} onChange={(e) => setEditAddress(e.target.value)} placeholder="Your address (optional)" autoComplete="street-address" />
+            </div>
+            <button className="btn block" disabled={profBusy}>{profBusy ? <><Spinner size={16} /> Saving…</> : "Save Profile"}</button>
+          </form>
         </>
       ))}
       {profSheet === "kyc" && profSheetShell("KYC", (
@@ -2062,6 +2135,13 @@ export default function DashboardPage() {
         <form onSubmit={changePassword}>
           {profError && <div className="alert error">{profError}</div>}
           {profNotice && <div className="alert success">{profNotice}</div>}
+          <div className="field">
+            <label>Current Password</label>
+            <div className="pw-wrap">
+              <input className="input" required type={profShowCurrent ? "text" : "password"} value={profCurrentPw} onChange={(e) => setProfCurrentPw(e.target.value)} placeholder="Enter your current password" autoComplete="current-password" />
+              <button type="button" className="pw-eye" onClick={() => setProfShowCurrent((v) => !v)} aria-label="Show or hide password">{profShowCurrent ? <IconEyeOff size={19} /> : <IconEye size={19} />}</button>
+            </div>
+          </div>
           <div className="field">
             <label>New Password</label>
             <div className="pw-wrap">
