@@ -228,6 +228,29 @@ select.input { appearance: auto; }
   .tabbar button.active { color: var(--green-700); }
 }
 
+/* desktop dashboard layout: use the full screen width instead of the
+   centred phone-width column (mobile/tablet unchanged) */
+@media (min-width: 1024px) {
+  .app-page .app-col { max-width: 1400px; padding-left: 40px; padding-right: 40px; }
+  .app-page .greeting { max-width: none; }
+  .app-page .greeting h1 { font-size: 1.4rem; }
+  .app-page .wallet-card { max-width: none; padding: 26px 30px; }
+  .app-page .section-head { max-width: none; margin-top: 30px; }
+  .app-page .qa-grid { max-width: none; gap: 14px; }
+  .app-page .promo-card { max-width: none; }
+  .app-page .tx-list { max-width: none; }
+  .app-page .tx-item { padding: 16px 22px; }
+  .app-page .alert { max-width: none; }
+  .app-page .sheet-card { max-width: 980px; margin-left: auto; margin-right: auto; }
+  .app-page .profile-card { max-width: 980px; }
+  .app-page .prof-group { max-width: 980px; margin-left: auto; margin-right: auto; }
+  .app-page .prof-sec { max-width: 980px; margin-left: auto; margin-right: auto; }
+  .app-page .prof-logout { max-width: 980px; margin-left: auto; margin-right: auto; }
+}
+@media (min-width: 1200px) {
+  .app-page .qa-grid { grid-template-columns: repeat(8, 1fr); }
+}
+
 /* buy / wallet forms */
 .buy-head { display: flex; align-items: center; gap: 12px; padding: 20px 0 14px; }
 .back-btn {

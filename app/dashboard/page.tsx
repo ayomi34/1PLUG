@@ -1738,7 +1738,7 @@ export default function DashboardPage() {
           <>
             {buyHead("Transactions", hasHistoryFilters ? `${filteredTxs.length} of ${txs.length} record${txs.length === 1 ? "" : "s"}` : `${txs.length} record${txs.length === 1 ? "" : "s"}`)}
             {alerts}
-            <div style={{ display: "flex", gap: 9, marginBottom: 14, maxWidth: 820, marginLeft: "auto", marginRight: "auto" }}>
+            <div style={{ display: "flex", gap: 9, marginBottom: 14, maxWidth: 1200, marginLeft: "auto", marginRight: "auto" }}>
               <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
                 <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#7d99a5", display: "inline-flex" }}><IconSearch size={16} /></span>
                 <input className="input" style={{ paddingLeft: 42 }} placeholder="Search by service, reference or number…" value={historyQuery} onChange={(e) => setHistoryQuery(e.target.value)} />
@@ -1763,7 +1763,7 @@ export default function DashboardPage() {
                 )}
               </div>
             </div>
-            <div className="tx-list" style={{ maxWidth: 820 }}>
+            <div className="tx-list" style={{ maxWidth: 1200 }}>
               {filteredTxs.length === 0 ? (
                 <div className="empty">{txs.length === 0 ? "No transactions yet." : "No transactions found."}</div>
               ) : (
