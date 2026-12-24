@@ -38,7 +38,6 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   }, []);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [showResendConfirm, setShowResendConfirm] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [showNewPw, setShowNewPw] = useState(false);
@@ -70,7 +69,6 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     e.preventDefault();
     setError(null);
     setNotice(null);
-    setShowResendConfirm(false);
     if (isRegister) {
       if (password.length < 8) {
         setError("Password must be at least 8 characters.");
@@ -107,9 +105,10 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         });
         if (error) throw error;
         if (!data.session) {
-          // Email confirmation is ON in this Supabase project.
-          setNotice("Account created. Please check your email to confirm, then log in.");
-          setShowResendConfirm(true);
+          // Email confirmation is ON: go to the dedicated verification-code
+          // page instead of staying on the signup form.
+          try { sessionStorage.setItem("1plug_pending_email", email.trim()); } catch {}
+          router.replace(`/verify-email?email=${encodeURIComponent(email.trim())}`);
           setBusy(false);
           return;
         }
@@ -122,8 +121,8 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) {
           if (/not confirmed/i.test(error.message || "")) {
-            setShowResendConfirm(true);
-            setNotice("Your email isn't confirmed yet. Check your inbox for the confirmation link, then sign in. No email below? Resend it here.");
+            try { sessionStorage.setItem("1plug_pending_email", email.trim()); } catch {}
+            router.replace(`/verify-email?email=${encodeURIComponent(email.trim())}`);
             setBusy(false);
             return;
           }
@@ -235,31 +234,6 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       setNotice("Password reset email sent. Check your inbox and follow the link to set a new password.");
     } catch (err: any) {
       setError(err?.message || "Could not send the reset email. Please try again.");
-    }
-  }
-
-  async function resendConfirmation() {
-    setError(null);
-    setNotice(null);
-    const sb = supabaseBrowser();
-    if (!sb) {
-      setError("Accounts are not configured on this site yet.");
-      return;
-    }
-    if (!email.trim()) {
-      setError("Enter your email first.");
-      return;
-    }
-    try {
-      const { error } = await sb.auth.resend({
-        type: "signup",
-        email: email.trim(),
-        options: { emailRedirectTo: `${window.location.origin}/dashboard` },
-      });
-      if (error) throw error;
-      setNotice("Confirmation email resent. Check your inbox and follow the link to finish signing up.");
-    } catch (err: any) {
-      setError(err?.message || "Could not resend the confirmation email. Please try again.");
     }
   }
 
@@ -458,11 +432,6 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
               <button className="btn-auth" disabled={busy} type="submit">
                 {busy ? <><Spinner size={17} /> Please wait</> : <>{isRegister ? "Create Account" : "Sign In"} <IconArrowRight size={19} /></>}
               </button>
-              {showResendConfirm && (
-                <button type="button" className="btn-auth btn-bio" onClick={() => void resendConfirmation()}>
-                  Resend confirmation email
-                </button>
-              )}
             </form>
 
             {!isRegister && webAuthnOk && !isDesktop && (
