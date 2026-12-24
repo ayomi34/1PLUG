@@ -187,7 +187,7 @@ export default function Landing() {
             </a>
           </div>
           <div className="ep-card-media">
-            <img src="/landing/transfer-hands.jpg" alt="1PLUG app held in hands" />
+            <img src="/landing/transfer-hands-v2.jpg" alt="1PLUG app held in hands" />
           </div>
         </article>
         )}
@@ -195,7 +195,7 @@ export default function Landing() {
         {show("bills") && (
         <article className="ep-card ep-card-flip">
           <div className="ep-card-media">
-            <img src="/landing/bills-phone.jpg" alt="Phone with airtime, data, cable and electricity services" />
+            <img src="/landing/bills-phone-v2.jpg" alt="Phone with airtime, data, cable and electricity services" />
           </div>
           <div className="ep-card-copy">
             <span className="ep-kicker">Bills</span>
@@ -241,7 +241,7 @@ export default function Landing() {
         {show("pin") && (
         <article className="ep-card ep-card-flip">
           <div className="ep-card-media">
-            <img src="/landing/pin-phone.jpg" alt="Setting a 4-digit transaction PIN on 1PLUG" />
+            <img src="/landing/pin-phone-v2.jpg" alt="Setting a 4-digit transaction PIN on 1PLUG" />
           </div>
           <div className="ep-card-copy">
             <span className="ep-kicker">Transaction PIN</span>
@@ -303,7 +303,7 @@ export default function Landing() {
       <section className="ep-agentwrap">
         <article className="ep-card ep-card-flip">
           <div className="ep-card-media">
-            <img className="ep-agent-img" src="/landing/agent.jpg" alt="A 1PLUG agent processing payments on the go" />
+            <img className="ep-agent-img" src="/landing/agent-v2.jpg" alt="A 1PLUG agent processing payments on the go" />
           </div>
           <div className="ep-card-copy">
             <span className="ep-kicker">API Access</span>
@@ -328,7 +328,7 @@ export default function Landing() {
             </div>
           </div>
           <div className="ep-card-media">
-            <img className="ep-shield-img" src="/landing/shield.jpg" alt="Glossy dark shield with a bright green checkmark" />
+            <img className="ep-shield-img" src="/landing/shield-v2.jpg" alt="Glossy dark shield with a bright green checkmark" />
           </div>
         </article>
       </section>
