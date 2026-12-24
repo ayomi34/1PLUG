@@ -60,14 +60,29 @@ export async function creditWallet(
         balanceNaira = wallet ? Number(wallet.balance) : null;
       }
       const meta = authUser?.user_metadata || {};
-      await sendDepositEmail({
+      const sourceLabel = opts.depositSource || description;
+      const sent = await sendDepositEmail({
         to: email,
         name: String(meta.full_name || meta.name || ""),
         amountNaira,
         balanceNaira: balanceNaira != null && Number.isFinite(balanceNaira) ? balanceNaira : null,
         reference,
-        source: opts.depositSource || description,
+        source: sourceLabel,
       });
+      // Admin -> Email log (best effort; never affects the credit).
+      try {
+        await admin.from("deposit_email_log").insert({
+          user_id: userId,
+          email,
+          reference,
+          amount: amountNaira,
+          source: sourceLabel,
+          status: sent ? "sent" : "failed",
+          error: sent ? null : "SMTP send failed — see server logs",
+        });
+      } catch (e: any) {
+        console.error("[wallet] deposit_email_log insert failed:", e?.message || e);
+      }
     } catch (e: any) {
       console.error("[wallet] deposit receipt failed (credit already landed):", e?.message || e);
     }

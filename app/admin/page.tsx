@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Users, Receipt, Server, LifeBuoy, ShieldCheck,
   RefreshCw, Ban, Search, ChevronLeft, ChevronRight, Wallet, LogOut,
-  Menu, Bell, Globe, Zap, Tag, CreditCard, Network, BarChart3, Settings,
+  Menu, Bell, Globe, Zap, Tag, CreditCard, Network, BarChart3, Settings, Mail,
   ArrowLeftRight, AlertTriangle, ArrowDownCircle, Landmark, X,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase";
@@ -20,12 +20,13 @@ import {
   TransactionsSection, ServicesSection, GatewaysSection,
   WebsiteSection, SecuritySection, SettingsSection,
 } from "@/components/admin/functional-sections";
+import { EmailSection } from "@/components/admin/email-section";
 
 /* ------------------------------------------------------------------ page */
 
 const VALID_TABS: SectionId[] = [
   "dashboard", "users", "wallets", "transactions", "services", "pricing", "providers",
-  "gateways", "resellers", "reports", "notifications", "support", "website", "security", "settings",
+  "gateways", "resellers", "reports", "notifications", "support", "website", "security", "settings", "email",
 ];
 
 const PAGE_META: Record<SectionId, { title: string; sub: string }> = {
@@ -44,6 +45,7 @@ const PAGE_META: Record<SectionId, { title: string; sub: string }> = {
   website: { title: "Website Management", sub: "" },
   security: { title: "Security & Admins", sub: "" },
   settings: { title: "System Settings", sub: "" },
+  email: { title: "Email", sub: "Brevo SMTP, deposit receipts & templates" },
 };
 
 export default function AdminPage() {
@@ -175,6 +177,7 @@ export default function AdminPage() {
     { id: "website", label: "Website Management", icon: <Globe size={17} /> },
     { id: "security", label: "Security & Admins", icon: <ShieldCheck size={17} /> },
     { id: "settings", label: "System Settings", icon: <Settings size={17} /> },
+    { id: "email", label: "Email", icon: <Mail size={17} /> },
   ];
 
   const navItem = (item: { id: SectionId; label: string; icon: React.ReactNode; badge?: number }) => (
@@ -284,6 +287,7 @@ export default function AdminPage() {
           {tab === "website" && <WebsiteSection {...secProps} />}
           {tab === "security" && <SecuritySection {...secProps} />}
           {tab === "settings" && <SettingsSection {...secProps} />}
+          {tab === "email" && <EmailSection {...secProps} />}
         </main>
       </div>
     </div>
@@ -513,6 +517,22 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
     }
   }
 
+  async function sendUserEmail(action: "send_recovery" | "resend_confirmation") {
+    if (!selectedId) return;
+    setBusy(true);
+    try {
+      const r = await api(`/api/admin/users/${selectedId}`, {
+        method: "POST",
+        body: JSON.stringify({ action }),
+      });
+      notify(action === "send_recovery" ? `Password reset email sent to ${r.email}` : `Confirmation email resent to ${r.email}`);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function toggleBan(banned: boolean) {
     if (!selectedId) return;
     if (!window.confirm(banned ? "Ban this user? They will be signed out everywhere." : "Unban this user?"))
@@ -605,6 +625,10 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
                 <dd>{detail.auth?.email || detail.profile?.email || "—"}</dd>
                 <dt>Account ID</dt>
                 <dd style={{ fontFamily: "monospace" }}>{detail.profile?.user_code || "—"}</dd>
+                <dt>Referred by</dt>
+                <dd>{detail.referredBy ? <>{detail.referredBy.full_name || detail.referredBy.email} <span className="muted">(ID {detail.referredBy.user_code || "—"})</span></> : <span className="muted">None</span>}</dd>
+                <dt>Referrals</dt>
+                <dd>{detail.referralCount ?? 0} user{(detail.referralCount ?? 0) === 1 ? "" : "s"}</dd>
                 <dt>Name</dt>
                 <dd>{detail.profile?.full_name || "—"}</dd>
                 <dt>Phone</dt>
@@ -636,6 +660,12 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
               <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>Recorded in user history. You can’t adjust your own wallet.</p>
 
               <div className="adm-actions" style={{ marginTop: 6 }}>
+                <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => sendUserEmail("send_recovery")}>
+                  <Mail size={13} /> Send password reset email
+                </button>
+                <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => sendUserEmail("resend_confirmation")}>
+                  <Mail size={13} /> Resend confirmation email
+                </button>
                 {isBanned ? (
                   <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => toggleBan(false)}>Unban user</button>
                 ) : (

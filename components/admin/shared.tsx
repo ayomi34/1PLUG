@@ -18,7 +18,8 @@ export type SectionId =
   | "support"
   | "website"
   | "security"
-  | "settings";
+  | "settings"
+  | "email";
 
 export interface SectionProps {
   notify: (m: string) => void;

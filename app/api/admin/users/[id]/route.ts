@@ -36,6 +36,25 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
   const authUser: any = authRes && !("error" in authRes && authRes.error) ? (authRes as any).data?.user : null;
 
+  // Referral context: who referred this user (+ their Account ID) and how
+  // many users this account has referred.
+  let referredBy: any = null;
+  let referralCount = 0;
+  const referredById = (profRes.data as any)?.referred_by || null;
+  if (referredById) {
+    const { data: refProf } = await admin
+      .from("profiles")
+      .select("id,full_name,email,user_code")
+      .eq("id", referredById)
+      .maybeSingle();
+    referredBy = refProf || null;
+  }
+  const { count: refCount } = await admin
+    .from("profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("referred_by", id);
+  referralCount = refCount || 0;
+
   return NextResponse.json({
     profile: profRes.data || null,
     wallet: walletRes.data || { user_id: id, balance: 0 },
@@ -50,6 +69,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     kyc: kycRes.data || null,
     palmpay: palmpayRes.data || null,
     transactions: txRes.data || [],
+    referredBy,
+    referralCount,
   });
 }
 
@@ -116,6 +137,42 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     await writeAudit(auth.email, auth.role, action === "ban" ? "user.ban" : "user.unban", id, {});
     return NextResponse.json({ ok: true, banned: action === "ban" });
+  }
+
+  if (action === "send_recovery" || action === "resend_confirmation") {
+    if (!["super_admin", "admin", "support"].includes(auth.role)) {
+      return NextResponse.json({ error: "Insufficient permissions for email actions" }, { status: 403 });
+    }
+    const { data: prof } = await admin.from("profiles").select("email").eq("id", id).maybeSingle();
+    let email = String((prof as any)?.email || "");
+    if (!email) {
+      const { data: u } = await admin.auth.admin.getUserById(id).catch(() => ({ data: null } as any));
+      email = String(u?.user?.email || "");
+    }
+    if (!email) return NextResponse.json({ error: "User has no email address on file" }, { status: 422 });
+
+    const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, "");
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+    const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://1plug.vercel.app").replace(/\/$/, "");
+    const isRecovery = action === "send_recovery";
+    const res = await fetch(`${supabaseUrl}/auth/v1/${isRecovery ? "recover" : "resend"}`, {
+      method: "POST",
+      headers: { apikey: anonKey, "Content-Type": "application/json" },
+      body: JSON.stringify(isRecovery ? { email, redirect_to: `${site}/reset-password` } : { type: "signup", email }),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      let msg = "Email send failed";
+      if (res) {
+        const t = await res.text().catch(() => "");
+        if (res.status === 429) msg = "Supabase email rate limit reached — wait a minute and retry";
+        else {
+          try { msg = JSON.parse(t)?.message || msg; } catch { /* keep default */ }
+        }
+      }
+      return NextResponse.json({ error: msg }, { status: 502 });
+    }
+    await writeAudit(auth.email, auth.role, isRecovery ? "user.send_recovery_email" : "user.resend_confirmation_email", id, { email });
+    return NextResponse.json({ ok: true, email });
   }
 
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });

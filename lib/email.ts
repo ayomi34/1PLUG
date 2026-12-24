@@ -197,3 +197,79 @@ ${balance ? detailLine("New Wallet Balance", esc(balance)) : ""}
     return false;
   }
 }
+
+export interface EmailTransportStatus {
+  configured: boolean;
+  ok: boolean;
+  error?: string;
+  from: string;
+  host: string;
+}
+
+/** Brevo SMTP health check for Admin -> Email (never throws). */
+export async function verifyEmailTransport(): Promise<EmailTransportStatus> {
+  const base: EmailTransportStatus = {
+    configured: !!(process.env.BREVO_SMTP_HOST && process.env.BREVO_SMTP_USER && process.env.BREVO_SMTP_PASS),
+    ok: false,
+    from: fromAddress(),
+    host: process.env.BREVO_SMTP_HOST || "",
+  };
+  const tx = getTransporter();
+  if (!tx) return { ...base, error: "Brevo SMTP env vars are not configured (BREVO_SMTP_HOST/USER/PASS)." };
+  try {
+    await tx.verify();
+    return { ...base, ok: true };
+  } catch (e: any) {
+    return { ...base, error: String(e?.message || e).slice(0, 300) };
+  }
+}
+
+/** Branded test email for Admin -> Email ("Send test email"). */
+export async function sendTestEmail(to: string): Promise<boolean> {
+  const addr = (to || "").trim();
+  if (!addr.includes("@")) return false;
+  const tx = getTransporter();
+  if (!tx) return false;
+  const SITE = siteUrl();
+  const when = new Intl.DateTimeFormat("en-NG", {
+    timeZone: "Africa/Lagos", day: "numeric", month: "short", year: "numeric",
+    hour: "numeric", minute: "2-digit",
+  }).format(new Date());
+  const html = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background:#edf2ef;font-family:Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#edf2ef;">
+<tr><td align="center" style="padding:28px 10px 34px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;">
+<tr><td style="background:#d9f0e2;padding:20px 26px;">
+<img src="${SITE}/branding/logo-green.png" width="150" alt="1PLUG" style="display:block;border:0;outline:none;">
+</td></tr>
+<tr><td align="center" style="padding:38px 42px 36px;">
+<img src="${SITE}/email/icon-check.png" width="72" height="72" alt="" style="display:block;border:0;outline:none;">
+<h1 style="margin:20px 0 12px;font-size:25px;font-weight:600;color:#10241a;">Email test successful</h1>
+<p style="margin:0;font-size:14.5px;line-height:1.65;color:#435359;">Your 1PLUG email settings are working.<br>Sent ${when} (Africa/Lagos).</p>
+</td></tr>
+<tr><td align="center" style="background:#0a3524;padding:30px 24px 28px;">
+<img src="${SITE}/branding/logo-email-white-v2.png" width="142" alt="1PLUG" style="display:block;border:0;outline:none;margin:0 auto;">
+<p style="margin:14px 0 0;font-size:11.5px;line-height:1.6;color:#7fa08d;">Airtime, Data &amp; Bill Payments &mdash; delivered in seconds.<br>&copy; 2026 1PLUG. All rights reserved.</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+  try {
+    const info = await tx.sendMail({
+      from: fromAddress(), to: addr,
+      subject: "1PLUG email test — your settings are working",
+      text: `Email test successful. Your 1PLUG email settings are working. Sent ${when} (Africa/Lagos).`,
+      html,
+    });
+    console.log(`[email] test email sent to ${addr} messageId=${info.messageId}`);
+    return true;
+  } catch (e: any) {
+    console.error(`[email] test email failed for ${addr}:`, e?.message || e);
+    return false;
+  }
+}
+
