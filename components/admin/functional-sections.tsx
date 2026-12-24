@@ -883,6 +883,47 @@ const ROLE_LABELS: Record<string, string> = {
   super_admin: "Super Admin", admin: "Admin", finance: "Finance", support: "Support",
 };
 
+
+function BlockedSignupsCard() {
+  const [data, setData] = useState<any>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    api("/api/admin/blocked-signups").then(setData).catch((e) => setErr(e?.message || "Failed to load"));
+  }, []);
+  return (
+    <div className="adm-card" style={{ marginBottom: 16 }}>
+      <h3 className="adm-card-h">Blocked temp-email signups</h3>
+      <p className="adm-card-note">
+        Disposable addresses blocked when someone tried to sign up in the app. Total: <b>{data ? data.total : "…"}</b> · Last 24h: <b>{data ? data.last24h : "…"}</b>
+        {data && (data.topDomains || []).length > 0 && (
+          <> · Top domains: {(data.topDomains || []).map((d: any) => `${d.domain} (${d.count})`).join(", ")}</>
+        )}
+      </p>
+      <p className="adm-card-note">Direct API attacks are also blocked by the database trigger; those can't be logged here (the block rolls back the transaction).</p>
+      {err ? (
+        <p className="adm-card-note" style={{ color: "#b42318" }}>{err}</p>
+      ) : (
+        <div className="adm-tablewrap adm-scroll">
+          <table className="adm-table adm-table-compact">
+            <thead><tr><th>Time</th><th>Email</th><th>Domain</th><th>Source</th></tr></thead>
+            <tbody>
+              {(!data || (data.attempts || []).length === 0) && <EmptyRow colSpan={4}>{data ? "No blocked signups recorded yet" : "Loading…"}</EmptyRow>}
+              {(data?.attempts || []).map((a: any) => (
+                <tr key={a.id}>
+                  <td>{fmtDate(a.created_at)}</td>
+                  <td className="mono">{a.email}</td>
+                  <td>{a.domain}</td>
+                  <td>{a.source}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SecuritySection({ notify, fail }: SectionProps) {
   const [data, setData] = useState<any>(null);
   const [settings, setSettings] = useState<any>(null);
@@ -1213,6 +1254,8 @@ export function SecuritySection({ notify, fail }: SectionProps) {
           <p className="adm-card-note" style={{ marginTop: 8 }}>Only a Super Admin can change this.</p>
         )}
       </div>
+
+      <BlockedSignupsCard />
 
       <div className="adm-card">
         <h3 className="adm-card-h">Activity log</h3>

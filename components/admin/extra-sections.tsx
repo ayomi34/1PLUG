@@ -431,6 +431,8 @@ export function NotificationsSection({ fail, go }: SectionProps) {
     alerts.push({ tone: "warn", title: `${counts.kycPending} KYC application(s) waiting`, body: "Users waiting for verification.", action: "Review KYC queue", tab: "users", opts: { kyc: true } });
   if (counts.ticketsOpen > 0)
     alerts.push({ tone: "warn", title: `${counts.ticketsOpen} open support ticket(s)`, body: "Customers are waiting for a reply.", action: "Open support inbox", tab: "support" });
+  if ((s.emailReceiptsFailed24h || 0) > 0)
+    alerts.push({ tone: "bad", title: `${s.emailReceiptsFailed24h} deposit receipt email(s) failed (24h)`, body: "Users didn't get their deposit receipt. Check the Brevo SMTP status and resend from Admin → Email.", action: "Open Email", tab: "email" });
   if (s.mzTopupPendingCount > 0)
     alerts.push({ tone: "warn", title: `${s.mzTopupPendingCount} MZ top-up(s) queued`, body: `${formatNgn(s.mzTopupPendingAmountNgn)} waiting to move from Paystack to MZ.`, action: "Process top-ups", tab: "providers" });
   if (!p.paystackLive)

@@ -22,6 +22,7 @@ export async function GET(req: Request) {
   dayStart.setHours(0, 0, 0, 0);
   const dayIso = dayStart.toISOString();
   const stuckCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const emailFailCutoff = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
 
   const countTx = async (apply: (q: any) => any) => {
     const { count } = await apply(
@@ -41,6 +42,7 @@ export async function GET(req: Request) {
     mzBal,
     mzLow,
     psBalance,
+    emailFailRes,
   ] = await Promise.all([
     admin.from("wallets").select("balance"),
     countTx((q) => q.gte("created_at", dayIso)),
@@ -56,6 +58,11 @@ export async function GET(req: Request) {
     mzBalance().catch(() => null),
     mzIsLowBalance().catch(() => false),
     paystackLive() ? paystackBalance().catch(() => null) : Promise.resolve(null),
+    admin
+      .from("deposit_email_log")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "failed")
+      .gte("created_at", emailFailCutoff),
   ]);
 
   const [
@@ -109,6 +116,7 @@ export async function GET(req: Request) {
       stuckPending: stuckPending,
       mzTopupPendingCount: (pendTopups.data || []).length,
       mzTopupPendingAmountNgn: pendingTopupAmount,
+      emailReceiptsFailed24h: emailFailRes.count || 0,
     },
     providers: {
       vtpassLive: vtpassConfig().live,

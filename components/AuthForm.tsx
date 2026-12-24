@@ -84,6 +84,15 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         return;
       }
       if (isDisposableEmail(email)) {
+        // Report the blocked attempt for Admin -> Security visibility.
+        try {
+          fetch("/api/signup-attempt", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email }),
+            keepalive: true,
+          }).catch(() => {});
+        } catch { /* beacon is best-effort */ }
         setError("Temporary email addresses aren't allowed. Please use a real email address (e.g. Gmail, Yahoo or Outlook).");
         return;
       }

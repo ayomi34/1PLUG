@@ -273,3 +273,58 @@ export async function sendTestEmail(to: string): Promise<boolean> {
   }
 }
 
+export interface CustomEmailParams {
+  to: string;
+  subject: string;
+  /** Plain-text message body (paragraphs separated by blank lines). */
+  message: string;
+}
+
+/** Admin-composed email (Admin -> Email -> Send email), branded 1PLUG style. */
+export async function sendCustomEmail(p: CustomEmailParams): Promise<boolean> {
+  const to = (p.to || "").trim();
+  if (!to.includes("@")) return false;
+  const tx = getTransporter();
+  if (!tx) return false;
+  const SITE = siteUrl();
+  const subject = (p.subject || "").replace(/[\r\n]+/g, " ").trim().slice(0, 150) || "A message from 1PLUG";
+  const paras = (p.message || "").split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
+  const bodyHtml = paras
+    .map((para) => `<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#435359;">${esc(para).replaceAll("\n", "<br>")}</p>`)
+    .join("");
+  const html = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background:#edf2ef;font-family:Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#edf2ef;">
+<tr><td align="center" style="padding:28px 10px 34px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;">
+<tr><td style="background:#d9f0e2;padding:20px 26px;">
+<img src="${SITE}/branding/logo-green.png" width="150" alt="1PLUG" style="display:block;border:0;outline:none;">
+</td></tr>
+<tr><td style="padding:38px 42px 30px;">
+<img src="${SITE}/email/icon-mail.png" width="72" height="72" alt="" style="display:block;border:0;outline:none;margin:0 auto;">
+<h1 style="margin:20px 0 18px;font-size:24px;line-height:1.3;font-weight:600;color:#10241a;text-align:center;">${esc(subject)}</h1>
+<div>${bodyHtml}</div>
+</td></tr>
+<tr><td align="center" style="background:#0a3524;padding:30px 24px 28px;">
+<img src="${SITE}/branding/logo-email-white-v2.png" width="142" alt="1PLUG" style="display:block;border:0;outline:none;margin:0 auto;">
+<p style="margin:14px 0 0;font-size:11.5px;line-height:1.6;color:#7fa08d;">Airtime, Data &amp; Bill Payments &mdash; delivered in seconds.<br>&copy; 2026 1PLUG. All rights reserved.</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+  try {
+    const info = await tx.sendMail({
+      from: fromAddress(), to, subject,
+      text: `${(p.message || "").trim()}\n\n— 1PLUG`,
+      html,
+    });
+    console.log(`[email] custom admin email sent to ${to} (${subject}) messageId=${info.messageId}`);
+    return true;
+  } catch (e: any) {
+    console.error(`[email] custom admin email failed for ${to}:`, e?.message || e);
+    return false;
+  }
+}

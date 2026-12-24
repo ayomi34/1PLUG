@@ -56,7 +56,7 @@ export default function AdminPage() {
   const [usersSub, setUsersSub] = useState<"list" | "kyc">("list");
   const [focusUserId, setFocusUserId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [badges, setBadges] = useState({ kycPending: 0, ticketsOpen: 0, stuckPending: 0 });
+  const [badges, setBadges] = useState({ kycPending: 0, ticketsOpen: 0, stuckPending: 0, emailFailed24h: 0 });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -118,6 +118,7 @@ export default function AdminPage() {
           kycPending: Number(r.stats?.kycPending || 0),
           ticketsOpen: Number(r.stats?.ticketsOpen || 0),
           stuckPending: Number(r.stats?.stuckPending || 0),
+          emailFailed24h: Number(r.stats?.emailReceiptsFailed24h || 0),
         });
       })
       .catch(() => {});
@@ -157,7 +158,7 @@ export default function AdminPage() {
   }
 
   const secProps: SectionProps = { notify, fail, go };
-  const alertTotal = badges.kycPending + badges.ticketsOpen + badges.stuckPending;
+  const alertTotal = badges.kycPending + badges.ticketsOpen + badges.stuckPending + badges.emailFailed24h;
 
   const navMain: { id: SectionId; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={17} /> },
@@ -177,7 +178,7 @@ export default function AdminPage() {
     { id: "website", label: "Website Management", icon: <Globe size={17} /> },
     { id: "security", label: "Security & Admins", icon: <ShieldCheck size={17} /> },
     { id: "settings", label: "System Settings", icon: <Settings size={17} /> },
-    { id: "email", label: "Email", icon: <Mail size={17} /> },
+    { id: "email", label: "Email", icon: <Mail size={17} />, badge: badges.emailFailed24h || undefined },
   ];
 
   const navItem = (item: { id: SectionId; label: string; icon: React.ReactNode; badge?: number }) => (

@@ -17,6 +17,178 @@ const TEMPLATES: Array<{ name: string; subject: string; note: string }> = [
   { name: "Email changed", subject: "Your 1PLUG email address was changed", note: "Security notice" },
 ];
 
+
+function ComposerCard({ notify, fail }: { notify: SectionProps["notify"]; fail: SectionProps["fail"] }) {
+  const [to, setTo] = useState("");
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState("");
+
+  async function send() {
+    const dest = to.trim();
+    if (!dest.includes("@")) return fail(new Error("Enter a valid recipient email"));
+    if (!subject.trim()) return fail(new Error("Enter a subject"));
+    if (!message.trim()) return fail(new Error("Write a message first"));
+    setBusy(true);
+    setSent("");
+    try {
+      const r = await api("/api/admin/email", {
+        method: "POST",
+        body: JSON.stringify({ action: "send_custom", to: dest, subject: subject.trim(), message: message.trim() }),
+      });
+      const text = `Custom email sent to ${r.to} via ${r.fromName || "1PLUG"}`;
+      setSent(text);
+      notify("Email sent");
+      setTo("");
+      setSubject("");
+      setMessage("");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="adm-card">
+      <h2><Send size={16} style={{ verticalAlign: -2 }} /> Send custom email</h2>
+      <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
+        Send a branded email from the panel (announcements, follow-ups). It goes through your Brevo SMTP sender instantly and every send is recorded in the activity log.
+      </p>
+      {sent && <p style={{ fontSize: 12 }}>{sent}</p>}
+      <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
+        <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
+          Recipient email
+          <input className="input" type="email" placeholder="user@example.com" value={to} onChange={(e) => setTo(e.target.value)} />
+        </label>
+        <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
+          Subject
+          <input className="input" type="text" placeholder="e.g. Your 1PLUG update" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={150} />
+        </label>
+        <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
+          Message — blank lines start a new paragraph, so you don't need any HTML
+          <textarea className="input" rows={6} placeholder={"Hello,\n\nWrite your message here."} value={message} onChange={(e) => setMessage(e.target.value)} />
+        </label>
+        <div>
+          <button type="button" className="btn adm-btn-sm" disabled={busy || !to.trim() || !subject.trim() || !message.trim()} onClick={send}>
+            {busy ? <Spinner size={14} /> : <Send size={14} />} Send email
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type LiveTpl = { key: string; name: string; subject: string; content: string };
+
+function TemplatesEditorCard({ notify, fail }: { notify: SectionProps["notify"]; fail: SectionProps["fail"] }) {
+  const [state, setState] = useState<"loading" | "off" | "err" | "on">("loading");
+  const [err, setErr] = useState("");
+  const [templates, setTemplates] = useState<LiveTpl[]>([]);
+  const [active, setActive] = useState<string>("");
+  const [draftSubject, setDraftSubject] = useState("");
+  const [draftContent, setDraftContent] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState("");
+
+  function select(t: LiveTpl) {
+    setActive(t.key);
+    setDraftSubject(t.subject);
+    setDraftContent(t.content);
+    setSaved("");
+  }
+
+  useEffect(() => {
+    let alive = true;
+    api("/api/admin/email-templates")
+      .then((r) => {
+        if (!alive) return;
+        if (!r.enabled) setState("off");
+        else if (r.error) { setState("err"); setErr(r.error); }
+        else {
+          setState("on");
+          const list: LiveTpl[] = r.templates || [];
+          setTemplates(list);
+          if (list[0]) select(list[0]);
+        }
+      })
+      .catch((e) => { if (alive) { setState("err"); setErr(e?.message || "Failed to load templates"); } });
+    return () => { alive = false; };
+  }, []);
+
+  const current = templates.find((t) => t.key === active);
+  const dirty = !!current && (current.subject !== draftSubject || current.content !== draftContent);
+
+  async function save() {
+    setBusy(true);
+    setSaved("");
+    try {
+      await api("/api/admin/email-templates", {
+        method: "POST",
+        body: JSON.stringify({ key: active, subject: draftSubject, content: draftContent }),
+      });
+      setTemplates((ts) => ts.map((t) => (t.key === active ? { ...t, subject: draftSubject, content: draftContent } : t)));
+      const text = `${current?.name || active} template updated — live now (fully applied within ~2 min).`;
+      setSaved(text);
+      notify("Template saved");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="adm-card">
+      <h2>Email templates — live editor</h2>
+      {state === "off" && (
+        <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
+          The live editor is off. Add <span style={{ fontFamily: "monospace" }}>SUPABASE_MANAGEMENT_TOKEN</span> to the server
+          environment (Vercel) and redeploy — then all 8 templates can be edited right here. Super Admin only.
+        </p>
+      )}
+      {state === "loading" && <p className="muted" style={{ fontSize: 12 }}>Loading live templates…</p>}
+      {state === "err" && <p style={{ fontSize: 12, color: "#b42318" }}>{err}</p>}
+      {state === "on" && (
+        <>
+          <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
+            Editing here updates the 8 Supabase Auth templates live, and every change is recorded in the activity log.
+            Changes take up to ~2 minutes to apply to new emails.
+          </p>
+          {saved && <p style={{ fontSize: 12 }}>{saved}</p>}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "10px 0" }}>
+            {templates.map((t) => (
+              <button key={t.key} type="button" className={t.key === active ? "btn adm-btn-sm" : "btn ghost adm-btn-sm"} onClick={() => select(t)}>
+                {t.name}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: "grid", gap: 10 }}>
+            <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
+              Subject
+              <input className="input" type="text" value={draftSubject} onChange={(e) => setDraftSubject(e.target.value)} />
+            </label>
+            <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
+              HTML content — supports {"{{ .ConfirmationURL }}"}, {"{{ .Token }}"}, {"{{ .SiteURL }}"}
+              <textarea className="input" rows={14} value={draftContent} onChange={(e) => setDraftContent(e.target.value)} style={{ fontFamily: "monospace", fontSize: 11, lineHeight: 1.5 }} />
+            </label>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <button type="button" className="btn adm-btn-sm" disabled={busy || !dirty} onClick={save}>
+                {busy ? <Spinner size={14} /> : <Send size={14} />} Save template
+              </button>
+              <button type="button" className="btn ghost adm-btn-sm" disabled={!dirty || busy} onClick={() => current && select(current)}>
+                Discard changes
+              </button>
+              {dirty && <span className="muted" style={{ fontSize: 11 }}>Unsaved changes</span>}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function EmailSection({ notify, fail }: SectionProps) {
   const [status, setStatus] = useState<any>(null);
   const [logs, setLogs] = useState<any[]>([]);
@@ -122,6 +294,8 @@ export function EmailSection({ notify, fail }: SectionProps) {
         </p>
       </div>
 
+      <ComposerCard notify={notify} fail={fail} />
+
       <div className="adm-card">
         <h2>Deposit receipts</h2>
         <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
@@ -183,6 +357,8 @@ export function EmailSection({ notify, fail }: SectionProps) {
           </table>
         </div>
       </div>
+
+      <TemplatesEditorCard notify={notify} fail={fail} />
     </>
   );
 }
