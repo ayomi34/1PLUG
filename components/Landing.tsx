@@ -241,7 +241,7 @@ export default function Landing() {
         {show("pin") && (
         <article className="ep-card ep-card-flip">
           <div className="ep-card-media">
-            <img src="/landing/transfer-hands-v2.jpg" alt="1PLUG app home screen held in hands" />
+            <img src="/landing/pin-illustration.jpg" alt="Illustration of entering a transaction PIN on 1PLUG" />
           </div>
           <div className="ep-card-copy">
             <span className="ep-kicker">Transaction PIN</span>
