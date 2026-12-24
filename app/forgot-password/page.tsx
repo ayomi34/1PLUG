@@ -47,6 +47,7 @@ export default function ForgotPasswordPage() {
         redirectTo: `${window.location.origin}/login`,
       });
       if (error) throw error;
+      try { sessionStorage.setItem("1plug_reset_email", email.trim()); } catch {}
       setSentTo(email.trim());
     } catch (err: any) {
       setError(/rate|security|wait|second/i.test(err?.message || "")
@@ -76,10 +77,12 @@ export default function ForgotPasswordPage() {
               <MailIcon />
               <span>{sentTo}</span>
             </div>
-            <button type="button" className="verify-btn" onClick={() => router.replace("/login")}>
-              Back to sign in <IconArrowRight size={18} />
+            <button type="button" className="verify-btn" onClick={() => router.replace(`/reset-password?email=${encodeURIComponent(sentTo)}`)}>
+              Enter reset code <IconArrowRight size={18} />
             </button>
             <p className="verify-back">
+              <a href="/login">Back to sign in</a>
+              {" · "}
               <button type="button" className="verify-resend-btn" onClick={() => { setSentTo(null); setError(null); }}>
                 Use a different email
               </button>
