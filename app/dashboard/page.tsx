@@ -1954,11 +1954,8 @@ export default function DashboardPage() {
             {buyHead("Betting", "Fund your betting wallet")}
             {alerts}
             <div className="tpl-card">
-              <form onSubmit={(e) => { e.preventDefault(); flashNotice("Betting wallet funding is coming soon on 1PLUG — we're adding a provider shortly."); }}>
+              <form onSubmit={(e) => { e.preventDefault(); flashError("Betting funding is unavailable right now. Please try again later."); }}>
                 <h3 className="tpl-card-title" style={{ marginBottom: 14 }}>Fund Betting Wallet</h3>
-                <div style={{ background: "#fdf3e3", color: "#92400e", borderRadius: 12, padding: "10px 12px", fontSize: ".85rem", marginBottom: 16, lineHeight: 1.45 }}>
-                  Betting wallet funding is <strong>coming soon</strong> on 1PLUG — we're adding a provider shortly.
-                </div>
                 <div className="field">
                   <label>Platform</label>
                   <div className="prov-row">
@@ -1985,7 +1982,7 @@ export default function DashboardPage() {
                   ))}
                 </div>
                 <div className="summary-row total"><span>Amount</span><span>{betAmount && Number(betAmount) > 0 ? formatNgn(Number(betAmount)) : "—"}</span></div>
-                <button className="btn block" style={{ marginTop: 12 }}>Fund Wallet · Coming Soon</button>
+                <button className="btn block" style={{ marginTop: 12 }}>Fund Wallet</button>
               </form>
             </div>
           </>
@@ -2006,17 +2003,15 @@ export default function DashboardPage() {
                 <div className="qa-icon" style={{ background: "#0e7490" }}><IconShield size={22} /></div>
                 <span>ID Verify</span>
               </button>
-              <button type="button" className="qa-tile svc-soon" onClick={() => goView("betting")}>
+              <button type="button" className="qa-tile" onClick={() => goView("betting")}>
                 <div className="qa-icon" style={{ background: "#db2777" }}><IconGift size={22} /></div>
                 <span>Betting</span>
-                <em className="svc-soon-pill">Coming soon</em>
               </button>
               <button type="button" className="qa-tile" onClick={copyInvite}>
                 <div className="qa-icon" style={{ background: "#f59e0b" }}><IconCopy size={22} /></div>
                 <span>Refer & Earn</span>
               </button>
             </div>
-            <p className="small muted" style={{ textAlign: "center", marginTop: 10 }}>Betting wallet funding is coming soon — more services are on the way.</p>
           </>
         )}
 

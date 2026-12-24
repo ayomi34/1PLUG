@@ -1184,5 +1184,3 @@ img, svg, video { max-width: 100%; }
 
 /* All Services page */
 .svc-grid { margin-top: 4px; }
-.svc-soon { position: relative; }
-.svc-soon-pill { position: absolute; top: 8px; right: 8px; background: #fdf3e3; color: #b45309; font-size: .62rem; font-style: normal; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
