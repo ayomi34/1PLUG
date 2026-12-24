@@ -59,7 +59,7 @@ const newRef = (cat: string) =>
 
 const CAT_COLOR: Record<string, string> = {
   airtime: "#a183e0", data: "#2f9df4", cable: "#ff5c7a",
-  electricity: "#ffa902", exam: "#12b981", wallet: "#14b8a6",
+  electricity: "#ffa902", exam: "#12b981", wallet: "#14b8a6", payme: "#0e9f6e",
 };
 type PlanTab = "hot" | "sme" | "night" | "daily" | "weekly" | "monthly";
 const PLAN_TABS: { id: PlanTab; label: string }[] = [
@@ -77,6 +77,7 @@ const catIcon = (cat: string, size = 19) => {
     case "cable": return <IconTv size={size} />;
     case "electricity": return <IconBolt size={size} />;
     case "exam": return <IconCap size={size} />;
+    case "payme": return <IconScanQr size={size} />;
     default: return <IconWallet size={size} />;
   }
 };
@@ -172,6 +173,7 @@ export default function DashboardPage() {
   // QR scanner (header scan button): live camera via BarcodeDetector with
   // image-upload + paste fallbacks; results route to copy/link/airtime.
   const [showScan, setShowScan] = useState(false);
+  const [scanMode, setScanMode] = useState<"scan" | "mine">("scan");
   const [scanNonce, setScanNonce] = useState(0);
   const [scanText, setScanText] = useState("");
   const [scanResult, setScanResult] = useState("");
@@ -193,7 +195,7 @@ export default function DashboardPage() {
     stopScan();
   }, [stopScan]);
   useEffect(() => {
-    if (!showScan) return;
+    if (!showScan || scanMode !== "scan") return;
     let cancelled = false;
     (async () => {
       const BD = (window as any).BarcodeDetector;
@@ -222,7 +224,7 @@ export default function DashboardPage() {
       }
     })();
     return () => { cancelled = true; stopScan(); };
-  }, [showScan, scanNonce, handleScanValue, stopScan]);
+  }, [showScan, scanNonce, scanMode, handleScanValue, stopScan]);
   async function scanImageFile(file: File) {
     setScanError(null);
     const BD = (window as any).BarcodeDetector;
@@ -238,11 +240,95 @@ export default function DashboardPage() {
       setScanError("Couldn't read that image — try a clearer photo.");
     }
   }
+  async function openPayMeForm(code: string) {
+    setPayCode(code);
+    setPayeeName("");
+    setPayError(null);
+    setPayDone(null);
+    setPayAmount("");
+    setPayPin("");
+    try {
+      const r = await fetch(`/api/public/payee?code=${encodeURIComponent(code)}`);
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) setPayeeName(d.name || "");
+      else setPayError(d.error || "We couldn't find a 1PLUG user with that code.");
+    } catch {
+      setPayError("Couldn't verify that code. Check your connection and try again.");
+    }
+  }
+  async function submitPayMe() {
+    const amount = Math.round(Number(payAmount) * 100) / 100;
+    if (!payCode) return;
+    if (!Number.isFinite(amount) || amount < 50) { setPayError("Enter an amount of ₦50 or more."); return; }
+    if (!/^\d{4}$/.test(payPin)) { setPayError("Enter your 4-digit transaction PIN."); return; }
+    setPayBusy(true); setPayError(null);
+    try {
+      const sb = supabaseBrowser();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (sb) {
+        const { data: sess } = await sb.auth.getSession();
+        if (sess.session?.access_token) headers.Authorization = `Bearer ${sess.session.access_token}`;
+      }
+      const res = await fetch("/api/payme/transfer", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          code: payCode,
+          amount,
+          pin: payPin,
+          reference: `PLUG-PAYME-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || "Payment failed. Please try again.");
+      setPayDone(`Sent ${formatNgn(amount)} to ${data.payee?.name || payeeName || payCode}`);
+      setPayPin("");
+      void refresh();
+    } catch (e: any) {
+      setPayError(e?.message || "Payment failed. Please try again.");
+    } finally {
+      setPayBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (!showScan || scanMode !== "mine") return;
+    const code = userId ? (userId.replace(/\D/g, "") + "00000000").slice(0, 8) : "";
+    if (!code) return;
+    let alive = true;
+    (async () => {
+      try {
+        const mod: any = await import("qrcode");
+        const qr = mod?.default?.toDataURL ? mod.default : mod;
+        const dataUrl = await qr.toDataURL(`${window.location.origin}/pay/${code}`, {
+          width: 560,
+          margin: 2,
+          color: { dark: "#0a3524", light: "#ffffff" },
+        });
+        if (alive) setMyQr(dataUrl);
+      } catch {
+        if (alive) setMyQr("");
+      }
+    })();
+    return () => { alive = false; };
+  }, [showScan, scanMode, userId]);
+
   const scanTrimmed = scanResult.trim();
   const scanUrl = /^https?:\/\//i.test(scanTrimmed) ? scanTrimmed : "";
   const scanRefCode = scanTrimmed.match(/ref=([A-Za-z0-9]{4,})/i)?.[1] || (/^\d{8}$/.test(scanTrimmed) ? scanTrimmed : "");
   const scanPhoneDigits = scanTrimmed.replace(/[\s-]/g, "");
   const scanIsPhone = /^(?:\+234|234|0)[789][01]\d{8}$/.test(scanPhoneDigits);
+  const scanPayCode = scanTrimmed.match(/\/pay\/(\d{8})/i)?.[1] || scanRefCode || "";
+  // PayMe: the scanner's second purpose — pay a 1PLUG user by code/QR, and
+  // show my own PayMe QR for others to pay me. (scanMode state is declared
+  // with the other scanner state above the camera effect.)
+  const [myQr, setMyQr] = useState("");
+  const [payCode, setPayCode] = useState("");
+  const [payeeName, setPayeeName] = useState("");
+  const [payAmount, setPayAmount] = useState("");
+  const [payPin, setPayPin] = useState("");
+  const [payBusy, setPayBusy] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+  const [payDone, setPayDone] = useState<string | null>(null);
   const [userPhone, setUserPhone] = useState("");
   const [userUsername, setUserUsername] = useState("");
   const [userAddress, setUserAddress] = useState("");
@@ -1646,7 +1732,7 @@ export default function DashboardPage() {
         )}
       </div>
       <div className="tx-side">
-        <div className="tx-amt">{tx.kind === "deposit" ? "+" : "−"}{formatNgn(tx.amount)}</div>
+        <div className="tx-amt">{(tx.kind === "deposit" || tx.kind === "payme_in") ? "+" : "−"}{formatNgn(tx.amount)}</div>
         <span className={`tx-status st-${tx.status}`}>{tx.status.charAt(0).toUpperCase() + tx.status.slice(1)}</span>
         <span className="tx-time"><IconChevronRight size={14} /></span>
       </div>
@@ -1727,7 +1813,7 @@ export default function DashboardPage() {
               <IconHeadset size={20} />
               <span className="help-badge">HELP</span>
             </button>
-            <button type="button" className="notif-btn" onClick={() => { setScanResult(""); setScanError(null); setScanText(""); setScanNonce((n) => n + 1); setShowScan(true); }} aria-label="Scan QR code">
+            <button type="button" className="notif-btn" onClick={() => { setScanResult(""); setScanError(null); setScanText(""); setScanNonce((n) => n + 1); setScanMode("scan"); setPayCode(""); setPayDone(null); setPayError(null); setMyQr(""); setShowScan(true); }} aria-label="Scan QR code">
               <IconScanQr size={20} />
             </button>
             <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
@@ -2765,20 +2851,64 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* QR scanner sheet — camera (BarcodeDetector) with image/paste fallbacks */}
+      {/* QR scanner sheet — two purposes: Scan (camera + fallbacks) and PayMe (pay a user / show my QR) */}
       {showScan && (
         <div className="modal-overlay" onClick={() => setShowScan(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-              <h2 style={{ fontSize: "1.15rem" }}>Scan QR code</h2>
+              <h2 style={{ fontSize: "1.15rem" }}>{scanMode === "mine" ? "My PayMe QR" : "Scan QR code"}</h2>
               <button type="button" className="btn ghost sm" onClick={() => setShowScan(false)}>Close</button>
             </div>
-            {scanResult ? (
+            <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+              <button type="button" className={scanMode === "scan" ? "btn sm" : "btn ghost sm"} style={{ flex: 1, justifyContent: "center" }} onClick={() => setScanMode("scan")}>Scan</button>
+              <button type="button" className={scanMode === "mine" ? "btn sm" : "btn ghost sm"} style={{ flex: 1, justifyContent: "center" }} onClick={() => setScanMode("mine")}>My PayMe QR</button>
+            </div>
+            {scanMode === "mine" ? (
+              <div style={{ textAlign: "center" }}>
+                {myQr ? (
+                  <img src={myQr} alt="My PayMe QR code" style={{ width: "min(260px, 82%)", borderRadius: 12, border: "1px solid var(--line)" }} />
+                ) : (
+                  <p className="muted small">Preparing your QR code…</p>
+                )}
+                <p className="muted small" style={{ marginTop: 10 }}>Anyone with 1PLUG can scan this to pay your wallet instantly.</p>
+                <p style={{ fontSize: "1.3rem", fontWeight: 700, letterSpacing: "0.14em", margin: "8px 0 2px" }}>{shortUserId}</p>
+                <p className="muted small" style={{ margin: 0 }}>Your PayMe code</p>
+                <div style={{ display: "flex", justifyContent: "center", marginTop: 14 }}>
+                  <button type="button" className="btn ghost sm" onClick={async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/pay/${shortUserId}`); flashNotice("PayMe link copied"); } catch { flashError("Copy failed — long-press the code above to copy it."); } }}>Copy PayMe link</button>
+                </div>
+              </div>
+            ) : payCode ? (
+              <div>
+                <div style={{ textAlign: "center", marginBottom: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}><IconScanQr size={34} /></div>
+                  <p className="muted small" style={{ margin: 0 }}>PayMe payment</p>
+                  <p style={{ fontSize: "1.15rem", fontWeight: 700, margin: "2px 0 0" }}>{payeeName ? `Pay ${payeeName}` : "Verifying recipient…"}</p>
+                  <p className="muted small" style={{ margin: "2px 0 0", fontFamily: "monospace", letterSpacing: "0.12em" }}>{payCode}</p>
+                </div>
+                {payDone ? (
+                  <div style={{ textAlign: "center" }}>
+                    <div className="alert success">{payDone}</div>
+                    <button type="button" className="btn block" onClick={() => setShowScan(false)}>Done</button>
+                  </div>
+                ) : (
+                  <>
+                    {payError && <div className="alert error">{payError}</div>}
+                    <label style={{ display: "block", fontSize: ".85rem", fontWeight: 600, margin: "8px 0 6px" }} htmlFor="payme-amount">Amount (₦)</label>
+                    <input id="payme-amount" className="input" inputMode="decimal" placeholder="e.g. 500" value={payAmount} onChange={(e) => setPayAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
+                    <label style={{ display: "block", fontSize: ".85rem", fontWeight: 600, margin: "12px 0 6px" }} htmlFor="payme-pin">Your transaction PIN</label>
+                    <input id="payme-pin" className="input" type="password" inputMode="numeric" maxLength={4} placeholder="4-digit PIN" value={payPin} onChange={(e) => setPayPin(e.target.value.replace(/\D/g, ""))} onKeyDown={(e) => { if (e.key === "Enter") void submitPayMe(); }} />
+                    <button type="button" className="btn block" disabled={payBusy || !payeeName} onClick={() => void submitPayMe()} style={{ marginTop: 14 }}>{payBusy ? "Sending…" : "Send payment"}</button>
+                    <button type="button" className="btn ghost block" onClick={() => { setPayCode(""); setPayError(null); setPayDone(null); setScanResult(""); }} style={{ marginTop: 8 }}>Back</button>
+                    <p className="small muted" style={{ textAlign: "center", marginTop: 10 }}>Payments are instant and can't be reversed. Double-check the name and amount.</p>
+                  </>
+                )}
+              </div>
+            ) : scanResult ? (
               <div style={{ textAlign: "center" }}>
                 <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}><IconScanQr size={36} /></div>
                 {scanRefCode ? (
                   <>
-                    <p className="muted small">Referral code detected</p>
+                    <p className="muted small">1PLUG code detected</p>
                     <p style={{ fontSize: "1.3rem", fontWeight: 700, letterSpacing: "0.08em" }}>{scanRefCode}</p>
                   </>
                 ) : scanIsPhone ? (
@@ -2793,10 +2923,11 @@ export default function DashboardPage() {
                   </>
                 )}
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", marginTop: 14 }}>
+                  {scanPayCode && <button type="button" className="btn sm" onClick={() => void openPayMeForm(scanPayCode)}>Pay this user</button>}
                   <button type="button" className="btn ghost sm" onClick={async () => { try { await navigator.clipboard.writeText(scanRefCode || scanResult); flashNotice("Copied"); } catch { flashError("Copy failed — long-press the text to copy it."); } }}>Copy</button>
-                  {scanUrl && <button type="button" className="btn sm" onClick={() => window.open(scanUrl, "_blank", "noopener")}>Open link</button>}
+                  {scanUrl && !scanPayCode && <button type="button" className="btn sm" onClick={() => window.open(scanUrl, "_blank", "noopener")}>Open link</button>}
                   {scanIsPhone && <button type="button" className="btn sm" onClick={() => { setPhone(scanPhoneDigits); setShowScan(false); goBuy("airtime"); }}>Buy airtime for this number</button>}
-                  <button type="button" className="btn ghost sm" onClick={() => { setScanResult(""); setScanNonce((n) => n + 1); }}>Scan again</button>
+                  <button type="button" className="btn ghost sm" onClick={() => { setScanResult(""); setPayCode(""); setScanNonce((n) => n + 1); }}>Scan again</button>
                 </div>
               </div>
             ) : (
@@ -2805,7 +2936,7 @@ export default function DashboardPage() {
                   <video ref={videoRef} autoPlay muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                   {!scanLive && (
                     <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#fff", padding: 16, textAlign: "center" }}>
-                      <span className="small">Point the camera at a QR code…</span>
+                      <span className="small">Point the camera at a PayMe or referral QR code…</span>
                     </div>
                   )}
                 </div>
@@ -2817,7 +2948,7 @@ export default function DashboardPage() {
                   </label>
                 </div>
                 <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-                  <input className="input" placeholder="Paste referral code or link" value={scanText} onChange={(e) => setScanText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && scanText.trim()) handleScanValue(scanText); }} />
+                  <input className="input" placeholder="Paste PayMe/referral code or link" value={scanText} onChange={(e) => setScanText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && scanText.trim()) handleScanValue(scanText); }} />
                   <button type="button" className="btn sm" disabled={!scanText.trim()} onClick={() => handleScanValue(scanText)}>Use</button>
                 </div>
               </>
