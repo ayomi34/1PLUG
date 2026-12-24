@@ -27,7 +27,15 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [busy, setBusy] = useState(false);
   const [bioBusy, setBioBusy] = useState(false);
   const [webAuthnOk, setWebAuthnOk] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
   useEffect(() => { try { setWebAuthnOk(browserSupportsWebAuthn()); } catch { setWebAuthnOk(false); } }, []);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const fn = () => setIsDesktop(mq.matches);
+    fn();
+    mq.addEventListener("change", fn);
+    return () => mq.removeEventListener("change", fn);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
@@ -415,7 +423,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
               </button>
             </form>
 
-            {!isRegister && webAuthnOk && (
+            {!isRegister && webAuthnOk && !isDesktop && (
               <>
                 <div className="auth-or"><span>or</span></div>
                 <button type="button" className="btn-auth btn-bio" disabled={bioBusy || busy} onClick={() => void biometricLogin()}>

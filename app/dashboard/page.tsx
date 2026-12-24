@@ -229,7 +229,15 @@ export default function DashboardPage() {
   const [bioLoaded, setBioLoaded] = useState(false);
   const [bioBusy, setBioBusy] = useState(false);
   const [webAuthnOk, setWebAuthnOk] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
   useEffect(() => { try { setWebAuthnOk(browserSupportsWebAuthn()); } catch { setWebAuthnOk(false); } }, []);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const fn = () => setIsDesktop(mq.matches);
+    fn();
+    mq.addEventListener("change", fn);
+    return () => mq.removeEventListener("change", fn);
+  }, []);
   const [pinShake, setPinShake] = useState(false);
 
   // Payout accounts
@@ -2145,11 +2153,13 @@ export default function DashboardPage() {
                 <span className="prof-main"><b>Change PIN</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
+              {!isDesktop && (
               <button type="button" className="prof-row" onClick={() => { setProfSheet("biometric"); void loadBioCreds(); }}>
                 <span className="prof-ico" style={{ background: "#e7f8f0", color: "#0e9f6e" }}><IconFingerprint size={19} /></span>
                 <span className="prof-main"><b>Biometrics</b><span>{!webAuthnOk ? "Not supported on this device" : bioCreds.length ? `Enabled · ${bioCreds.length} device${bioCreds.length > 1 ? "s" : ""} registered` : "Fingerprint / Face ID sign-in & payments"}</span></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
+              )}
               <button type="button" className="prof-row" onClick={() => openProfSheet("payout")}>
                 <span className="prof-ico" style={{ background: "#e6f7f4", color: "#0f766e" }}><IconBank size={19} /></span>
                 <span className="prof-main"><b>Payout Account</b></span>
@@ -2628,7 +2638,7 @@ export default function DashboardPage() {
             <button type="button" className="btn block" disabled={pinEntry.length !== 4 || pinPadBusy} onClick={() => void submitPinPad()}>
               {pinPadBusy ? <><Spinner size={16} /> Please wait…</> : pinMode === "enter" ? `Confirm and Pay${pinPrompt.amountLabel ? ` ${pinPrompt.amountLabel}` : ""}` : pinMode === "create" ? "Continue" : `Set PIN & Pay${pinPrompt.amountLabel ? ` ${pinPrompt.amountLabel}` : ""}`}
             </button>
-            {webAuthnOk && bioCreds.length > 0 && (
+            {webAuthnOk && !isDesktop && bioCreds.length > 0 && (
               <>
                 <div className="pinpad-or"><span>or</span></div>
                 <button type="button" className="btn ghost block pinpad-bio" disabled={pinPadBusy} onClick={() => void useBiometrics()}>
