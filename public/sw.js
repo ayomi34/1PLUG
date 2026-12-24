@@ -11,7 +11,7 @@
  *
  * Bump STATIC_CACHE when the caching strategy itself changes.
  */
-const STATIC_CACHE = "oneplug-static-v7"; // v7: purge stale landing images
+const STATIC_CACHE = "oneplug-static-v8"; // v8: redesigned offline page
 const PRECACHE = ["/offline.html", "/branding/logo-green.png", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {

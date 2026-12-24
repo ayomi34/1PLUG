@@ -4,169 +4,149 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#ffffff" />
-<title>1Plug — You're Offline</title>
+<title>1PLUG — Offline</title>
 <style>
-  /* Flat 2D offline page: solid colours only, no gradients/shadows,
-     locked to one screen (100dvh, no scrolling on any phone). */
+  /* Clean offline page: white canvas, flat plug illustration,
+     solid green Retry. Locked to one screen (100dvh, no scrolling). */
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; overflow: hidden; }
   body {
     font-family: Poppins, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: #ffffff;
-    color: #16281f;
+    color: #101613;
     height: 100dvh;
     display: flex; flex-direction: column;
     padding-top: env(safe-area-inset-top);
-    position: relative;
   }
-  .flat-circle { position: absolute; border-radius: 50%; background: #e9f9f0; pointer-events: none; }
-  .flat-circle.c1 { width: 240px; height: 240px; top: -120px; right: -80px; }
-  .flat-circle.c2 { width: 180px; height: 180px; top: -90px; left: -100px; background: #f2fbf5; }
-
-  header {
-    position: relative;
-    display: flex; align-items: center; justify-content: center;
-    padding: 18px 20px 2px;
-    flex-shrink: 0;
-  }
-  .logo-img { height: 34px; width: auto; max-width: 170px; display: block; }
 
   main {
-    position: relative;
     flex: 1; min-height: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center;
-    padding: 4px 22px 0;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+    padding-bottom: 8dvh;
   }
 
-  .art { width: min(84vw, 340px); height: auto; max-height: 30dvh; display: block; }
+  .art { width: min(96vw, 580px); height: auto; max-height: 46dvh; display: block; }
 
-  h1 { font-size: clamp(30px, 8.5vw, 44px); font-weight: 800; letter-spacing: -.5px; line-height: 1.1; margin-top: 10px; }
-  h1 .dark { color: #0a3d2c; }
-  h1 .green { color: #12a150; }
+  h1 {
+    margin-top: 34px;
+    font-size: clamp(21px, 6vw, 28px);
+    font-weight: 700; letter-spacing: -.2px; line-height: 1.25;
+    color: #101613; white-space: nowrap;
+  }
 
-  .sub { margin-top: 10px; font-size: 15.5px; line-height: 1.5; color: #33475b; max-width: 340px; }
+  .sub {
+    margin-top: 12px;
+    font-size: 15.5px; line-height: 1.55; color: #79857f;
+    max-width: 350px;
+  }
 
   .retry-btn {
-    margin-top: 20px;
-    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    background: transparent;
-    color: #0b9350; border: 1.5px solid #bfe6cf; border-radius: 999px; padding: 9px 20px;
-    font-family: inherit; font-size: 14.5px; font-weight: 600;
+    margin-top: 28px;
+    width: 100%; max-width: 540px; height: 55px;
+    border: none; border-radius: 14px;
+    background: #0e9f6e; color: #ffffff;
+    font-family: inherit; font-size: 17px; font-weight: 600;
     cursor: pointer;
   }
-  .retry-btn:active { transform: scale(.97); background: #e2f8ec; }
-
-  .status { margin-top: 10px; display: flex; align-items: center; gap: 7px; font-size: 12px; color: #93a89b; }
-  .status .sdot { width: 7px; height: 7px; border-radius: 50%; background: #ffa902; }
-
-  .tip-card {
-    margin-top: 18px; width: min(100%, 440px);
-    display: flex; align-items: center; gap: 16px; text-align: left;
-    background: #e2f8ec; border-radius: 18px; padding: 14px 18px;
-  }
-  .tip-card .bulb { flex-shrink: 0; display: flex; }
-  .tip-card p { font-size: 14.5px; line-height: 1.5; color: #1d3a2c; }
-  .tip-card p b { font-weight: 700; }
-
-  footer { position: relative; height: clamp(88px, 15dvh, 150px); flex-shrink: 0; }
-  footer svg.waves { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; display: block; }
-  .tagline { position: absolute; left: 0; right: 0; bottom: 36px; text-align: center; font-size: 15.5px; color: #33523f; }
-  .tagline b { color: #0a3d2c; font-weight: 800; }
-  .tagline i { font-style: italic; }
+  .retry-btn:active { transform: scale(.985); background: #0c8a5f; }
 
   @media (max-height: 700px) {
-    .art { width: min(72vw, 280px); }
-    h1 { font-size: 30px; margin-top: 6px; }
-    .sub { font-size: 14.5px; margin-top: 8px; }
-    .retry-btn { margin-top: 16px; }
-    .tip-card { margin-top: 14px; padding: 12px 16px; }
-    footer { height: 92px; }
-    .tagline { bottom: 26px; font-size: 14.5px; }
+    .art { max-height: 40dvh; }
+    h1 { margin-top: 22px; font-size: 22px; }
+    .sub { margin-top: 9px; font-size: 14.5px; }
+    .retry-btn { margin-top: 20px; height: 50px; }
+    main { padding-bottom: 5dvh; }
   }
 </style>
 </head>
 <body>
-  <div class="flat-circle c1"></div>
-  <div class="flat-circle c2"></div>
-
-  <header>
-    <img class="logo-img" src="/branding/logo-green.png" alt="1PLUG" />
-  </header>
-
   <main>
-    <!-- Flat 2D artwork: solid shapes only (no gradients, no renders). -->
-    <svg class="art" viewBox="0 0 360 210" role="img" aria-label="Illustration of two disconnected plugs and a Wi-Fi-off symbol">
-      <path d="M64 14C134 2 248 8 308 44C350 69 354 128 329 166C299 210 192 214 112 200C42 188 10 152 19 98C26 55 32 22 64 14Z" fill="#dcf7e8" />
-
-      <!-- Wi-Fi off, top right -->
-      <g fill="none" stroke="#12995f" stroke-width="13" stroke-linecap="round">
-        <path d="M257 83a30 30 0 0 1 42 0" />
-        <path d="M247 73a44 44 0 0 1 62 0" />
+    <!-- Flat illustration: two disconnected plugs sparking, with Wi-Fi
+         and globe badges and a faint cloud alert behind. -->
+    <svg class="art" viewBox="0 0 640 360" role="img" aria-label="Illustration of two disconnected electrical plugs sparking, with Wi-Fi and globe icons">
+      <!-- Faint cloud alert -->
+      <g fill="none" stroke="#dfeae3" stroke-width="7" stroke-linejoin="round">
+        <path d="M246 128 C220 128 202 110 202 88 C202 66 220 52 242 50 C250 20 282 6 318 6 C354 6 382 22 390 48 C412 46 430 62 432 82 C434 106 416 128 388 128 Z" />
       </g>
-      <circle cx="278" cy="104" r="7" fill="#12995f" />
-      <circle cx="316" cy="108" r="17" fill="#f1403a" />
-      <path d="M308 100l16 16M324 100l-16 16" stroke="#ffffff" stroke-width="5" stroke-linecap="round" />
+      <circle cx="406" cy="36" r="20" fill="#ffffff" stroke="#dfeae3" stroke-width="6" />
+      <path d="M406 27v13" stroke="#d7e4dc" stroke-width="6" stroke-linecap="round" />
+      <circle cx="406" cy="48" r="3.4" fill="#d7e4dc" />
 
-      <!-- Left plug (prongs up) + cable -->
-      <path d="M121 126C112 156 92 178 60 196" fill="none" stroke="#0d5138" stroke-width="13" stroke-linecap="round" />
-      <rect x="104" y="64" width="11" height="26" rx="5" fill="#9db8ae" />
-      <rect x="126" y="64" width="11" height="26" rx="5" fill="#9db8ae" />
-      <rect x="94" y="88" width="54" height="38" rx="11" fill="#0d5138" />
-      <rect x="94" y="104" width="54" height="7" fill="#0f7a4d" />
+      <!-- Cables (tucked behind the badges) -->
+      <path d="M-8 284 C60 276 112 268 154 260" fill="none" stroke="#075e4b" stroke-width="12" stroke-linecap="round" />
+      <path d="M466 186 C538 166 598 152 650 142" fill="none" stroke="#075e4b" stroke-width="12" stroke-linecap="round" />
 
-      <!-- Right plug (prongs left, disconnected) + cable -->
-      <path d="M266 118C292 140 304 164 308 196" fill="none" stroke="#33475b" stroke-width="13" stroke-linecap="round" />
-      <rect x="196" y="104" width="20" height="10" rx="4" fill="#9db8ae" />
-      <rect x="196" y="122" width="20" height="10" rx="4" fill="#9db8ae" />
-      <rect x="216" y="96" width="50" height="44" rx="11" fill="#33475b" />
-      <rect x="234" y="96" width="8" height="44" fill="#47596b" />
+      <!-- Wi-Fi badge (left) -->
+      <circle cx="108" cy="215" r="64" fill="none" stroke="#d9f3e9" stroke-width="12" />
+      <circle cx="108" cy="215" r="58" fill="#eaf9f3" />
+      <g fill="none" stroke="#0e9a7b" stroke-width="8.5" stroke-linecap="round">
+        <path d="M79.7 204.7 A40 40 0 0 1 136.3 204.7" />
+        <path d="M88.2 213.2 A28 28 0 0 1 127.8 213.2" />
+        <path d="M96.7 221.7 A16 16 0 0 1 119.3 221.7" />
+      </g>
+      <circle cx="108" cy="233" r="6.5" fill="#0e9a7b" />
 
-      <!-- Sparks in the gap -->
-      <path d="M164 92l7 13h-14z" fill="#ffa902" />
-      <path d="M180 82l6 11h-12z" fill="#ffa902" />
-      <path d="M188 106l6 11h-12z" fill="#ffa902" />
+      <!-- Globe badge (right) -->
+      <circle cx="532" cy="215" r="64" fill="none" stroke="#d9f3e9" stroke-width="12" />
+      <circle cx="532" cy="215" r="58" fill="#eaf9f3" />
+      <clipPath id="globeClip"><circle cx="532" cy="215" r="30" /></clipPath>
+      <g clip-path="url(#globeClip)" fill="none" stroke="#0e9a7b">
+        <ellipse cx="532" cy="215" rx="14" ry="31" stroke-width="5" />
+        <path d="M501 215 H563" stroke-width="5" />
+        <path d="M504 202 H560" stroke-width="5" />
+        <path d="M504 228 H560" stroke-width="5" />
+      </g>
+      <circle cx="532" cy="215" r="31" fill="none" stroke="#0e9a7b" stroke-width="7" />
+
+      <!-- Left plug (male, prongs pointing right) -->
+      <g transform="rotate(-24 232 224)">
+        <rect x="140" y="208" width="8" height="36" rx="4" fill="#075e4b" />
+        <rect x="149" y="202" width="8" height="48" rx="4" fill="#075e4b" />
+        <rect x="162" y="182" width="140" height="84" rx="18" fill="#075e4b" />
+        <path d="M180 182 h104 a18 18 0 0 1 18 18 v5 H162 v-5 a18 18 0 0 1 18-18 Z" fill="#0d7460" />
+        <path d="M162 248 h140 v2 a18 18 0 0 1 -18 16 h-104 a18 18 0 0 1 -18-16 Z" fill="#064c3b" opacity=".5" />
+        <rect x="288" y="192" width="18" height="64" rx="9" fill="#0a6350" />
+        <rect x="304" y="199" width="54" height="13" rx="6.5" fill="#c9d4cc" stroke="#93a89d" stroke-width="1.5" />
+        <rect x="304" y="230" width="54" height="13" rx="6.5" fill="#c9d4cc" stroke="#93a89d" stroke-width="1.5" />
+      </g>
+
+      <!-- Right plug (socket, face pointing left) -->
+      <g transform="rotate(-24 408 208)">
+        <rect x="470" y="192" width="8" height="36" rx="4" fill="#075e4b" />
+        <rect x="479" y="186" width="8" height="48" rx="4" fill="#075e4b" />
+        <rect x="338" y="166" width="140" height="84" rx="18" fill="#075e4b" />
+        <path d="M356 166 h104 a18 18 0 0 1 18 18 v5 H338 v-5 a18 18 0 0 1 18-18 Z" fill="#0d7460" />
+        <path d="M338 232 h140 v2 a18 18 0 0 1 -18 16 h-104 a18 18 0 0 1 -18-16 Z" fill="#064c3b" opacity=".5" />
+        <ellipse cx="338" cy="208" rx="20" ry="40" fill="#f0ead9" stroke="#0a6350" stroke-width="4" />
+        <circle cx="338" cy="192" r="7" fill="#2e3b35" />
+        <circle cx="338" cy="224" r="7" fill="#2e3b35" />
+        <circle cx="338" cy="208" r="3" fill="#8a978f" />
+      </g>
+
+      <!-- Sparks between the plugs -->
+      <path d="M374 108 L338 172 L356 175 L330 232 L388 158 L366 154 L394 108 Z" fill="#12b5a5" />
+      <path d="M322 128 L300 170 L315 173 L293 216 L334 162 L319 159 L336 128 Z" fill="#ffbe1a" />
+      <path d="M412 130 L398 160 L408 163 L396 192 L422 154 L410 151 L424 130 Z" fill="#ffbe1a" />
+      <path d="M356 244 L336 280 L350 283 L332 318 L372 270 L357 267 L372 244 Z" fill="#ffbe1a" />
+      <path d="M306 228 L290 258 L302 261 L288 290 L318 252 L306 249 L318 228 Z" fill="#12b5a5" />
+      <path d="M406 226 L396 248 L405 251 L396 270 L416 242 L406 239 L415 226 Z" fill="#ffbe1a" />
+      <path d="M336 200 L340 210 L350 214 L340 218 L336 228 L332 218 L322 214 L332 210 Z" fill="#ffbe1a" />
+      <path d="M398 166 L401 173 L408 176 L401 179 L398 186 L395 179 L388 176 L395 173 Z" fill="#12b5a5" />
+      <circle cx="318" cy="186" r="4" fill="#ffbe1a" />
+      <circle cx="416" cy="204" r="3.5" fill="#12b5a5" />
+      <circle cx="372" cy="266" r="3" fill="#ffbe1a" />
     </svg>
 
-    <h1><span class="dark">You're</span> <span class="green">Offline!</span></h1>
-    <p class="sub">It looks like your network connection is lost. Check your internet and tap Retry.</p>
+    <h1>You are currently offline</h1>
+    <p class="sub">Make sure you are connected to the network and try again to continue.</p>
 
-    <button class="retry-btn" id="retry" type="button">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-        <path d="M21 3v6h-6" />
-      </svg>
-      <span id="retryText">Retry</span>
-    </button>
-    <div class="status">
-      <span class="sdot"></span>
-      <span id="statusText">Waiting for connection…</span>
-    </div>
-
-    <div class="tip-card">
-      <span class="bulb" aria-hidden="true">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0d5138" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 18h6" /><path d="M10 21h4" />
-          <path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z" />
-          <path d="M12 1v1.5M4.2 4.5l1.1 1.1M1.8 9.5H3.3M22.2 9.5h-1.5M19.8 4.5l-1.1 1.1" />
-        </svg>
-      </span>
-      <p><b>Tip:</b> Make sure you're connected to a stable network.</p>
-    </div>
+    <button class="retry-btn" id="retry" type="button"><span id="retryText">Retry</span></button>
   </main>
-
-  <footer>
-    <svg class="waves" viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0,128 C240,70 480,60 760,104 C1040,148 1240,120 1440,84 L1440,220 L0,220 Z" fill="#c9f2da" />
-      <path d="M0,158 C260,108 520,118 800,152 C1080,186 1260,160 1440,128 L1440,220 L0,220 Z" fill="#8fe3b3" />
-      <path d="M0,196 C300,150 620,176 940,196 C1140,208 1320,196 1440,182 L1440,220 L0,220 Z" fill="#0da457" />
-    </svg>
-    <div class="tagline"><b>1Plug</b> — <i>Stay Connected, Always</i></div>
-  </footer>
 
   <script>
     (function () {
-      var statusText = document.getElementById("statusText");
       var retryText = document.getElementById("retryText");
       function tryReload() {
         fetch("/", { cache: "no-store" })
@@ -174,12 +154,10 @@
           .catch(function () { /* still offline — keep waiting */ });
       }
       document.getElementById("retry").addEventListener("click", function () {
-        statusText.textContent = "Reconnecting…";
         retryText.textContent = "Reconnecting…";
         window.location.reload();
       });
       window.addEventListener("online", function () {
-        statusText.textContent = "Back online — reconnecting…";
         setTimeout(function () { window.location.reload(); }, 500);
       });
       // Fallback poll in case the 'online' event is missed.
