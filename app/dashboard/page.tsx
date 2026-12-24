@@ -20,8 +20,20 @@ import { DashboardSkeleton, LoadingRow, PlanSkeleton, Spinner } from "@/componen
 import ErrorPopup from "@/components/ErrorPopup";
 
 interface Health { vtpassLive: boolean; paystackLive: boolean; supabaseConfigured: boolean; }
-type View = "home" | "buy" | "wallet" | "history" | "more" | "services";
+type View = "home" | "buy" | "wallet" | "history" | "more" | "services" | "betting";
 type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api" | "idverify";
+
+const BET_PLATFORMS = [
+  { id: "bet9ja", label: "Bet9ja", color: "#12984a" },
+  { id: "sportybet", label: "SportyBet", color: "#e8a10c" },
+  { id: "betking", label: "BetKing", color: "#d92c1f" },
+  { id: "1xbet", label: "1xBet", color: "#1b76d1" },
+  { id: "merrybet", label: "MerryBet", color: "#7c3aed" },
+  { id: "naijabet", label: "NaijaBet", color: "#0284c7" },
+  { id: "betway", label: "BetWay", color: "#059669" },
+  { id: "livescorebet", label: "LiveScoreBet", color: "#f0441e" },
+  { id: "bangbet", label: "BangBet", color: "#db2777" },
+];
 
 interface KycRecord {
   legal_name: string; dob: string; id_type: string; id_number?: string;
@@ -258,6 +270,10 @@ export default function DashboardPage() {
   const [cableId, setCableId] = useState("dstv");
   const [iuc, setIuc] = useState("");
   const [cablePhone, setCablePhone] = useState("");
+  const [betPlatform, setBetPlatform] = useState("bet9ja");
+  const [betAccountId, setBetAccountId] = useState("");
+  const [betAmount, setBetAmount] = useState("500");
+  const betPlatformData = BET_PLATFORMS.find((p) => p.id === betPlatform) || BET_PLATFORMS[0];
   const [cablePlans, setCablePlans] = useState<Plan[]>([]);
   const [cablePlanCode, setCablePlanCode] = useState("");
   const [cableCustomer, setCableCustomer] = useState("");
@@ -1571,7 +1587,7 @@ export default function DashboardPage() {
                 <span>ID Verify</span>
               </button>
               )}
-              <button type="button" className="qa-tile" onClick={() => goView("services")}>
+              <button type="button" className="qa-tile" onClick={() => goView("betting")}>
                 <div className="qa-icon" style={{ background: "#db2777" }}><IconGift size={20} /></div>
                 <span>Betting</span>
               </button>
@@ -1933,6 +1949,48 @@ export default function DashboardPage() {
           </>
         )}
 
+        {view === "betting" && (
+          <>
+            {buyHead("Betting", "Fund your betting wallet")}
+            {alerts}
+            <div className="tpl-card">
+              <form onSubmit={(e) => { e.preventDefault(); flashNotice("Betting wallet funding is coming soon on 1PLUG — we're adding a provider shortly."); }}>
+                <h3 className="tpl-card-title" style={{ marginBottom: 14 }}>Fund Betting Wallet</h3>
+                <div style={{ background: "#fdf3e3", color: "#92400e", borderRadius: 12, padding: "10px 12px", fontSize: ".85rem", marginBottom: 16, lineHeight: 1.45 }}>
+                  Betting wallet funding is <strong>coming soon</strong> on 1PLUG — we're adding a provider shortly.
+                </div>
+                <div className="field">
+                  <label>Platform</label>
+                  <div className="prov-row">
+                    {BET_PLATFORMS.map((p) => (
+                      <button type="button" key={p.id} className={`prov-chip${p.id === betPlatform ? " selected" : ""}`} onClick={() => setBetPlatform(p.id)} aria-label={p.label}>
+                        <span style={{ width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center", color: "#fff", fontWeight: 700, fontSize: "1.05rem", background: p.color }}>{p.label.charAt(0)}</span>
+                        <span>{p.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="field">
+                  <label>{betPlatformData.label} Account ID</label>
+                  <input className="input" value={betAccountId} onChange={(e) => setBetAccountId(e.target.value)} placeholder="e.g. 12345678" inputMode="numeric" />
+                  <div className="hint">Your {betPlatformData.label} User ID — find it in the {betPlatformData.label} app under Profile / Wallet.</div>
+                </div>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>Amount (₦)</label>
+                  <input className="input" type="number" min={100} value={betAmount} onChange={(e) => setBetAmount(e.target.value)} placeholder="100" inputMode="numeric" />
+                </div>
+                <div className="amt-grid">
+                  {[100, 500, 1000, 2000, 5000, 10000].map((n) => (
+                    <button type="button" key={n} className={`amt-tile${betAmount === String(n) ? " selected" : ""}`} onClick={() => setBetAmount(String(n))}>{formatNgn(n)}</button>
+                  ))}
+                </div>
+                <div className="summary-row total"><span>Amount</span><span>{betAmount && Number(betAmount) > 0 ? formatNgn(Number(betAmount)) : "—"}</span></div>
+                <button className="btn block" style={{ marginTop: 12 }}>Fund Wallet · Coming Soon</button>
+              </form>
+            </div>
+          </>
+        )}
+
         {view === "services" && (
           <>
             {buyHead("All Services", "Every 1PLUG service in one place")}
@@ -1948,11 +2006,11 @@ export default function DashboardPage() {
                 <div className="qa-icon" style={{ background: "#0e7490" }}><IconShield size={22} /></div>
                 <span>ID Verify</span>
               </button>
-              <div className="qa-tile svc-soon" aria-disabled="true">
+              <button type="button" className="qa-tile svc-soon" onClick={() => goView("betting")}>
                 <div className="qa-icon" style={{ background: "#db2777" }}><IconGift size={22} /></div>
                 <span>Betting</span>
                 <em className="svc-soon-pill">Coming soon</em>
-              </div>
+              </button>
               <button type="button" className="qa-tile" onClick={copyInvite}>
                 <div className="qa-icon" style={{ background: "#f59e0b" }}><IconCopy size={22} /></div>
                 <span>Refer & Earn</span>
