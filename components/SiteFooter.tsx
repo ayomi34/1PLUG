@@ -9,7 +9,7 @@ export default function SiteFooter() {
   useEffect(() => {
     fetch("/api/public/site").then((r) => r.json()).then(setSite).catch(() => {});
   }, []);
-  if (pathname?.startsWith("/dashboard") || pathname?.startsWith("/admin") || pathname === "/login" || pathname === "/register" || pathname === "/") return null;
+  if (pathname?.startsWith("/dashboard") || pathname?.startsWith("/admin") || pathname === "/login" || pathname === "/register" || pathname === "/verify-email" || pathname === "/") return null;
   return (
     <footer>
       <div className="wrap">

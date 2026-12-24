@@ -1199,3 +1199,41 @@ img, svg, video { max-width: 100%; }
 .auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: #e3ece6; }
 .btn-bio { display: flex; align-items: center; justify-content: center; gap: 9px; background: #ffffff; color: #0a3d2c; border: 1.5px solid #bfe6cf; }
 .btn-bio:hover { background: #f2fbf5; }
+
+/* Verify email — premium OTP page */
+.verify-shell { position: relative; min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 28px 18px; overflow: hidden; background: linear-gradient(180deg, #f2faf5 0%, #ffffff 58%); }
+.verify-blob { position: absolute; border-radius: 50%; filter: blur(70px); pointer-events: none; }
+.verify-blob-a { width: 340px; height: 340px; background: #a7f3d0; opacity: .55; top: -130px; left: -110px; }
+.verify-blob-b { width: 300px; height: 300px; background: #bbf7d0; opacity: .45; bottom: -140px; right: -90px; }
+.verify-card { position: relative; z-index: 1; width: 100%; max-width: 400px; background: #fff; border: 1px solid rgba(14,159,110,.12); border-radius: 28px; box-shadow: 0 24px 60px rgba(6,78,59,.12), 0 4px 16px rgba(6,78,59,.06); padding: 32px 26px 24px; text-align: center; }
+.verify-logo { display: block; margin: 0 auto; height: 38px; width: auto; }
+.verify-icon { width: 64px; height: 64px; margin: 24px auto 0; border-radius: 21px; background: linear-gradient(145deg, #13bd83, #0b7a57); display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 12px 24px rgba(14,159,110,.35); }
+.verify-title { margin: 18px 0 8px; font-size: 25px; font-weight: 800; letter-spacing: -.02em; color: #0b2e25; }
+.verify-sub { margin: 0; color: #637a6e; font-size: 15px; line-height: 1.5; }
+.verify-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; max-width: 100%; background: #eefaf4; border: 1px solid #d7f0e3; color: #0b5c43; font-weight: 700; font-size: 14px; border-radius: 999px; padding: 7px 7px 7px 14px; }
+.verify-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.verify-chip-btn { border: 1px solid #cde9da; background: #fff; color: #0b7a57; font-weight: 800; font-size: 12.5px; border-radius: 999px; padding: 5px 12px; cursor: pointer; flex-shrink: 0; }
+.verify-email-input { width: 100%; margin-top: 16px; height: 52px; border-radius: 14px; border: 1.5px solid #dce7e1; background: #f8fcfa; padding: 0 16px; font-size: 15px; color: #0b2e25; outline: none; text-align: center; }
+.verify-email-input:focus { border-color: #0e9f6e; background: #fff; box-shadow: 0 0 0 4px rgba(14,159,110,.14); }
+.verify-alert { margin-top: 18px; border-radius: 14px; padding: 12px 14px; font-size: 13.5px; line-height: 1.45; text-align: left; }
+.verify-alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+.verify-alert-success { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+.verify-otp { display: flex; gap: 8px; justify-content: center; margin: 26px 0 0; }
+.verify-otp-input { flex: 1 1 0; min-width: 0; max-width: 44px; height: 56px; text-align: center; font-size: 21px; font-weight: 800; color: #0b2e25; border: 1.5px solid #dce7e1; border-radius: 15px; background: #f8fcfa; outline: none; transition: border-color .15s ease, box-shadow .15s ease, background .15s ease; }
+.verify-otp-input.filled { border-color: #9fd8c2; background: #f0faf4; }
+.verify-otp-input:focus { border-color: #0e9f6e; background: #fff; box-shadow: 0 0 0 4px rgba(14,159,110,.15); }
+.verify-otp-input:disabled { opacity: .55; }
+.verify-expiry { margin: 12px 0 0; color: #94a8a0; font-size: 12.5px; }
+.verify-btn { margin-top: 20px; width: 100%; border: 0; border-radius: 16px; padding: 16px; background: linear-gradient(135deg, #13bd83, #0b7a57); color: #fff; font-size: 16px; font-weight: 800; box-shadow: 0 12px 24px rgba(14,159,110,.30); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: transform .08s ease, opacity .15s ease; }
+.verify-btn:active { transform: scale(.99); }
+.verify-btn:disabled { opacity: .55; box-shadow: none; cursor: default; }
+.verify-resend { margin: 18px 0 0; color: #8aa096; font-size: 14px; min-height: 20px; }
+.verify-resend-btn { border: 0; background: none; color: #0b7a57; font-weight: 800; font-size: 14px; cursor: pointer; padding: 0; }
+.verify-resend-btn:disabled { color: #9db3a8; cursor: default; }
+.verify-back { margin: 10px 0 0; font-size: 13px; }
+.verify-back a { color: #8aa096; text-decoration: none; }
+.verify-back a:hover { color: #0b7a57; text-decoration: underline; }
+@media (min-width: 1024px) {
+  .verify-card { max-width: 430px; padding: 38px 36px 28px; }
+  .verify-title { font-size: 27px; }
+}
