@@ -96,7 +96,7 @@ export async function sendDepositEmail(p: DepositEmailParams): Promise<boolean> 
   const subject = `${amount} deposit successful — your 1PLUG wallet was credited`;
 
   const detailLine = (label: string, value: string) =>
-    `<p style="margin:0;font-size:13.5px;line-height:1.95;color:#10241a;font-weight:600;">${label}: ${value}</p>`;
+    `<p style="margin:0;font-size:13.5px;line-height:1.95;color:#10241a;font-weight:600;text-align:left;">${label}: ${value}</p>`;
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -115,10 +115,10 @@ export async function sendDepositEmail(p: DepositEmailParams): Promise<boolean> 
 <tr><td align="center" style="padding:38px 42px 6px;">
 <img src="${SITE}/email/icon-naira.png" width="72" height="72" alt="" style="display:block;border:0;outline:none;">
 <h1 style="margin:20px 0 12px;font-size:25px;line-height:1.3;font-weight:600;color:#10241a;">Thank You for Your Deposit!</h1>
-<p style="margin:0;font-size:14.5px;line-height:1.65;color:#435359;">${greeting} We appreciate your deposit and have successfully credited your <b>1PLUG</b> wallet. Here are the full details for your records:</p>
+<p style="margin:0;font-size:14.5px;line-height:1.65;color:#435359;">${greeting} Your deposit has been received and your <b>1PLUG</b> wallet credited successfully.</p>
 </td></tr>
-<tr><td align="center" style="padding:24px 42px 0;">
-<p style="margin:0 0 8px;font-size:16.5px;font-weight:600;color:#10241a;">Transaction Details</p>
+<tr><td align="left" style="padding:24px 42px 0;">
+<p style="margin:0 0 8px;font-size:16.5px;font-weight:600;color:#10241a;text-align:left;">Transaction Details</p>
 ${detailLine("Transaction Amount", esc(amount))}
 ${detailLine("Transaction Date", esc(dateStr))}
 ${detailLine("Transaction ID", "#" + esc(p.reference))}
@@ -143,7 +143,7 @@ ${balance ? detailLine("New Wallet Balance", esc(balance)) : ""}
 </table>
 </td></tr>
 <tr><td align="center" style="padding:24px 46px 0;">
-<p style="margin:0;font-size:12.5px;line-height:1.65;color:#7d99a5;">Please save this email for your records. If you have any questions about this deposit or need further assistance, our customer support team is here to help at any time. If you didn&rsquo;t make this deposit, please contact 1PLUG support right away and quote the reference above.</p>
+<p style="margin:0;font-size:12.5px;line-height:1.65;color:#7d99a5;">Please save this email for your records. If you didn&rsquo;t make this deposit, contact support immediately.</p>
 </td></tr>
 <tr><td align="center" style="padding:22px 42px 36px;">
 <a href="${SITE}/dashboard" style="display:inline-block;background:#0e9f6e;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:13px 34px;border-radius:8px;">View My Wallet</a>
@@ -169,7 +169,7 @@ ${balance ? detailLine("New Wallet Balance", esc(balance)) : ""}
     `Thank You for Your Deposit!`,
     ``,
     `${firstName ? `Hello ${firstName}` : "Hello"},`,
-    `We appreciate your deposit and have successfully credited your 1PLUG wallet. Here are the full details for your records:`,
+    `Your deposit has been received and your 1PLUG wallet credited successfully.`,
     ``,
     `Transaction Details`,
     `Transaction Amount: ${amount}`,
@@ -181,7 +181,7 @@ ${balance ? detailLine("New Wallet Balance", esc(balance)) : ""}
     `${p.source} x1 — ${amount}`,
     `Total Credited: ${amount}`,
     ``,
-    `Please save this email for your records. If you have any questions about this deposit or need further assistance, our customer support team is here to help at any time.`,
+    `Please save this email for your records. If you didn't make this deposit, contact support immediately.`,
     ``,
     `View your wallet: ${SITE}/dashboard`,
     ``,
