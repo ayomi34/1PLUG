@@ -25,24 +25,11 @@
 
   header {
     position: relative;
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 20px 2px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px 20px 2px;
     flex-shrink: 0;
   }
-  .logo { position: relative; font-size: 31px; font-weight: 800; color: #0c6b3a; letter-spacing: -.5px; line-height: 1; }
-  .logo .odot {
-    position: absolute; top: 1px; margin-left: 2px;
-    width: 10px; height: 10px; border-radius: 50%; background: #ff8f1f;
-    display: inline-block;
-  }
-  .net-pill {
-    display: inline-flex; align-items: center; gap: 8px;
-    background: #d9f7e7; color: #14532d;
-    font-size: 13.5px; font-weight: 600;
-    padding: 9px 16px; border-radius: 999px;
-    white-space: nowrap;
-  }
-  .net-pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #16b364; }
+  .logo-img { height: 34px; width: auto; max-width: 170px; display: block; }
 
   main {
     position: relative;
@@ -105,8 +92,7 @@
   <div class="flat-circle c2"></div>
 
   <header>
-    <div class="logo">1Plug<span class="odot"></span></div>
-    <span class="net-pill"><span class="dot"></span>Network Offline</span>
+    <img class="logo-img" src="/branding/logo-green.png" alt="1PLUG" />
   </header>
 
   <main>
