@@ -328,7 +328,7 @@ export default function Landing() {
             </div>
           </div>
           <div className="ep-card-media">
-            <img className="ep-shield-img" src="/landing/shield.png" alt="1PLUG security shield" />
+            <img className="ep-shield-img" src="/landing/shield.jpg" alt="Fingerprint unlock with a glowing green security shield" />
           </div>
         </article>
       </section>
