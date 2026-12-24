@@ -187,7 +187,7 @@ export default function Landing() {
             </a>
           </div>
           <div className="ep-card-media">
-            <img src="/landing/transfer-hands-v2.jpg" alt="1PLUG app held in hands" />
+            <img src="/landing/pin-phone-v2.jpg" alt="Buying MTN airtime on 1PLUG" />
           </div>
         </article>
         )}
@@ -241,7 +241,7 @@ export default function Landing() {
         {show("pin") && (
         <article className="ep-card ep-card-flip">
           <div className="ep-card-media">
-            <img src="/landing/pin-phone-v2.jpg" alt="Setting a 4-digit transaction PIN on 1PLUG" />
+            <img src="/landing/transfer-hands-v2.jpg" alt="1PLUG app home screen held in hands" />
           </div>
           <div className="ep-card-copy">
             <span className="ep-kicker">Transaction PIN</span>
