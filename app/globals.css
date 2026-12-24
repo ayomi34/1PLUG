@@ -1180,8 +1180,6 @@ img, svg, video { max-width: 100%; }
 .profile-hero-main { min-width: 0; flex: 1; }
 .profile-hero-name { font-weight: 700; font-size: 1.08rem; display: flex; align-items: center; gap: 7px; }
 .profile-hero-email { font-size: .85rem; opacity: .85; margin-top: 2px; overflow-wrap: anywhere; }
-.profile-hero-id { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); color: #fff; font-size: .78rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer; font-family: monospace; }
-.profile-hero-id:hover { background: rgba(255,255,255,.22); }
 
 /* All Services page */
 .svc-grid { margin-top: 4px; }

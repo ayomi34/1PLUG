@@ -7,23 +7,72 @@
 
 import { supabaseAdmin, getUserFromRequest } from "./supabase";
 import { isUuid } from "./site";
+import { sendDepositEmail } from "./email";
+
+export interface CreditWalletOptions {
+  /** Send the "deposit successful" receipt email (new credits only). */
+  notifyDeposit?: boolean;
+  /** Human-readable funding source shown on the receipt, e.g. "Paystack wallet funding". */
+  depositSource?: string;
+}
 
 export async function creditWallet(
   userId: string,
   amountNaira: number,
   reference: string,
-  description: string
+  description: string,
+  opts?: CreditWalletOptions
 ): Promise<boolean> {
   const admin = supabaseAdmin();
   if (!admin || !isUuid(userId)) return false;
-  const { error } = await admin.rpc("vtu_credit_wallet", {
+  const { data, error } = await admin.rpc("vtu_credit_wallet", {
     p_user_id: userId,
     p_amount: amountNaira,
     p_reference: reference,
     p_description: description,
   });
-  if (error) console.error("[wallet] credit rpc failed:", error.message);
-  return !error;
+  if (error) {
+    console.error("[wallet] credit rpc failed:", error.message);
+    return false;
+  }
+
+  // Deposit receipt email — only when THIS call actually credited the
+  // wallet. The RPC is idempotent by reference and returns
+  // { already_credited: true } for the losing half of the
+  // verify-vs-webhook race (and for every provider retry), so keying on
+  // that guarantees exactly one receipt per deposit. Admin refunds call
+  // without notifyDeposit and never trigger this. Mail failures are
+  // swallowed inside sendDepositEmail — the credit already landed.
+  const alreadyCredited = !!(data as any)?.already_credited;
+  if (opts?.notifyDeposit && !alreadyCredited) {
+    try {
+      const { data: userData } = await admin.auth.admin.getUserById(userId);
+      const authUser = userData?.user;
+      const email = authUser?.email || "";
+      let balanceNaira: number | null =
+        data && typeof (data as any).balance !== "undefined" ? Number((data as any).balance) : null;
+      if (balanceNaira == null || !Number.isFinite(balanceNaira)) {
+        const { data: wallet } = await admin
+          .from("wallets")
+          .select("balance")
+          .eq("user_id", userId)
+          .maybeSingle();
+        balanceNaira = wallet ? Number(wallet.balance) : null;
+      }
+      const meta = authUser?.user_metadata || {};
+      await sendDepositEmail({
+        to: email,
+        name: String(meta.full_name || meta.name || ""),
+        amountNaira,
+        balanceNaira: balanceNaira != null && Number.isFinite(balanceNaira) ? balanceNaira : null,
+        reference,
+        source: opts.depositSource || description,
+      });
+    } catch (e: any) {
+      console.error("[wallet] deposit receipt failed (credit already landed):", e?.message || e);
+    }
+  }
+  return true;
 }
 
 export interface DebitParams {

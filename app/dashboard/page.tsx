@@ -1655,15 +1655,15 @@ export default function DashboardPage() {
               </h1>
             </div>
 
+            {walletCard(true)}
+
             {siteInfo?.website?.announcement?.enabled && siteInfo.website.announcement.text && (
               <div className="site-announce">{siteInfo.website.announcement.text}</div>
             )}
             {siteInfo?.platform?.maintenanceMode && (
               <div className="site-announce warn">{siteInfo.platform.maintenanceMessage}</div>
             )}
-
             {alerts}
-            {walletCard(true)}
             <InstallApp />
 
             <div className="section-head"><h3>Quick Actions</h3></div>
@@ -1936,8 +1936,8 @@ export default function DashboardPage() {
         {view === "wallet" && (
           <>
             {buyHead("Wallet")}
-            {alerts}
             {walletCard(false)}
+            {alerts}
             <div style={{ height: 16 }} />
             {palmPay && (palmPay.configured || palmPay.account?.accountNumber) && (
               <>
@@ -2125,9 +2125,6 @@ export default function DashboardPage() {
                   )}
                 </div>
                 <div className="profile-hero-email">{userEmail}</div>
-                <button type="button" className="profile-hero-id" aria-label="Copy account ID" onClick={() => { try { navigator.clipboard?.writeText(shortUserId); flashNotice("Account ID copied"); } catch {} }}>
-                  <span>ID {shortUserId || "—"}</span><IconCopy size={13} />
-                </button>
               </div>
             </div>
 
@@ -2214,7 +2211,6 @@ export default function DashboardPage() {
           {profError && <div className="alert error">{profError}</div>}
           {profNotice && <div className="alert success">{profNotice}</div>}
           <div className="summary-row"><span>Email</span><span>{userEmail}</span></div>
-          <div className="summary-row"><span>Account ID</span><span style={{ fontFamily: "monospace", fontSize: ".85rem", letterSpacing: ".08em" }}>{shortUserId || "—"}</span></div>
           <div className="summary-row"><span>Wallet balance</span><span>{formatNgn(balance)}</span></div>
           <form onSubmit={saveProfile} style={{ marginTop: 14 }}>
             <div className="field">

@@ -30,7 +30,12 @@ export async function POST(req: Request) {
     // no user_id (e.g. created before initialize enforced login).
     const sessionUser = await getUserFromRequest(req).catch(() => null);
     const userId = String(v.metadata?.user_id || sessionUser?.id || "");
-    const credited = userId ? await creditWallet(userId, v.amountNaira, reference, "Paystack wallet funding") : false;
+    const credited = userId
+      ? await creditWallet(userId, v.amountNaira, reference, "Paystack wallet funding", {
+          notifyDeposit: true,
+          depositSource: "Paystack wallet funding",
+        })
+      : false;
     if (!credited) {
       // The payment is real but the credit did not land (transient DB error,
       // or the webhook is crediting it right now). Report 503, not success —

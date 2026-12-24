@@ -93,7 +93,10 @@ export async function POST(req: NextRequest) {
 
   const amountNaira = amountKobo / 100;
   const reference = `PLUG-PALMPAY-${orderNo.replace(/[^A-Za-z0-9-]/g, "")}`;
-  const ok = await creditWallet(acct.user_id, amountNaira, reference, "PalmPay bank transfer funding");
+  const ok = await creditWallet(acct.user_id, amountNaira, reference, "PalmPay bank transfer funding", {
+    notifyDeposit: true,
+    depositSource: "PalmPay bank transfer",
+  });
   if (!ok) return plain("error: credit failed", 500);
   return plain("success");
 }

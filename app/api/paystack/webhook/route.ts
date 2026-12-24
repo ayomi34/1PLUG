@@ -42,7 +42,10 @@ export async function POST(req: Request) {
       console.error("[paystack webhook] charge.success missing credit fields", { reference, amountNaira, hasUserId: !!userId });
       return NextResponse.json({ error: "charge.success missing user_id/reference/amount" }, { status: 500 });
     }
-    const credited = await creditWallet(userId, amountNaira, reference, "Paystack wallet funding (webhook)");
+    const credited = await creditWallet(userId, amountNaira, reference, "Paystack wallet funding (webhook)", {
+      notifyDeposit: true,
+      depositSource: "Paystack wallet funding",
+    });
     if (!credited) {
       console.error("[paystack webhook] wallet credit failed for", reference);
       return NextResponse.json({ error: "wallet credit failed — please retry" }, { status: 500 });
