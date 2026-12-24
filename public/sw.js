@@ -11,7 +11,7 @@
  *
  * Bump STATIC_CACHE when the caching strategy itself changes.
  */
-const STATIC_CACHE = "oneplug-static-v5"; // v5: real logo in offline header (precached), no pill
+const STATIC_CACHE = "oneplug-static-v6"; // v6: minimal Retry button
 const PRECACHE = ["/offline.html", "/branding/logo-green.png", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
