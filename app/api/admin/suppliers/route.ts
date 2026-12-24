@@ -11,6 +11,7 @@ import {
 } from "@/lib/mztelecoms";
 import {
   smeplugConfig, smeplugBalance, smeplugIsLowBalance, smeplugInvalidateBalanceCache,
+  smeplugPlanCounts, smeplugPlansDiagnostic,
 } from "@/lib/smeplug";
 import { vtpassConfig } from "@/lib/vtpass";
 import { formatNgn } from "@/lib/site";
@@ -35,6 +36,8 @@ async function supplierStatus() {
       configured: smeLive,
       balance: smeLive ? await smeplugBalance().catch(() => null) : null,
       lowBalance: smeLive ? await smeplugIsLowBalance().catch(() => false) : false,
+      planCounts: smeLive ? await smeplugPlanCounts().catch(() => null) : null,
+      plansDiagnostic: smeLive ? smeplugPlansDiagnostic() : null,
     },
     vtpass: {
       id: "vtpass",

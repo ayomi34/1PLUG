@@ -217,6 +217,31 @@ export interface SmeDataPlan {
 
 let plansCache: { at: number; byNetwork: Map<number, SmeDataPlan[]> } | null = null;
 
+/** Last /data/plans fetch outcome (admin health diagnostics; no secrets). */
+export interface SmePlansDiagnostic {
+  at: number;
+  ok: boolean;
+  status: unknown;
+  msg: string;
+  dataType: string;
+  counts: Record<string, number>;
+  sampleKeys: string[];
+}
+let plansDiag: SmePlansDiagnostic | null = null;
+export function smeplugPlansDiagnostic(): SmePlansDiagnostic | null {
+  return plansDiag;
+}
+
+/** Per-network usable plan counts (admin health; null when fetch fails). */
+export async function smeplugPlanCounts(): Promise<Record<number, number> | null> {
+  try {
+    const m = await smeFetchPlans();
+    return Object.fromEntries([...m.entries()].map(([k, v]) => [k, v.length]));
+  } catch {
+    return null;
+  }
+}
+
 function parseSizeMB(name: string): number | null {
   // NB: do NOT strip spaces first — VTpass names like "N1000 1.5GB - 30 days"
   // would merge the price into the size ("10001.5GB"). Searching for
@@ -230,32 +255,56 @@ function parseSizeMB(name: string): number | null {
 async function smeFetchPlans(): Promise<Map<number, SmeDataPlan[]>> {
   const now = Date.now();
   if (plansCache && now - plansCache.at < 300_000) return plansCache.byNetwork;
-  const json = await smeplugGet("/data/plans");
+  let json: any;
+  try {
+    json = await smeplugGet("/data/plans");
+  } catch (e: any) {
+    plansDiag = { at: Date.now(), ok: false, status: e?.status ?? null, msg: String(e?.message || e), dataType: "error", counts: {}, sampleKeys: [] };
+    throw e;
+  }
   const byNetwork = new Map<number, SmeDataPlan[]>();
   const data = json?.data;
+  let sampleItem: any = null;
   const add = (netId: number, item: any) => {
-    const planId = Number(item?.id ?? item?.plan_id);
-    const cost = Number(item?.price);
+    if (!sampleItem && item && typeof item === "object") sampleItem = item;
+    const planId = Number(item?.id ?? item?.plan_id ?? item?.planId);
+    const cost = Number(item?.price ?? item?.amount ?? item?.cost ?? item?.plan_price);
     if (!planId || !Number.isFinite(cost) || cost <= 0) return;
     const list = byNetwork.get(netId) || [];
     list.push({
       planId,
-      name: String(item?.name || item?.plan_name || ""),
+      name: String(item?.name || item?.plan_name || item?.planName || item?.title || ""),
       cost: Math.round(cost),
-      dispenseMethod: String(item?.dispense_method || item?.dispenseMethod || "").toUpperCase().trim(),
+      dispenseMethod: String(item?.dispense_method || item?.dispenseMethod || item?.method || "").toUpperCase().trim(),
     });
     byNetwork.set(netId, list);
   };
   if (Array.isArray(data)) {
     for (const item of data) {
-      const netId = smeNetworkId(String(item?.network || "")) || Number(item?.network_id);
+      const netId = smeNetworkId(String(item?.network || "")) || Number(item?.network_id) || smeNetworkId(String(item?.network_name || ""));
       if (netId) add(netId, item);
     }
   } else if (data && typeof data === "object") {
     for (const [k, plans] of Object.entries<any>(data)) {
-      if (Array.isArray(plans)) for (const item of plans) add(Number(k), item);
+      if (Array.isArray(plans)) {
+        const nid = Number(k) || smeNetworkId(k) || 0;
+        if (nid) for (const item of plans) add(nid, item);
+      }
     }
   }
+  const counts: Record<string, number> = {};
+  let total = 0;
+  for (const [k, v] of byNetwork.entries()) { counts[String(k)] = v.length; total += v.length; }
+  plansDiag = {
+    at: Date.now(),
+    ok: total > 0,
+    status: json?.status ?? null,
+    msg: String(json?.msg || json?.message || ""),
+    dataType: Array.isArray(data) ? "array" : data === null ? "null" : typeof data,
+    counts,
+    sampleKeys: sampleItem ? Object.keys(sampleItem) : [],
+  };
+  if (!total) console.error("[smeplug] /data/plans yielded no usable plans:", JSON.stringify(plansDiag));
   plansCache = { at: now, byNetwork };
   return byNetwork;
 }
@@ -283,23 +332,27 @@ export async function smeMatchDataPlan(
   }
   const wantsWeekly = /7\s*day|week/i.test(planName);
   const wantsMonthly = /30\s*day|month/i.test(planName);
-  const scored = plans
-    .map((p) => {
-      const mb = parseSizeMB(p.name);
-      if (!mb) return null;
-      if (Math.abs(mb - targetMB) > Math.max(64, targetMB * 0.08)) return null;
-      if (p.dispenseMethod && p.dispenseMethod !== "WALLET") return null;
-      if (/social|facebook|whatsapp|tiktok|youtube|night|ayoba|broadband|fibrex/i.test(p.name)) return null;
-      let score = 0;
-      if (wantsWeekly && /week|7\s*day/i.test(p.name)) score += 5;
-      if (wantsMonthly && /month|30\s*day/i.test(p.name)) score += 5;
-      if (/sme|share|awoof/i.test(p.name)) score += 2;
-      return { plan: p, score };
-    })
-    .filter((x): x is { plan: SmeDataPlan; score: number } => !!x);
-  if (!scored.length) return null;
-  scored.sort((a, b) => b.score - a.score || a.plan.cost - b.plan.cost);
-  return scored[0].plan;
+  const scorePool = (walletOnly: boolean) =>
+    plans
+      .map((p) => {
+        const mb = parseSizeMB(p.name);
+        if (!mb) return null;
+        if (Math.abs(mb - targetMB) > Math.max(64, targetMB * 0.08)) return null;
+        if (walletOnly && p.dispenseMethod && p.dispenseMethod !== "WALLET") return null;
+        if (/social|facebook|whatsapp|tiktok|youtube|night|ayoba|broadband|fibrex/i.test(p.name)) return null;
+        let score = 0;
+        if (wantsWeekly && /week|7\s*day/i.test(p.name)) score += 5;
+        if (wantsMonthly && /month|30\s*day/i.test(p.name)) score += 5;
+        if (/sme|share|awoof/i.test(p.name)) score += 2;
+        return { plan: p, score };
+      })
+      .filter((x): x is { plan: SmeDataPlan; score: number } => !!x)
+      .sort((a, b) => b.score - a.score || a.plan.cost - b.plan.cost);
+  // WALLET-dispense plans first; if none match (method labelling changed),
+  // fall back to any-method — vend failure still refunds safely.
+  const scored = scorePool(true);
+  const pool = scored.length ? scored : scorePool(false);
+  return pool[0]?.plan ?? null;
 }
 
 /** WALLET data plans for one network (dashboard catalogue), cheapest first. */
@@ -313,13 +366,13 @@ export async function smeListDataPlans(serviceID: string): Promise<SmeDataPlan[]
   } catch {
     return [];
   }
-  return plans
-    .filter(
-      (p) =>
-        (!p.dispenseMethod || p.dispenseMethod === "WALLET") &&
-        !/social|facebook|whatsapp|tiktok|youtube|night|ayoba|broadband|fibrex/i.test(p.name)
-    )
-    .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+  const junk = /social|facebook|whatsapp|tiktok|youtube|night|ayoba|broadband|fibrex/i;
+  const wallet = plans.filter((p) => (!p.dispenseMethod || p.dispenseMethod === "WALLET") && !junk.test(p.name));
+  // Fallback: if SMEPlug labels its wallet-funded plans differently (or with
+  // no method at all), an empty WALLET pool must not blank the catalogue —
+  // sell from the full junk-filtered pool; a bad vend still fails+refunds.
+  const pool = wallet.length ? wallet : plans.filter((p) => !junk.test(p.name));
+  return pool.sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
 }
 
 /** One SMEPlug plan by numeric id (server-side price re-resolution). */
