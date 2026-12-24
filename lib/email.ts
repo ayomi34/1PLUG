@@ -3,6 +3,10 @@
 // Paystack or PalmPay deposit credits a wallet, the user gets an email with
 // the amount, new balance, source and reference.
 //
+// Layout mirrors the professional fintech receipt style: light-green header
+// band with logo, centered icon + heading, transaction details, a details
+// table, and a dark-green branded footer.
+//
 // Sending is best-effort by design — a mail failure must never fail (or
 // delay past provider retry windows) a wallet credit. Callers await this so
 // serverless doesn't freeze the function before the send lands, but every
@@ -74,6 +78,7 @@ export async function sendDepositEmail(p: DepositEmailParams): Promise<boolean> 
   const tx = getTransporter();
   if (!tx) return false;
 
+  const SITE = siteUrl();
   const when = p.date || new Date();
   const dateStr = new Intl.DateTimeFormat("en-NG", {
     timeZone: "Africa/Lagos",
@@ -87,62 +92,98 @@ export async function sendDepositEmail(p: DepositEmailParams): Promise<boolean> 
   const amount = formatNgn(p.amountNaira);
   const balance = p.balanceNaira != null && Number.isFinite(p.balanceNaira) ? formatNgn(p.balanceNaira) : null;
   const firstName = (p.name || "").trim().split(/\s+/)[0];
-  const greeting = firstName ? `Hi ${esc(firstName)},` : "Hello,";
+  const greeting = firstName ? `Hello ${esc(firstName)},` : "Hello,";
   const subject = `${amount} deposit successful — your 1PLUG wallet was credited`;
 
-  const rows: Array<[string, string]> = [
-    ["Amount deposited", amount],
-    ...(balance ? [["New wallet balance", balance] as [string, string]] : []),
-    ["Source", esc(p.source)],
-    ["Reference", esc(p.reference)],
-    ["Date", esc(dateStr)],
-  ];
-  const rowsHtml = rows
-    .map(
-      ([k, v]) =>
-        `<tr><td style="padding:10px 16px;color:#5b6b62;font-size:13px;border-bottom:1px solid #eef3f0;">${k}</td><td style="padding:10px 16px;color:#10241a;font-size:14px;font-weight:600;text-align:right;border-bottom:1px solid #eef3f0;">${v}</td></tr>`
-    )
-    .join("");
+  const detailLine = (label: string, value: string) =>
+    `<p style="margin:0;font-size:13.5px;line-height:1.95;color:#10241a;font-weight:600;">${label}: ${value}</p>`;
 
-  const html = `<!doctype html>
-<html><body style="margin:0;padding:0;background:#f4f8f5;font-family:Arial,Helvetica,sans-serif;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f8f5;padding:24px 12px;">
-<tr><td align="center">
-<table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e3efe7;border-top:4px solid #0e9f6e;">
-<tr><td align="center" style="padding:30px 24px 4px;">
-<img src="https://1plug.vercel.app/branding/logo-green.png" width="158" alt="1PLUG" style="display:block;border:0;">
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background:#edf2ef;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">Your deposit of ${esc(amount)} was received and your 1PLUG wallet has been credited.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#edf2ef;">
+<tr><td align="center" style="padding:28px 10px 34px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;">
+<tr><td style="background:#d9f0e2;padding:20px 26px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td align="left" valign="middle"><img src="${SITE}/branding/logo-green.png" width="150" alt="1PLUG" style="display:block;border:0;outline:none;"></td>
+<td align="right" valign="middle"><a href="${SITE}/dashboard" style="display:inline-block;background:#0e9f6e;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;padding:10px 20px;border-radius:6px;">Open wallet</a></td>
+</tr></table>
 </td></tr>
-<tr><td align="center" style="padding:10px 24px 0;">
-<span style="display:inline-block;height:3px;width:44px;background:#0e9f6e;border-radius:99px;font-size:0;line-height:0;">&nbsp;</span>
-<div style="color:#0a7a4d;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin-top:10px;">Wallet deposit receipt</div>
+<tr><td align="center" style="padding:38px 42px 6px;">
+<img src="${SITE}/email/icon-naira.png" width="72" height="72" alt="" style="display:block;border:0;outline:none;">
+<h1 style="margin:20px 0 12px;font-size:25px;line-height:1.3;font-weight:600;color:#10241a;">Thank You for Your Deposit!</h1>
+<p style="margin:0;font-size:14.5px;line-height:1.65;color:#435359;">${greeting} We appreciate your deposit and have successfully credited your <b>1PLUG</b> wallet. Here are the full details for your records:</p>
 </td></tr>
-<tr><td style="padding:24px;">
-<p style="margin:0 0 6px;color:#10241a;font-size:15px;">${greeting}</p>
-<p style="margin:0 0 18px;color:#435359;font-size:14px;line-height:1.55;">Your deposit of <b style="color:#10241a;">${amount}</b> has been received and your 1PLUG wallet has been credited successfully.</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7fbf8;border:1px solid #e3efe7;border-radius:12px;">${rowsHtml}</table>
-<p style="margin:18px 0 20px;color:#5b6b62;font-size:12.5px;line-height:1.55;">You can spend this balance on airtime, data, cable TV, electricity and more. If you did not make this deposit, please contact 1PLUG support right away and quote the reference above.</p>
-<a href="${siteUrl()}/dashboard" style="display:block;text-align:center;background:#0e9f6e;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:13px 20px;border-radius:10px;">Open my wallet</a>
+<tr><td align="center" style="padding:24px 42px 0;">
+<p style="margin:0 0 8px;font-size:16.5px;font-weight:600;color:#10241a;">Transaction Details</p>
+${detailLine("Transaction Amount", esc(amount))}
+${detailLine("Transaction Date", esc(dateStr))}
+${detailLine("Transaction ID", "#" + esc(p.reference))}
+${balance ? detailLine("New Wallet Balance", esc(balance)) : ""}
 </td></tr>
-<tr><td style="padding:16px 24px;background:#f7fbf8;border-top:1px solid #eef3f0;color:#7d99a5;font-size:12px;line-height:1.5;">1PLUG · Airtime, Data &amp; Bill Payments<br>This is an automatic receipt for your deposit. Please do not reply to this email.</td></tr>
+<tr><td style="padding:26px 42px 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#d9f0e2;border-radius:8px;padding:13px 18px;font-size:16px;font-weight:700;color:#0a3524;">Deposit Details</td></tr></table>
+</td></tr>
+<tr><td style="padding:14px 42px 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 6px;font-size:12.5px;font-weight:700;color:#10241a;">Item Description</td>
+<td align="center" style="padding:8px 6px;font-size:12.5px;font-weight:700;color:#10241a;">Quantity</td>
+<td align="right" style="padding:8px 6px;font-size:12.5px;font-weight:700;color:#10241a;">Price</td>
+<td align="right" style="padding:8px 6px;font-size:12.5px;font-weight:700;color:#10241a;">Total Price</td></tr>
+<tr><td style="padding:8px 6px;font-size:13px;color:#435359;">${esc(p.source)}</td>
+<td align="center" style="padding:8px 6px;font-size:13px;color:#435359;">1</td>
+<td align="right" style="padding:8px 6px;font-size:13px;color:#435359;">${esc(amount)}</td>
+<td align="right" style="padding:8px 6px;font-size:13px;color:#435359;">${esc(amount)}</td></tr>
+<tr><td style="padding:10px 6px 2px;font-size:13.5px;font-weight:700;color:#10241a;">Total Credited</td>
+<td></td><td></td>
+<td align="right" style="padding:10px 6px 2px;font-size:13.5px;font-weight:700;color:#10241a;">${esc(amount)}</td></tr>
+</table>
+</td></tr>
+<tr><td align="center" style="padding:24px 46px 0;">
+<p style="margin:0;font-size:12.5px;line-height:1.65;color:#7d99a5;">Please save this email for your records. If you have any questions about this deposit or need further assistance, our customer support team is here to help at any time. If you didn&rsquo;t make this deposit, please contact 1PLUG support right away and quote the reference above.</p>
+</td></tr>
+<tr><td align="center" style="padding:22px 42px 36px;">
+<a href="${SITE}/dashboard" style="display:inline-block;background:#0e9f6e;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:13px 34px;border-radius:8px;">View My Wallet</a>
+</td></tr>
+<tr><td align="center" style="background:#0a3524;padding:30px 24px 28px;">
+<img src="${SITE}/branding/logo-email-white.png" width="142" alt="1PLUG" style="display:block;border:0;outline:none;margin:0 auto;">
+<p style="margin:18px 0 0;font-size:12.5px;line-height:1.6;">
+<a href="${SITE}/privacy" style="color:#bfe3cf;text-decoration:none;">Privacy Policy</a>
+<span style="color:#5f8571;">&nbsp;&middot;&nbsp;</span>
+<a href="${SITE}/terms" style="color:#bfe3cf;text-decoration:none;">Terms &amp; Conditions</a>
+<span style="color:#5f8571;">&nbsp;&middot;&nbsp;</span>
+<a href="${SITE}/faq" style="color:#bfe3cf;text-decoration:none;">Contact Us</a>
+</p>
+<p style="margin:14px 0 0;font-size:11.5px;line-height:1.6;color:#7fa08d;">Airtime, Data &amp; Bill Payments &mdash; delivered in seconds.<br>&copy; 2026 1PLUG. All rights reserved.</p>
+</td></tr>
 </table>
 </td></tr>
 </table>
-</body></html>`;
+</body>
+</html>`;
 
   const text = [
-    `${firstName ? `Hi ${firstName}` : "Hello"},`,
+    `Thank You for Your Deposit!`,
     ``,
-    `Your deposit of ${amount} has been received and your 1PLUG wallet has been credited successfully.`,
+    `${firstName ? `Hello ${firstName}` : "Hello"},`,
+    `We appreciate your deposit and have successfully credited your 1PLUG wallet. Here are the full details for your records:`,
     ``,
-    `Amount deposited: ${amount}`,
-    ...(balance ? [`New wallet balance: ${balance}`] : []),
-    `Source: ${p.source}`,
-    `Reference: ${p.reference}`,
-    `Date: ${dateStr}`,
+    `Transaction Details`,
+    `Transaction Amount: ${amount}`,
+    `Transaction Date: ${dateStr}`,
+    `Transaction ID: #${p.reference}`,
+    ...(balance ? [`New Wallet Balance: ${balance}`] : []),
     ``,
-    `Open your wallet: ${siteUrl()}/dashboard`,
+    `Deposit Details`,
+    `${p.source} x1 — ${amount}`,
+    `Total Credited: ${amount}`,
     ``,
-    `If you did not make this deposit, please contact 1PLUG support right away and quote the reference above.`,
+    `Please save this email for your records. If you have any questions about this deposit or need further assistance, our customer support team is here to help at any time.`,
+    ``,
+    `View your wallet: ${SITE}/dashboard`,
     ``,
     `— 1PLUG`,
   ].join("\n");
