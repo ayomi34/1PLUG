@@ -2,7 +2,8 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { supabaseAdmin } from "@/lib/supabase";
-import { vtpassConfig, markupPercent } from "@/lib/vtpass";
+import { vtpassConfig } from "@/lib/vtpass";
+import { effectiveMarkupPercent } from "@/lib/pricing";
 import { mzConfig, mzBalance, mzIsLowBalance, mzLowBalanceThreshold } from "@/lib/mztelecoms";
 import { mzAutoTopupEnabled, mzTopupMinNgn } from "@/lib/mz-topup";
 import { paystackLive, paystackBalance } from "@/lib/paystack";
@@ -128,7 +129,7 @@ export async function GET(req: Request) {
       mzTopupMinNgn: mzTopupMinNgn(),
       paystackLive: paystackLive(),
       paystackBalanceNgn: psBalance,
-      markupPercent: markupPercent(),
+      markupPercent: await effectiveMarkupPercent(),
     },
     recent: recent.map((t) => ({ ...t, email: emailById.get(t.user_id) || "" })),
   });

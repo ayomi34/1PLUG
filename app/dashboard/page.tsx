@@ -202,6 +202,19 @@ export default function DashboardPage() {
   // NIN slip purchase (ID Verify)
   const [ninMethod, setNinMethod] = useState<"nin" | "pnv">("nin");
   const [ninSlip, setNinSlip] = useState<string>("regular");
+  const [slipPriceMap, setSlipPriceMap] = useState<Record<string, number>>({});
+  const slipPriceOf = (v: string) => slipPriceMap[v] ?? NIN_SLIP_OPTIONS.find((o) => o.value === v)?.price ?? 0;
+  useEffect(() => {
+    fetch("/api/id-verify/prices")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        const m: Record<string, number> = {};
+        for (const x of d.slipPrices || []) m[x.value] = Number(x.sellPriceNgn);
+        setSlipPriceMap(m);
+      })
+      .catch(() => {});
+  }, []);
   const [ninIdNumber, setNinIdNumber] = useState("");
   const [ninConsent, setNinConsent] = useState(false);
   const [ninBusy, setNinBusy] = useState(false);
@@ -1246,8 +1259,9 @@ export default function DashboardPage() {
     if (ninMethod === "pnv" && !/^0[789][01]\d{8}$/.test(digits)) { setNinError("Enter a valid phone number linked to the NIN."); return; }
     if (!ninConsent) { setNinError("Please acknowledge the consent below to verify this NIN."); return; }
     const opt = NIN_SLIP_OPTIONS.find((o) => o.value === ninSlip);
-    if (balance < (opt?.price ?? 0)) {
-      setNinError(`Insufficient wallet balance (${formatNgn(balance)}). ${opt?.label} is ${formatNgn(opt?.price ?? 0)} — fund your wallet and try again.`);
+    const slipPrice = slipPriceOf(ninSlip);
+    if (balance < slipPrice) {
+      setNinError(`Insufficient wallet balance (${formatNgn(balance)}). ${opt?.label} is ${formatNgn(slipPrice)} — fund your wallet and try again.`);
       return;
     }
     setNinBusy(true);
@@ -2323,7 +2337,7 @@ export default function DashboardPage() {
                 <label>Slip Type</label>
                 <select className="input" value={ninSlip} onChange={(e) => setNinSlip(e.target.value)}>
                   {NIN_SLIP_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label} — {formatNgn(o.price)}</option>
+                    <option key={o.value} value={o.value}>{o.label} — {formatNgn(slipPriceOf(o.value))}</option>
                   ))}
                 </select>
                 <div className="hint">{NIN_SLIP_OPTIONS.find((o) => o.value === ninSlip)?.blurb}</div>
@@ -2335,7 +2349,7 @@ export default function DashboardPage() {
               </div>
               <div className="field">
                 <label>Amount</label>
-                <input className="input" readOnly value={formatNgn(NIN_SLIP_OPTIONS.find((o) => o.value === ninSlip)?.price ?? 0)} />
+                <input className="input" readOnly value={formatNgn(slipPriceOf(ninSlip))} />
               </div>
               <div className="field">
                 <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400, lineHeight: 1.5 }}>

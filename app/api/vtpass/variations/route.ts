@@ -3,7 +3,8 @@
 // built-in catalogue only if the live lookup fails; when VTPass keys are not
 // configured at all it returns 503.
 import { NextResponse } from "next/server";
-import { vtpassGetVariations, markupPercent, vtpassConfig } from "@/lib/vtpass";
+import { vtpassGetVariations, vtpassConfig } from "@/lib/vtpass";
+import { effectiveMarkupPercent } from "@/lib/pricing";
 import { mzConfig } from "@/lib/mztelecoms";
 import { mzDataDisplayPlans } from "@/lib/mz-plans";
 
@@ -18,6 +19,7 @@ export async function GET(req: Request) {
   }
   try {
     const { source, variations } = await vtpassGetVariations(serviceID);
+    const pct = await effectiveMarkupPercent();
     // MZ data plans are listed first on the website (code "mz-<MZ plan id>"),
     // followed by VTpass-only plans. mz- codes are resolved server-side in
     // /api/vtpass/pay (price + direct MZ vending by plan ID).
@@ -26,11 +28,11 @@ export async function GET(req: Request) {
       return NextResponse.json({
         serviceID,
         source: source === "live" ? "mz+vtpass-live" : "mz+vtpass-catalogue",
-        markupPercent: markupPercent(),
+        markupPercent: pct,
         variations: display,
       });
     }
-    return NextResponse.json({ serviceID, source, markupPercent: markupPercent(), variations });
+    return NextResponse.json({ serviceID, source, markupPercent: pct, variations });
   } catch (e) {
     return NextResponse.json({ error: "Could not load plans: " + String(e) }, { status: 502 });
   }

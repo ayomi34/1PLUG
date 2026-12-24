@@ -2,7 +2,8 @@
 // show honestly whether each live service is configured, and you can verify
 // your deployment env.
 import { NextResponse } from "next/server";
-import { vtpassConfig, markupPercent } from "@/lib/vtpass";
+import { vtpassConfig } from "@/lib/vtpass";
+import { effectiveMarkupPercent } from "@/lib/pricing";
 import { paystackLive } from "@/lib/paystack";
 import { supabaseConfigured, supabaseAdmin } from "@/lib/supabase";
 import { mzConfig, mzIsLowBalance, mzLowBalanceThreshold } from "@/lib/mztelecoms";
@@ -31,7 +32,7 @@ export async function GET() {
     palmpayWebhookConfigured: palmpayWebhookConfigured(),
     supabaseConfigured: supabaseConfigured(),
     supabaseAdminConfigured: !!supabaseAdmin(),
-    markupPercent: markupPercent(),
+    markupPercent: await effectiveMarkupPercent(),
     healthy: true,
   });
 }

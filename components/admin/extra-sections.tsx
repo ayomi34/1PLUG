@@ -5,16 +5,27 @@ import { Percent, Network, KeyRound, Eye, Coins } from "lucide-react";
 import { formatNgn } from "@/lib/site";
 import { api, fmtDate, LoadingBlock, Kpi, EmptyRow, type SectionProps } from "./shared";
 
-export function PricingSection({ fail }: SectionProps) {
-  const [data, setData] = useState<any>(null);
+export function PricingSection({ notify, fail }: SectionProps) {
+  const [summary, setSummary] = useState<any>(null);
   const [reports, setReports] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [markup, setMarkup] = useState("");
+  const [draftSlips, setDraftSlips] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  const applySummary = (sm: any) => {
+    setSummary(sm);
+    setMarkup(String(sm.markupPercent ?? 0));
+    const d: Record<string, string> = {};
+    for (const x of sm.slipPrices || []) d[x.value] = String(x.sellPriceNgn);
+    setDraftSlips(d);
+  };
 
   useEffect(() => {
     (async () => {
       try {
-        const [p, r] = await Promise.all([api("/api/admin/providers"), api("/api/admin/reports?days=7")]);
-        setData(p);
+        const [pr, r] = await Promise.all([api("/api/admin/pricing"), api("/api/admin/reports?days=7")]);
+        applySummary(pr);
         setReports(r);
       } catch (e) {
         fail(e);
@@ -24,34 +35,100 @@ export function PricingSection({ fail }: SectionProps) {
     })();
   }, [fail]);
 
-  if (loading || !data) return <LoadingBlock label="Loading pricing…" />;
-  const p = data.providers;
+  if (loading || !summary) return <LoadingBlock label="Loading pricing…" />;
+
+  const canEdit = !!summary.canEdit;
+  const slips: any[] = summary.slipPrices || [];
+  const dirty =
+    Number(markup) !== Number(summary.markupPercent) ||
+    slips.some((x) => Number(draftSlips[x.value]) !== Number(x.sellPriceNgn));
+
+  async function save() {
+    const slipPrices: Record<string, number> = {};
+    for (const x of slips) slipPrices[x.value] = Number(draftSlips[x.value]);
+    setBusy(true);
+    try {
+      const r = await api("/api/admin/pricing", {
+        method: "POST",
+        body: JSON.stringify({ markupPercent: Number(markup), slipPrices }),
+      });
+      applySummary(r);
+      notify("Prices saved — live now");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const sourceLabel = (src: string) => (src === "panel" ? "Panel" : src === "env" ? "Env" : "Default");
 
   return (
     <>
       <div className="adm-grid">
-        <Kpi icon={<Percent size={16} />} label="VTpass markup" value={`${p.markupPercent}%`} />
+        <Kpi icon={<Percent size={16} />} label="VTpass markup" value={`${summary.markupPercent}%`} />
         <Kpi icon={<Coins size={16} />} label="Purchase volume · 7d" value={reports ? formatNgn(reports.totals.purchaseVolumeNgn) : "—"} sub={reports ? `${reports.totals.purchaseCount} completed purchases` : undefined} />
       </div>
 
       <div className="adm-card">
-          <h2>NIN slip sell prices</h2>
-          <div className="adm-tablewrap">
-            <table className="adm-table adm-table-compact">
-              <thead><tr><th>Slip type</th><th>Sell price</th><th>Default</th></tr></thead>
-              <tbody>
-                {(data.slipPrices || []).map((s: any) => (
-                  <tr key={s.value}>
-                    <td>{s.label}</td>
-                    <td><b>{formatNgn(Number(s.sellPriceNgn))}</b></td>
-                    <td className="muted">{s.sellPriceNgn !== s.defaultPriceNgn ? formatNgn(Number(s.defaultPriceNgn)) : "—"}</td>
-                  </tr>
-                ))}
-                {(data.slipPrices || []).length === 0 && <EmptyRow colSpan={3}>No slip pricing configured</EmptyRow>}
-              </tbody>
-            </table>
-          </div>
+        <h2>Price regulation</h2>
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "end", marginTop: 6 }}>
+          <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
+            VTpass markup (%)
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={200}
+              step="0.5"
+              value={markup}
+              disabled={!canEdit}
+              onChange={(e) => setMarkup(e.target.value)}
+              style={{ width: 140 }}
+            />
+          </label>
+          <span className="muted" style={{ fontSize: 11, paddingBottom: 9 }}>
+            {summary.markupSource === "panel" ? "Set in panel" : summary.markupSource === "env" ? "From server env" : "Default 0%"}
+          </span>
         </div>
+
+        <div className="adm-tablewrap" style={{ marginTop: 16 }}>
+          <table className="adm-table adm-table-compact">
+            <thead><tr><th>Slip type</th><th>Sell price (₦)</th><th>Default</th><th>Source</th></tr></thead>
+            <tbody>
+              {slips.map((x) => (
+                <tr key={x.value}>
+                  <td>{x.label}</td>
+                  <td>
+                    <input
+                      className="input"
+                      type="number"
+                      min={1}
+                      step="1"
+                      value={draftSlips[x.value] ?? ""}
+                      disabled={!canEdit}
+                      onChange={(e) => setDraftSlips((d) => ({ ...d, [x.value]: e.target.value }))}
+                      style={{ width: 120 }}
+                      aria-label={`${x.label} sell price`}
+                    />
+                  </td>
+                  <td className="muted">{formatNgn(Number(x.defaultPriceNgn))}</td>
+                  <td className="muted">{sourceLabel(x.source)}</td>
+                </tr>
+              ))}
+              {slips.length === 0 && <EmptyRow colSpan={4}>No slip pricing configured</EmptyRow>}
+            </tbody>
+          </table>
+        </div>
+
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 14 }}>
+          <button type="button" className="btn adm-btn-sm" disabled={!canEdit || busy || !dirty} onClick={save}>
+            {busy ? "Saving…" : "Save prices"}
+          </button>
+          {dirty && canEdit && <span className="muted" style={{ fontSize: 11 }}>Unsaved changes</span>}
+          {!canEdit && <span className="muted" style={{ fontSize: 11 }}>Only Super Admin, Admin or Finance can change prices.</span>}
+        </div>
+      </div>
     </>
   );
 }

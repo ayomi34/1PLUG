@@ -34,6 +34,7 @@ const WRITE_ROLES: Record<SettingKey, AdminRole[]> = {
   website_draft: ["super_admin", "admin"],
   website_published: ["super_admin", "admin"],
   website_faqs: ["super_admin", "admin"],
+  pricing: ["super_admin", "admin", "finance"],
 };
 
 /* ------------------------------------------------------------ sanitizers */

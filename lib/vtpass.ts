@@ -12,6 +12,7 @@
 // loudly ("not configured") instead of faking a successful vending.
 
 import { EXAM_SELL_PRICE_OVERRIDES, fallbackPlansForService, type Category, type Plan } from "./catalog";
+import { effectiveMarkupPercent } from "./pricing";
 
 export interface VtpassConfig {
   baseUrl: string;
@@ -46,8 +47,8 @@ export const markupPercent = (): number => {
   return Number.isFinite(n) && n >= 0 ? n : 0;
 };
 
-export const applyMarkup = (cost: number): number =>
-  Math.round(cost * (1 + markupPercent() / 100) * 100) / 100;
+export const applyMarkup = (cost: number, pct?: number): number =>
+  Math.round(cost * (1 + (pct ?? markupPercent()) / 100) * 100) / 100;
 
 async function vtpassFetch(path: string, init?: RequestInit, timeoutMs = 30000): Promise<any> {
   const cfg = vtpassConfig();
@@ -165,10 +166,11 @@ export async function vtpassGetVariations(serviceID: string): Promise<{ source: 
   try {
     const data = await vtpassFetch(`service-variations?serviceID=${encodeURIComponent(serviceID)}`);
     const list: any[] = data?.content?.variations || data?.content?.variation || [];
+    const pct = await effectiveMarkupPercent();
     const variations: Plan[] = list
       .map((v: any) => {
         const code = String(v.variation_code ?? v.code ?? "");
-        const providerAmount = applyMarkup(Number(v.variation_amount ?? v.amount ?? 0));
+        const providerAmount = applyMarkup(Number(v.variation_amount ?? v.amount ?? 0), pct);
         const sellOverride = EXAM_SELL_PRICE_OVERRIDES[code];
         return {
           code,
@@ -193,7 +195,7 @@ export async function resolvePlanPrice(serviceID: string, variationCode?: string
   const hit = variations.find((v) => v.code === variationCode);
   if (hit) return hit;
   const fb = fallbackPlansForService(serviceID).find((v) => v.code === variationCode);
-  return fb ? { ...fb, amount: applyMarkup(fb.amount) } : null;
+  return fb ? { ...fb, amount: applyMarkup(fb.amount, await effectiveMarkupPercent()) } : null;
 }
 
 export async function vtpassVerifyMerchant(

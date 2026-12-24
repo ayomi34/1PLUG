@@ -9,6 +9,7 @@
 //   website_draft     unpublished homepage/CMS edits
 //   website_published live homepage content (landing + SEO + legal + FAQs)
 //   website_faqs      published FAQ list (falls back to code defaults when empty)
+//   pricing           VTpass markup % + NIN slip sell prices (panel overrides)
 //
 // Every write from the admin panel goes through POST /api/admin/settings,
 // which sanitizes and writes an audit row (writeAudit below).
@@ -24,6 +25,7 @@ export const SETTING_KEYS = [
   "website_draft",
   "website_published",
   "website_faqs",
+  "pricing",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
@@ -64,6 +66,13 @@ export const DEFAULT_PLATFORM = {
 };
 
 export const DEFAULT_SECURITY = { ipAllowlist: [] as string[] };
+
+/** Panel price regulation: null markup = fall back to PRICE_MARKUP_PERCENT env. */
+export interface PricingSettings {
+  markupPercent: number | null;
+  slipPrices: Record<string, number>;
+}
+export const DEFAULT_PRICING: PricingSettings = { markupPercent: null, slipPrices: {} };
 
 export interface WebsiteContent {
   heroTitle: string;
@@ -190,6 +199,22 @@ export async function getSecuritySettings(): Promise<typeof DEFAULT_SECURITY> {
   const raw = await getRawSetting("security");
   const list = Array.isArray(raw?.ipAllowlist) ? raw.ipAllowlist.filter((x: any) => typeof x === "string" && x.trim()) : [];
   return { ipAllowlist: list.slice(0, 50) };
+}
+
+export async function getPricing(): Promise<PricingSettings> {
+  const raw = await getRawSetting("pricing");
+  if (!raw || typeof raw !== "object") return { markupPercent: null, slipPrices: {} };
+  const m = Number(raw.markupPercent);
+  const markupPercent =
+    raw.markupPercent != null && Number.isFinite(m) && m >= 0 && m <= 200 ? m : null;
+  const slipPrices: Record<string, number> = {};
+  if (raw.slipPrices && typeof raw.slipPrices === "object") {
+    for (const [k, v] of Object.entries(raw.slipPrices)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0 && n <= 1_000_000) slipPrices[k] = n;
+    }
+  }
+  return { markupPercent, slipPrices };
 }
 
 export async function getWebsiteDraft(): Promise<WebsiteContent> {

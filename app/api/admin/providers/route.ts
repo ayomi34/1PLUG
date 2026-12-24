@@ -3,11 +3,11 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { supabaseAdmin } from "@/lib/supabase";
-import { vtpassConfig, markupPercent } from "@/lib/vtpass";
+import { vtpassConfig } from "@/lib/vtpass";
+import { pricingSummary } from "@/lib/pricing";
 import { mzConfig, mzBalance, mzIsLowBalance, mzLowBalanceThreshold } from "@/lib/mztelecoms";
 import { mzAutoTopupEnabled, mzTopupMinNgn, processMzTopups } from "@/lib/mz-topup";
 import { paystackLive, paystackBalance } from "@/lib/paystack";
-import { NIN_SLIP_OPTIONS, ninSlipSellPrice } from "@/lib/id-slip";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +25,7 @@ export async function GET(req: Request) {
     paystackLive() ? paystackBalance().catch(() => null) : Promise.resolve(null),
   ]);
 
+  const summary = await pricingSummary();
   return NextResponse.json({
     providers: {
       vtpassLive: vtpassConfig().live,
@@ -36,9 +37,9 @@ export async function GET(req: Request) {
       mzTopupMinNgn: mzTopupMinNgn(),
       paystackLive: paystackLive(),
       paystackBalanceNgn: psBalance,
-      markupPercent: markupPercent(),
+      markupPercent: summary.markupPercent,
     },
-    slipPrices: NIN_SLIP_OPTIONS.map((o) => ({ value: o.value, label: o.label, sellPriceNgn: ninSlipSellPrice(o.value), defaultPriceNgn: o.price })),
+    slipPrices: summary.slipPrices,
     topupQueue: queue || [],
   });
 }
