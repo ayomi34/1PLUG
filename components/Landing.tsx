@@ -133,7 +133,7 @@ export default function Landing() {
             <a className="ep-btn-primary ep-btn-lg" style={W?.brandColor ? { background: W.brandColor } : undefined} href="/register">{W?.heroButton || "Get Started"}</a>
           </div>
           <div className="ep-hero-media">
-            <img src="/landing/hero-friends.jpg" alt="Friends using 1PLUG on a phone" />
+            <img src="/landing/hero-friends.webp" alt="Friends using 1PLUG on a phone" />
             <div className="ep-hero-notif">
               <span className="ep-hero-notif-ico"><IconCheckCircle size={20} /></span>
               <div>

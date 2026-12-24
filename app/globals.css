@@ -607,15 +607,9 @@ img, svg, video { max-width: 100%; }
 .ep-hero-copy h1 { font-size: clamp(1.55rem, 2vw, 1.9rem); line-height: 1.12; letter-spacing: -.03em; font-weight: 400; color: #0b0d0c; max-width: 400px; }
 .ep-hero-copy p { margin: 16px 0 22px; font-size: .86rem; line-height: 1.5; font-weight: 400; color: #6a726c; max-width: 380px; }
 .ep-hero-media { position: relative; min-width: 0; }
-.ep-hero-media::before {
-  content: ""; position: absolute; inset: -16px -12px 8px -8px;
-  background: #0da457; transform: rotate(-1.6deg);
-  border-radius: 56% 44% 48% 52% / 46% 54% 52% 48%;
-}
 .ep-hero-media img {
   position: relative; z-index: 1;
-  width: 100%; height: 100%; object-fit: cover; object-position: 78% 42%; display: block;
-  border-radius: 54% 46% 50% 50% / 44% 52% 48% 56%;
+  width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; display: block;
 }
 .ep-hero-notif {
   position: absolute; z-index: 2; left: 1%; bottom: 15%; display: flex; gap: 12px; align-items: flex-start;
