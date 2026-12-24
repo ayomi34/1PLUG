@@ -41,6 +41,24 @@ export default function ResetPasswordPage() {
     let stored = "";
     try { stored = sessionStorage.getItem("1plug_reset_email") || sessionStorage.getItem("1plug_pending_email") || ""; } catch {}
     if (q || stored) setEmail(q || stored);
+
+    // Arrived via the emailed reset LINK (not the code path): Supabase
+    // creates a recovery session from the URL hash. Jump straight to
+    // "set new password" — no code entry needed on this device.
+    const sb = supabaseBrowser();
+    if (!sb) return;
+    const { data: sub } = sb.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setStage("password");
+        setError(null);
+      }
+    });
+    if (window.location.hash.includes("access_token") || window.location.hash.includes("type=recovery")) {
+      sb.auth.getSession().then(({ data }) => {
+        if (data.session) setStage("password");
+      });
+    }
+    return () => sub.subscription.unsubscribe();
   }, []);
 
   async function verifyCode(codeStr: string) {

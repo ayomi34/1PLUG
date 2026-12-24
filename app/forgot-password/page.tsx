@@ -44,7 +44,7 @@ export default function ForgotPasswordPage() {
       const sb = supabaseBrowser();
       if (!sb) throw new Error("Accounts are not configured on this site yet.");
       const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/login`,
+        redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) throw error;
       try { sessionStorage.setItem("1plug_reset_email", email.trim()); } catch {}

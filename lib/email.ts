@@ -108,10 +108,13 @@ export async function sendDepositEmail(p: DepositEmailParams): Promise<boolean> 
 <html><body style="margin:0;padding:0;background:#f4f8f5;font-family:Arial,Helvetica,sans-serif;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f8f5;padding:24px 12px;">
 <tr><td align="center">
-<table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e3efe7;">
-<tr><td style="background:#0a3524;padding:22px 24px;">
-<div style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:.02em;">1PLUG</div>
-<div style="color:#a8d8bc;font-size:12.5px;margin-top:3px;">Wallet deposit receipt</div>
+<table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e3efe7;border-top:4px solid #0e9f6e;">
+<tr><td align="center" style="padding:30px 24px 4px;">
+<img src="https://1plug.vercel.app/branding/logo-green.png" width="158" alt="1PLUG" style="display:block;border:0;">
+</td></tr>
+<tr><td align="center" style="padding:10px 24px 0;">
+<span style="display:inline-block;height:3px;width:44px;background:#0e9f6e;border-radius:99px;font-size:0;line-height:0;">&nbsp;</span>
+<div style="color:#0a7a4d;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin-top:10px;">Wallet deposit receipt</div>
 </td></tr>
 <tr><td style="padding:24px;">
 <p style="margin:0 0 6px;color:#10241a;font-size:15px;">${greeting}</p>

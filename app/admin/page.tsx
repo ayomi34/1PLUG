@@ -566,6 +566,7 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
                     <td>
                       <b>{u.fullName || "—"}</b>
                       <div className="muted" style={{ fontSize: 11 }}>{u.email || u.id}</div>
+                      {u.accountId && <div className="muted" style={{ fontSize: 11 }}>Account ID: <b style={{ color: "inherit" }}>{u.accountId}</b></div>}
                     </td>
                     <td>{u.phone || "—"}</td>
                     <td>{formatNgn(Number(u.balance || 0))}</td>
@@ -602,6 +603,8 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
               <dl className="adm-kv">
                 <dt>Email</dt>
                 <dd>{detail.auth?.email || detail.profile?.email || "—"}</dd>
+                <dt>Account ID</dt>
+                <dd style={{ fontFamily: "monospace" }}>{detail.profile?.user_code || "—"}</dd>
                 <dt>Name</dt>
                 <dd>{detail.profile?.full_name || "—"}</dd>
                 <dt>Phone</dt>

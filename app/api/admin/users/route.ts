@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
 
   const [{ data: profs }, { data: wallets }] = await Promise.all([
-    admin.from("profiles").select("id,full_name,email,phone,created_at").order("created_at", { ascending: false }).limit(1000),
+    admin.from("profiles").select("id,full_name,email,phone,created_at,user_code").order("created_at", { ascending: false }).limit(1000),
     admin.from("wallets").select("user_id,balance"),
   ]);
   const balById = new Map((wallets || []).map((w) => [w.user_id, Number(w.balance || 0)]));
@@ -30,6 +30,7 @@ export async function GET(req: Request) {
       (p.email || "").toLowerCase().includes(q) ||
       (p.full_name || "").toLowerCase().includes(q) ||
       (p.phone || "").includes(q) ||
+      (p.user_code || "").includes(q) ||
       p.id === q
   );
   const slice = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
@@ -46,6 +47,7 @@ export async function GET(req: Request) {
   return NextResponse.json({
     users: slice.map((p) => ({
       id: p.id,
+      accountId: p.user_code || "",
       email: p.email || "",
       fullName: p.full_name || "",
       phone: p.phone || "",

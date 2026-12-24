@@ -2211,6 +2211,7 @@ export default function DashboardPage() {
           {profError && <div className="alert error">{profError}</div>}
           {profNotice && <div className="alert success">{profNotice}</div>}
           <div className="summary-row"><span>Email</span><span>{userEmail}</span></div>
+          <div className="summary-row"><span>Account ID</span><span style={{ fontFamily: "monospace", fontSize: ".85rem", letterSpacing: ".08em" }}>{shortUserId || "—"}</span></div>
           <div className="summary-row"><span>Wallet balance</span><span>{formatNgn(balance)}</span></div>
           <form onSubmit={saveProfile} style={{ marginTop: 14 }}>
             <div className="field">

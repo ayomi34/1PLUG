@@ -80,7 +80,7 @@ export function WalletsSection({ notify, fail, go }: SectionProps) {
                 {found.map((u) => (
                   <tr key={u.id}>
                     <td><b>{u.fullName || "—"}</b></td>
-                    <td>{u.email}</td>
+                    <td>{u.email}{u.accountId && <div className="muted" style={{ fontSize: 11 }}>Account ID: {u.accountId}</div>}</td>
                     <td>{formatNgn(Number(u.balance || 0))}</td>
                     <td>{u.kycStatus ? statusPill(u.kycStatus) : <Pill tone="mut">none</Pill>}</td>
                     <td>

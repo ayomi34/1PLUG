@@ -1,0 +1,10 @@
+{
+  "confirmation": "Confirm your 1PLUG account",
+  "recovery": "Reset your 1PLUG password",
+  "magic-link": "Your 1PLUG sign-in code",
+  "invite": "You're invited to 1PLUG",
+  "email-change": "Confirm your new 1PLUG email",
+  "reauthentication": "Your 1PLUG verification code",
+  "password-changed": "Your 1PLUG password was changed",
+  "email-changed": "Your 1PLUG email address was changed"
+}
