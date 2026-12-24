@@ -6,131 +6,162 @@
 <meta name="theme-color" content="#ffffff" />
 <title>1Plug — You're Offline</title>
 <style>
+  /* Flat 2D offline page: solid colours only, no gradients/shadows,
+     locked to one screen (100dvh, no scrolling on any phone). */
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; }
+  html, body { height: 100%; overflow: hidden; }
   body {
     font-family: Poppins, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background:
-      radial-gradient(460px 260px at 102% -4%, #e6f9ee 0%, transparent 70%),
-      radial-gradient(380px 220px at -6% 0%, #effaf2 0%, transparent 70%),
-      #ffffff;
+    background: #ffffff;
     color: #16281f;
-    min-height: 100dvh;
+    height: 100dvh;
     display: flex; flex-direction: column;
     padding-top: env(safe-area-inset-top);
-    overflow-x: hidden;
+    position: relative;
   }
-
-  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-  .a1 { animation: rise .5s ease-out both; }
-  .a2 { animation: rise .5s ease-out .08s both; }
-  .a3 { animation: rise .5s ease-out .16s both; }
-  .a4 { animation: rise .5s ease-out .24s both; }
-  .a5 { animation: rise .5s ease-out .32s both; }
+  .flat-circle { position: absolute; border-radius: 50%; background: #e9f9f0; pointer-events: none; }
+  .flat-circle.c1 { width: 240px; height: 240px; top: -120px; right: -80px; }
+  .flat-circle.c2 { width: 180px; height: 180px; top: -90px; left: -100px; background: #f2fbf5; }
 
   header {
+    position: relative;
     display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 20px 4px;
+    padding: 16px 20px 2px;
+    flex-shrink: 0;
   }
-  header .logo-img { height: 38px; width: auto; display: block; }
+  .logo { position: relative; font-size: 31px; font-weight: 800; color: #0c6b3a; letter-spacing: -.5px; line-height: 1; }
+  .logo .odot {
+    position: absolute; top: 1px; margin-left: 2px;
+    width: 10px; height: 10px; border-radius: 50%; background: #ff8f1f;
+    display: inline-block;
+  }
   .net-pill {
     display: inline-flex; align-items: center; gap: 8px;
     background: #d9f7e7; color: #14532d;
     font-size: 13.5px; font-weight: 600;
     padding: 9px 16px; border-radius: 999px;
-    box-shadow: inset 0 0 0 1px rgba(18, 161, 80, .12);
     white-space: nowrap;
   }
-  .net-pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #16b364; animation: blink 1.8s ease-in-out infinite; }
-  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  .net-pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #16b364; }
 
-  main { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 22px 0; width: 100%; }
+  main {
+    position: relative;
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    padding: 4px 22px 0;
+  }
 
-  .illustration { width: min(100%, 580px); height: auto; display: block; margin-top: 2px; }
+  .art { width: min(84vw, 340px); height: auto; max-height: 30dvh; display: block; }
 
-  h1 { font-size: clamp(36px, 9.5vw, 50px); font-weight: 800; letter-spacing: -.5px; line-height: 1.08; margin-top: 6px; }
+  h1 { font-size: clamp(30px, 8.5vw, 44px); font-weight: 800; letter-spacing: -.5px; line-height: 1.1; margin-top: 10px; }
   h1 .dark { color: #0a3d2c; }
   h1 .green { color: #12a150; }
 
-  .sub { margin-top: 14px; font-size: 16.5px; line-height: 1.55; color: #33475b; max-width: 360px; }
+  .sub { margin-top: 10px; font-size: 15.5px; line-height: 1.5; color: #33475b; max-width: 340px; }
 
   .retry-btn {
-    margin-top: 26px; width: min(88%, 360px);
+    margin-top: 20px; width: min(88%, 360px);
     display: inline-flex; align-items: center; justify-content: center; gap: 16px;
-    background: linear-gradient(180deg, #13b860 0%, #0b9350 100%);
-    color: #fff; border: 0; border-radius: 999px; padding: 16px 28px;
-    font-family: inherit; font-size: 18px; font-weight: 700; letter-spacing: .2px;
+    background: #0da457;
+    color: #fff; border: 0; border-radius: 999px; padding: 15px 28px;
+    font-family: inherit; font-size: 17px; font-weight: 700; letter-spacing: .2px;
     cursor: pointer;
-    box-shadow: 0 14px 30px rgba(11, 147, 80, .35), inset 0 1px 0 rgba(255,255,255,.35);
-    transition: transform .12s ease, box-shadow .12s ease;
   }
   .retry-btn:active { transform: scale(.97); }
-  .retry-btn .divider { width: 1px; height: 24px; background: rgba(255,255,255,.45); }
+  .retry-btn .divider { width: 1px; height: 23px; background: rgba(255,255,255,.45); }
 
-  .status { margin-top: 12px; display: flex; align-items: center; gap: 7px; font-size: 12px; color: #8aa096; }
-  .status .sdot { width: 7px; height: 7px; border-radius: 50%; background: #ffa902; animation: blink 1.6s ease-in-out infinite; }
+  .status { margin-top: 10px; display: flex; align-items: center; gap: 7px; font-size: 12px; color: #93a89b; }
+  .status .sdot { width: 7px; height: 7px; border-radius: 50%; background: #ffa902; }
 
   .tip-card {
-    margin-top: 22px; width: min(100%, 440px);
+    margin-top: 18px; width: min(100%, 440px);
     display: flex; align-items: center; gap: 16px; text-align: left;
-    background: #e2f8ec; border-radius: 18px; padding: 16px 20px;
+    background: #e2f8ec; border-radius: 18px; padding: 14px 18px;
   }
   .tip-card .bulb { flex-shrink: 0; display: flex; }
-  .tip-card p { font-size: 15px; line-height: 1.5; color: #1d3a2c; }
+  .tip-card p { font-size: 14.5px; line-height: 1.5; color: #1d3a2c; }
   .tip-card p b { font-weight: 700; }
 
-  footer { position: relative; height: 158px; margin-top: 26px; flex-shrink: 0; }
+  footer { position: relative; height: clamp(88px, 15dvh, 150px); flex-shrink: 0; }
   footer svg.waves { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; display: block; }
-  .tagline { position: absolute; left: 0; right: 0; bottom: 46px; text-align: center; font-size: 16.5px; color: #33523f; }
+  .tagline { position: absolute; left: 0; right: 0; bottom: 36px; text-align: center; font-size: 15.5px; color: #33523f; }
   .tagline b { color: #0a3d2c; font-weight: 800; }
   .tagline i { font-style: italic; }
 
-  @media (min-width: 700px) {
-    .illustration { width: 520px; }
-    footer { height: 180px; }
-  }
-  @media (max-height: 760px) {
-    .illustration { width: min(86%, 430px); }
-    h1 { font-size: 34px; }
-    .sub { margin-top: 10px; }
-    .retry-btn { margin-top: 18px; padding: 14px 24px; }
-    .tip-card { margin-top: 16px; padding: 13px 18px; }
-    footer { height: 108px; margin-top: 14px; }
-    .tagline { bottom: 28px; font-size: 15px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .a1, .a2, .a3, .a4, .a5, .net-pill .dot, .status .sdot { animation: none; }
+  @media (max-height: 700px) {
+    .art { width: min(72vw, 280px); }
+    h1 { font-size: 30px; margin-top: 6px; }
+    .sub { font-size: 14.5px; margin-top: 8px; }
+    .retry-btn { margin-top: 16px; padding: 13px 24px; font-size: 16px; }
+    .tip-card { margin-top: 14px; padding: 12px 16px; }
+    footer { height: 92px; }
+    .tagline { bottom: 26px; font-size: 14.5px; }
   }
 </style>
 </head>
 <body>
-  <header class="a1">
-    <img class="logo-img" src="/offline/logo.png" alt="1Plug" />
+  <div class="flat-circle c1"></div>
+  <div class="flat-circle c2"></div>
+
+  <header>
+    <div class="logo">1Plug<span class="odot"></span></div>
     <span class="net-pill"><span class="dot"></span>Network Offline</span>
   </header>
 
   <main>
-    <img class="illustration a2" src="/offline/illustration.png" alt="Illustration of a person holding two disconnected cable ends next to a Wi-Fi-off symbol" />
+    <!-- Flat 2D artwork: solid shapes only (no gradients, no renders). -->
+    <svg class="art" viewBox="0 0 360 210" role="img" aria-label="Illustration of two disconnected plugs and a Wi-Fi-off symbol">
+      <path d="M64 14C134 2 248 8 308 44C350 69 354 128 329 166C299 210 192 214 112 200C42 188 10 152 19 98C26 55 32 22 64 14Z" fill="#dcf7e8" />
 
-    <h1 class="a3"><span class="dark">You're</span> <span class="green">Offline!</span></h1>
-    <p class="sub a3">It looks like your network connection is lost. Check your internet and try again.</p>
+      <!-- Wi-Fi off, top right -->
+      <g fill="none" stroke="#12995f" stroke-width="13" stroke-linecap="round">
+        <path d="M257 83a30 30 0 0 1 42 0" />
+        <path d="M247 73a44 44 0 0 1 62 0" />
+      </g>
+      <circle cx="278" cy="104" r="7" fill="#12995f" />
+      <circle cx="316" cy="108" r="17" fill="#f1403a" />
+      <path d="M308 100l16 16M324 100l-16 16" stroke="#ffffff" stroke-width="5" stroke-linecap="round" />
 
-    <button class="retry-btn a4" id="retry" type="button">
-      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <!-- Left plug (prongs up) + cable -->
+      <path d="M121 126C112 156 92 178 60 196" fill="none" stroke="#0d5138" stroke-width="13" stroke-linecap="round" />
+      <rect x="104" y="64" width="11" height="26" rx="5" fill="#9db8ae" />
+      <rect x="126" y="64" width="11" height="26" rx="5" fill="#9db8ae" />
+      <rect x="94" y="88" width="54" height="38" rx="11" fill="#0d5138" />
+      <rect x="94" y="104" width="54" height="7" fill="#0f7a4d" />
+
+      <!-- Right plug (prongs left, disconnected) + cable -->
+      <path d="M266 118C292 140 304 164 308 196" fill="none" stroke="#33475b" stroke-width="13" stroke-linecap="round" />
+      <rect x="196" y="104" width="20" height="10" rx="4" fill="#9db8ae" />
+      <rect x="196" y="122" width="20" height="10" rx="4" fill="#9db8ae" />
+      <rect x="216" y="96" width="50" height="44" rx="11" fill="#33475b" />
+      <rect x="234" y="96" width="8" height="44" fill="#47596b" />
+
+      <!-- Sparks in the gap -->
+      <path d="M164 92l7 13h-14z" fill="#ffa902" />
+      <path d="M180 82l6 11h-12z" fill="#ffa902" />
+      <path d="M188 106l6 11h-12z" fill="#ffa902" />
+    </svg>
+
+    <h1><span class="dark">You're</span> <span class="green">Offline!</span></h1>
+    <p class="sub">It looks like your network connection is lost. Check your internet and try again.</p>
+
+    <button class="retry-btn" id="retry" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M21 12a9 9 0 1 1-2.64-6.36" />
         <path d="M21 3v6h-6" />
       </svg>
       <span class="divider"></span>
       <span id="retryText">Try Again</span>
     </button>
-    <div class="status a4">
+    <div class="status">
       <span class="sdot"></span>
       <span id="statusText">Waiting for connection…</span>
     </div>
 
-    <div class="tip-card a5">
+    <div class="tip-card">
       <span class="bulb" aria-hidden="true">
-        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0d5138" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0d5138" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M9 18h6" /><path d="M10 21h4" />
           <path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z" />
           <path d="M12 1v1.5M4.2 4.5l1.1 1.1M1.8 9.5H3.3M22.2 9.5h-1.5M19.8 4.5l-1.1 1.1" />
@@ -140,7 +171,7 @@
     </div>
   </main>
 
-  <footer class="a5">
+  <footer>
     <svg class="waves" viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0,128 C240,70 480,60 760,104 C1040,148 1240,120 1440,84 L1440,220 L0,220 Z" fill="#c9f2da" />
       <path d="M0,158 C260,108 520,118 800,152 C1080,186 1260,160 1440,128 L1440,220 L0,220 Z" fill="#8fe3b3" />
