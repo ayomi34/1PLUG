@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser, setRememberMe } from "@/lib/supabase";
 import { SITE_NAME } from "@/lib/site";
+import { isDisposableEmail } from "@/lib/disposable-email";
 import { IconArrowRight, IconEye, IconEyeOff, IconFingerprint } from "@/components/icons";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { Spinner } from "@/components/Loading";
@@ -80,6 +81,10 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       }
       if (!agree) {
         setError("Agree to the Terms & Privacy Policy first.");
+        return;
+      }
+      if (isDisposableEmail(email)) {
+        setError("Temporary email addresses aren't allowed. Please use a real email address (e.g. Gmail, Yahoo or Outlook).");
         return;
       }
     }
@@ -212,29 +217,6 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   function skipTxPin() {
     router.replace("/dashboard");
-  }
-
-  async function forgotPassword() {
-    setError(null);
-    setNotice(null);
-    const sb = supabaseBrowser();
-    if (!sb) {
-      setError("Accounts are not configured on this site yet.");
-      return;
-    }
-    if (!email.trim()) {
-      setError("Enter your email first.");
-      return;
-    }
-    try {
-      const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/login`,
-      });
-      if (error) throw error;
-      setNotice("Password reset email sent. Check your inbox and follow the link to set a new password.");
-    } catch (err: any) {
-      setError(err?.message || "Could not send the reset email. Please try again.");
-    }
   }
 
   async function submitReset(e: React.FormEvent) {
@@ -414,7 +396,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                     <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
                     Keep me logged in
                   </label>
-                  <button type="button" className="auth-link" onClick={forgotPassword}>Forgot Password?</button>
+                  <a className="auth-link" href="/forgot-password">Forgot Password?</a>
                 </div>
               )}
               {isRegister && (

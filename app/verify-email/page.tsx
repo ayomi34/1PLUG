@@ -6,7 +6,7 @@ import { supabaseBrowser, setRememberMe } from "@/lib/supabase";
 import { IconArrowRight } from "@/components/icons";
 import { Spinner } from "@/components/Loading";
 
-const CODE_LEN = 8;
+const CODE_LEN = 6;
 
 function MailIcon({ size = 30 }: { size?: number }) {
   return (
@@ -190,7 +190,7 @@ export default function VerifyEmailPage() {
         </div>
 
         <h1 className="verify-title">Verify your email</h1>
-        <p className="verify-sub">Enter the 8-digit code we sent you.</p>
+        <p className="verify-sub">Enter the 6-digit code we sent you.</p>
 
         {email && !editingEmail ? (
           <div className="verify-chip">

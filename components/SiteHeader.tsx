@@ -11,7 +11,7 @@ export default function SiteHeader() {
   }, []);
   // Inside the app (dashboard) the MZ-style app shell has its own bar —
   // hide the marketing header there so it feels like a native app.
-  if (pathname?.startsWith("/dashboard") || pathname?.startsWith("/admin") || pathname === "/login" || pathname === "/register" || pathname === "/verify-email" || pathname === "/") return null;
+  if (pathname?.startsWith("/dashboard") || pathname?.startsWith("/admin") || pathname === "/login" || pathname === "/register" || pathname === "/verify-email" || pathname === "/forgot-password" || pathname === "/") return null;
   return (
     <header className="topnav">
       <div className="wrap topnav-inner">
