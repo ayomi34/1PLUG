@@ -6,18 +6,6 @@ import { api, fmtDate, Pill, LoadingBlock, EmptyRow, type SectionProps } from "@
 import { formatNgn } from "@/lib/site";
 import { Spinner } from "@/components/Loading";
 
-const TEMPLATES: Array<{ name: string; subject: string; note: string }> = [
-  { name: "Confirmation", subject: "Confirm your 1PLUG account", note: "6-digit code" },
-  { name: "Password reset", subject: "Reset your 1PLUG password", note: "6-digit code + link" },
-  { name: "Sign-in code", subject: "Your 1PLUG sign-in code", note: "6-digit code + link" },
-  { name: "Invitation", subject: "You're invited to 1PLUG", note: "Accept link" },
-  { name: "Email change", subject: "Confirm your new 1PLUG email", note: "Code + link" },
-  { name: "Verification", subject: "Your 1PLUG verification code", note: "Re-authentication code" },
-  { name: "Password changed", subject: "Your 1PLUG password was changed", note: "Security notice" },
-  { name: "Email changed", subject: "Your 1PLUG email address was changed", note: "Security notice" },
-];
-
-
 function ComposerCard({ notify, fail }: { notify: SectionProps["notify"]; fail: SectionProps["fail"] }) {
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("");
@@ -53,9 +41,6 @@ function ComposerCard({ notify, fail }: { notify: SectionProps["notify"]; fail: 
   return (
     <div className="adm-card">
       <h2><Send size={16} style={{ verticalAlign: -2 }} /> Send custom email</h2>
-      <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
-        Send a branded email from the panel (announcements, follow-ups). It goes through your Brevo SMTP sender instantly and every send is recorded in the activity log.
-      </p>
       {sent && <p style={{ fontSize: 12 }}>{sent}</p>}
       <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
         <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
@@ -152,10 +137,7 @@ function TemplatesEditorCard({ notify, fail }: { notify: SectionProps["notify"];
       {state === "err" && <p style={{ fontSize: 12, color: "#b42318" }}>{err}</p>}
       {state === "on" && (
         <>
-          <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
-            Editing here updates the 8 Supabase Auth templates live, and every change is recorded in the activity log.
-            Changes take up to ~2 minutes to apply to new emails.
-          </p>
+          <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>Applies to new emails within ~2 minutes.</p>
           {saved && <p style={{ fontSize: 12 }}>{saved}</p>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "10px 0" }}>
             {templates.map((t) => (
@@ -289,9 +271,6 @@ export function EmailSection({ notify, fail }: SectionProps) {
             <RefreshCw size={14} /> Refresh
           </button>
         </div>
-        <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>
-          Sends a branded test message through the live Brevo SMTP connection used for confirmation, reset and deposit emails.
-        </p>
       </div>
 
       <ComposerCard notify={notify} fail={fail} />
@@ -299,7 +278,7 @@ export function EmailSection({ notify, fail }: SectionProps) {
       <div className="adm-card">
         <h2>Deposit receipts</h2>
         <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
-          Every wallet-deposit receipt email is logged here. {failedCount > 0 ? <b style={{ color: "#b42318" }}>{failedCount} of the last {logs.length} failed — resend them below.</b> : "No failures in the recent log."}
+          {failedCount > 0 ? <b style={{ color: "#b42318" }}>{failedCount} of the last {logs.length} failed — resend them below.</b> : "No failures in the recent log."}
         </p>
         <div className="adm-tablewrap">
           <table className="adm-table">
@@ -331,28 +310,6 @@ export function EmailSection({ notify, fail }: SectionProps) {
                 </tr>
               ))}
               {logs.length === 0 && <EmptyRow colSpan={6}>No deposit receipts logged yet — new deposits will appear here.</EmptyRow>}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div className="adm-card">
-        <h2>Email templates</h2>
-        <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
-          Stored in Supabase Auth (designs live in <span style={{ fontFamily: "monospace" }}>supabase/email-templates/</span> in the repo).
-          Editing templates from this panel needs a server-side <span style={{ fontFamily: "monospace" }}>SUPABASE_MANAGEMENT_TOKEN</span> env var — ask your developer to enable it.
-        </p>
-        <div className="adm-tablewrap">
-          <table className="adm-table">
-            <thead><tr><th>Template</th><th>Subject</th><th>Type</th></tr></thead>
-            <tbody>
-              {TEMPLATES.map((t) => (
-                <tr key={t.name}>
-                  <td><b>{t.name}</b></td>
-                  <td>{t.subject}</td>
-                  <td>{t.note}</td>
-                </tr>
-              ))}
             </tbody>
           </table>
         </div>

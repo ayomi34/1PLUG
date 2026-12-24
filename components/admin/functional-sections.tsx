@@ -480,7 +480,6 @@ export function ServicesSection({ notify, fail }: SectionProps) {
               <button type="button" className="btn ghost adm-btn-sm" disabled={busy || !suppliers.mz?.configured} onClick={() => testSupplier("mz")}>Test MZ connection</button>
               <button type="button" className="btn ghost adm-btn-sm" disabled={busy || !suppliers.smeplug?.configured} onClick={() => testSupplier("smeplug")}>Test SMEPlug connection</button>
             </div>
-            <p className="adm-card-note">Routing for airtime &amp; data: MZ first, then SMEPlug, then VTpass. Cable, electricity and exam PINs: MZ then VTpass.</p>
           </div>
         )}
       </div>
@@ -648,9 +647,7 @@ export function GatewaysSection({ notify, fail }: SectionProps) {
                 </div>
               )}
             </>
-          ) : (
-            <p className="adm-card-note">Add API credentials on the server to enable this gateway.</p>
-          )}
+          ) : null}
         </div>
       ))}
 
@@ -899,7 +896,6 @@ function BlockedSignupsCard() {
           <> · Top domains: {(data.topDomains || []).map((d: any) => `${d.domain} (${d.count})`).join(", ")}</>
         )}
       </p>
-      <p className="adm-card-note">Direct API attacks are also blocked by the database trigger; those can't be logged here (the block rolls back the transaction).</p>
       {err ? (
         <p className="adm-card-note" style={{ color: "#b42318" }}>{err}</p>
       ) : (
@@ -1120,7 +1116,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
 
       <div className="adm-card" style={{ marginBottom: 16 }}>
         <h3 className="adm-card-h">Admin accounts</h3>
-        <p className="adm-card-note">You: <b>{myEmail}</b> · {ROLE_LABELS[data.me?.role] || data.me?.role}{!isSuper && " · account changes need a Super Admin"}</p>
+        <p className="adm-card-note">You: <b>{myEmail}</b> · {ROLE_LABELS[data.me?.role] || data.me?.role}</p>
         <div className="adm-tablewrap">
           <table className="adm-table">
             <thead><tr><th>Email</th><th>Role</th><th>2FA</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
@@ -1210,9 +1206,6 @@ export function SecuritySection({ notify, fail }: SectionProps) {
             </div>
           </>
         )}
-        {data.twoFactorBypassConfigured && (
-          <p className="adm-card-note" style={{ marginTop: 8 }}>Break-glass bypass emails are configured on the server.</p>
-        )}
       </div>
 
       <div className="adm-card" style={{ marginBottom: 16 }}>
@@ -1250,9 +1243,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
           <div className="adm-actions" style={{ marginTop: 10 }}>
             <button className="btn adm-btn-sm" onClick={saveIps} disabled={busy}>Save allowlist</button>
           </div>
-        ) : (
-          <p className="adm-card-note" style={{ marginTop: 8 }}>Only a Super Admin can change this.</p>
-        )}
+        ) : null}
       </div>
 
       <BlockedSignupsCard />
@@ -1477,12 +1468,10 @@ export function SettingsSection({ notify, fail }: SectionProps) {
             <b>{health.mzLowBalance ? <Pill tone="warn">Low</Pill> : <Pill tone="ok">OK</Pill>}</b>
           </div>
         )}
-        <p className="adm-card-note" style={{ marginTop: 8 }}>Keys are managed in the server environment — never shown here.</p>
       </div>
 
       <div className="adm-card">
         <h3 className="adm-card-h">Backup &amp; recovery</h3>
-        <p className="adm-card-note">Exports pull live records from the database.</p>
         <div className="adm-actions">
           <button className="btn ghost adm-btn-sm" onClick={exportTx}><Download size={14} /> Transactions CSV</button>
           <button className="btn ghost adm-btn-sm" onClick={exportAudit}><Download size={14} /> Audit log CSV</button>

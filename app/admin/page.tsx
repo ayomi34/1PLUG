@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Users, Receipt, Server, LifeBuoy, ShieldCheck,
   RefreshCw, Ban, Search, ChevronLeft, ChevronRight, Wallet, LogOut,
-  Menu, Bell, Globe, Zap, Tag, CreditCard, Network, BarChart3, Settings, Mail,
+  Menu, Globe, Zap, Tag, CreditCard, Network, Settings, Mail,
   ArrowLeftRight, AlertTriangle, ArrowDownCircle, Landmark, X,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase";
@@ -12,10 +12,7 @@ import { formatNgn } from "@/lib/site";
 import { Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
 import { api, fmtDate, Pill, statusPill, Kpi, type SectionId, type SectionProps } from "@/components/admin/shared";
-import {
-  WalletsSection, PricingSection, ResellersSection,
-  ReportsSection, NotificationsSection,
-} from "@/components/admin/extra-sections";
+import { PricingSection, ResellersSection } from "@/components/admin/extra-sections";
 import {
   TransactionsSection, ServicesSection, GatewaysSection,
   WebsiteSection, SecuritySection, SettingsSection,
@@ -25,27 +22,24 @@ import { EmailSection } from "@/components/admin/email-section";
 /* ------------------------------------------------------------------ page */
 
 const VALID_TABS: SectionId[] = [
-  "dashboard", "users", "wallets", "transactions", "services", "pricing", "providers",
-  "gateways", "resellers", "reports", "notifications", "support", "website", "security", "settings", "email",
+  "dashboard", "users", "transactions", "services", "pricing", "providers",
+  "gateways", "resellers", "support", "website", "security", "settings", "email",
 ];
 
 const PAGE_META: Record<SectionId, { title: string; sub: string }> = {
   dashboard: { title: "Dashboard", sub: "" },
   users: { title: "User Management", sub: "" },
-  wallets: { title: "Wallet Management", sub: "" },
   transactions: { title: "Transactions", sub: "" },
   services: { title: "VTU Services", sub: "" },
   pricing: { title: "Pricing & Profit", sub: "" },
   providers: { title: "API Providers", sub: "" },
   gateways: { title: "Payment Gateways", sub: "" },
   resellers: { title: "Resellers & Agents", sub: "" },
-  reports: { title: "Reports & Analytics", sub: "" },
-  notifications: { title: "Notifications", sub: "" },
   support: { title: "Customer Support", sub: "" },
   website: { title: "Website Management", sub: "" },
   security: { title: "Security & Admins", sub: "" },
   settings: { title: "System Settings", sub: "" },
-  email: { title: "Email", sub: "Brevo SMTP, deposit receipts & templates" },
+  email: { title: "Email", sub: "" },
 };
 
 export default function AdminPage() {
@@ -158,22 +152,18 @@ export default function AdminPage() {
   }
 
   const secProps: SectionProps = { notify, fail, go };
-  const alertTotal = badges.kycPending + badges.ticketsOpen + badges.stuckPending + badges.emailFailed24h;
 
   const navMain: { id: SectionId; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={17} /> },
     { id: "users", label: "User Management", icon: <Users size={17} />, badge: badges.kycPending || undefined },
-    { id: "wallets", label: "Wallet Management", icon: <Wallet size={17} /> },
     { id: "transactions", label: "Transactions", icon: <ArrowLeftRight size={17} />, badge: badges.stuckPending || undefined },
     { id: "services", label: "VTU Services", icon: <Zap size={17} /> },
     { id: "pricing", label: "Pricing & Profit", icon: <Tag size={17} /> },
     { id: "providers", label: "API Providers", icon: <Server size={17} /> },
     { id: "gateways", label: "Payment Gateways", icon: <CreditCard size={17} /> },
     { id: "resellers", label: "Resellers & Agents", icon: <Network size={17} /> },
-    { id: "reports", label: "Reports & Analytics", icon: <BarChart3 size={17} /> },
   ];
   const navMgmt: { id: SectionId; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: "notifications", label: "Notifications", icon: <Bell size={17} />, badge: alertTotal || undefined },
     { id: "support", label: "Customer Support", icon: <LifeBuoy size={17} />, badge: badges.ticketsOpen || undefined },
     { id: "website", label: "Website Management", icon: <Globe size={17} /> },
     { id: "security", label: "Security & Admins", icon: <ShieldCheck size={17} /> },
@@ -241,10 +231,6 @@ export default function AdminPage() {
             {PAGE_META[tab].sub ? <p>{PAGE_META[tab].sub}</p> : null}
           </div>
           <div className="adm-topbar-actions">
-            <button type="button" className="adm-icon-btn" aria-label="Notifications" onClick={() => go("notifications")}>
-              <Bell size={18} />
-              {alertTotal > 0 && <span className="adm-icon-dot">{alertTotal > 9 ? "9+" : alertTotal}</span>}
-            </button>
             <span className="adm-top-admin">
               <span className="adm-avatar">{(adminEmail[0] || "?").toUpperCase()}</span>
               <span className="adm-top-admin-name">{adminEmail || "Admin"}</span>
@@ -275,15 +261,12 @@ export default function AdminPage() {
               )}
             </>
           )}
-          {tab === "wallets" && <WalletsSection {...secProps} />}
           {tab === "transactions" && <TransactionsSection {...secProps} />}
           {tab === "services" && <ServicesSection {...secProps} />}
           {tab === "pricing" && <PricingSection {...secProps} />}
           {tab === "providers" && <ProvidersSection {...secProps} />}
           {tab === "gateways" && <GatewaysSection {...secProps} />}
           {tab === "resellers" && <ResellersSection {...secProps} />}
-          {tab === "reports" && <ReportsSection {...secProps} />}
-          {tab === "notifications" && <NotificationsSection {...secProps} />}
           {tab === "support" && <SupportSection {...secProps} />}
           {tab === "website" && <WebsiteSection {...secProps} />}
           {tab === "security" && <SecuritySection {...secProps} />}
@@ -339,26 +322,25 @@ function Overview({ notify, fail, go }: SectionProps) {
   const s = data.stats;
   const p = data.providers;
   const psBal = p.paystackBalanceNgn ? p.paystackBalanceNgn["NGN"] : null;
-  const showAlert = p.mzLowBalance || s.stuckPending > 0 || (s.kycPending || 0) > 0;
+  const alerts: { tone: "bad" | "warn"; title: string; tab: SectionId; action: string; opts?: { kyc?: boolean } }[] = [];
+  if (p.mzLowBalance) alerts.push({ tone: "bad", title: "MZ float is low", tab: "providers", action: "Open Providers" });
+  if (s.stuckPending > 0) alerts.push({ tone: "bad", title: `${s.stuckPending} stuck transaction(s)`, tab: "transactions", action: "Review" });
+  if ((s.emailReceiptsFailed24h || 0) > 0) alerts.push({ tone: "bad", title: `${s.emailReceiptsFailed24h} deposit receipt email(s) failed (24h)`, tab: "email", action: "Open Email" });
+  if (!p.paystackLive) alerts.push({ tone: "bad", title: "Paystack is not configured", tab: "gateways", action: "Open Gateways" });
+  if ((s.kycPending || 0) > 0) alerts.push({ tone: "warn", title: `${s.kycPending} KYC application(s) waiting`, tab: "users", action: "Review", opts: { kyc: true } });
+  if ((s.ticketsOpen || 0) > 0) alerts.push({ tone: "warn", title: `${s.ticketsOpen} open support ticket(s)`, tab: "support", action: "Open Support" });
+  if ((s.mzTopupPendingCount || 0) > 0) alerts.push({ tone: "warn", title: `${s.mzTopupPendingCount} MZ top-up(s) queued`, tab: "providers", action: "Process" });
+  if (!p.vtpassLive) alerts.push({ tone: "warn", title: "VTpass is not live", tab: "providers", action: "Open Providers" });
 
   return (
     <>
-      {showAlert && (
-        <div className="adm-alert warn">
+      {alerts.map((a, i) => (
+        <div className={`adm-alert ${a.tone}`} key={i} style={{ marginBottom: 8 }}>
           <AlertTriangle size={18} />
-          <div style={{ flex: 1 }}>
-            <b>Needs attention</b>
-            <div className="muted" style={{ fontSize: 11 }}>
-              {[
-                p.mzLowBalance ? "MZ float is low" : null,
-                s.stuckPending > 0 ? `${s.stuckPending} stuck transaction(s)` : null,
-                (s.kycPending || 0) > 0 ? `${s.kycPending} KYC application(s) waiting` : null,
-              ].filter(Boolean).join(" · ")}
-            </div>
-          </div>
-          <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("notifications")}>Open alerts</button>
+          <div style={{ flex: 1 }}><b>{a.title}</b></div>
+          <button type="button" className="btn ghost adm-btn-sm" onClick={() => go(a.tab, a.opts)}>{a.action}</button>
         </div>
-      )}
+      ))}
 
       <div className="adm-grid">
         <Kpi icon={<Wallet size={16} />} label="Wallet liabilities" value={formatNgn(s.walletLiabilitiesNgn)} sub={`across ${s.userCount} wallets`} />
@@ -380,13 +362,8 @@ function Overview({ notify, fail, go }: SectionProps) {
             <dt>Paystack</dt>
             <dd>{p.paystackLive ? <><img src="/logos/paystack.png" alt="Paystack" style={{ width: 20, height: 20, objectFit: "contain", verticalAlign: -5, marginRight: 4 }} /><Pill tone="ok">live</Pill></> : <Pill tone="bad">not configured</Pill>}</dd>
             <dt>Price markup</dt>
-            <dd>{p.markupPercent}% (env PRICE_MARKUP_PERCENT)</dd>
+            <dd>{p.markupPercent}%</dd>
           </dl>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
-            <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("providers")}><Server size={14} /> Providers</button>
-            <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("gateways")}><CreditCard size={14} /> Gateways</button>
-            <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("reports")}><BarChart3 size={14} /> Reports</button>
-          </div>
         </div>
 
         <div className="adm-card" style={{ marginBottom: 0 }}>
@@ -394,11 +371,11 @@ function Overview({ notify, fail, go }: SectionProps) {
           <div className="adm-quickgrid">
             <button type="button" className="adm-quick" disabled={busy} onClick={() => quick("topups")}>
               {busy ? <Spinner size={16} /> : <RefreshCw size={16} />}
-              <span><b>Process MZ top-ups</b><small>Move queued charges Paystack → MZ</small></span>
+              <span><b>Process MZ top-ups</b></span>
             </button>
             <button type="button" className="adm-quick" disabled={busy} onClick={() => quick("recheck")}>
               <RefreshCw size={16} />
-              <span><b>Recheck stuck transactions</b><small>Requery pendings older than 10 min</small></span>
+              <span><b>Recheck stuck transactions</b></span>
             </button>
             <button type="button" className="adm-quick" onClick={() => go("users", { kyc: true })}>
               <ShieldCheck size={16} />
@@ -658,7 +635,6 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
                   {busy ? <Spinner size={14} /> : null} Apply
                 </button>
               </div>
-              <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>Recorded in user history. You can’t adjust your own wallet.</p>
 
               <div className="adm-actions" style={{ marginTop: 6 }}>
                 <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => sendUserEmail("send_recovery")}>
@@ -787,7 +763,6 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
             <button type="button" className="btn ghost adm-btn-sm" onClick={load}><RefreshCw size={14} /> Refresh</button>
           </div>
         </div>
-        <p className="muted" style={{ fontSize: 11, margin: "8px 0 12px" }}>Exact MZ charge queued after each purchase.</p>
         <div className="adm-tablewrap">
           <table className="adm-table">
             <thead>
