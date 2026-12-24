@@ -24,6 +24,7 @@ import {
 import { getUserFromRequest, debitWallet, completeTransaction, failAndRefund } from "@/lib/wallet-server";
 import { getVtuServices, getPlatform, serviceBlockReason } from "@/lib/settings";
 import { verifyTransactionPin } from "@/lib/pin";
+import { waHost as waHostFromRequest, verifyAssertion } from "@/lib/webauthn";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { Category } from "@/lib/catalog";
 
@@ -110,10 +111,27 @@ export async function POST(req: Request) {
   const blocked = serviceBlockReason(services, category, serviceID);
   if (blocked) return NextResponse.json({ error: blocked }, { status: 403 });
 
-  // ---- Transaction PIN (required on every purchase) ------------------------
-  const pinCheck = await verifyTransactionPin(user.id, String(body.pin || ""));
-  if (!pinCheck.ok)
-    return NextResponse.json({ error: pinCheck.error, code: pinCheck.code }, { status: pinCheck.status });
+  // ---- Transaction authorization: biometric assertion OR transaction PIN ---
+  // (user's choice per purchase; PIN pad offers biometrics when enabled)
+  if (body.webauthn?.credential) {
+    try {
+      await verifyAssertion({
+        credentialJSON: body.webauthn.credential,
+        purpose: "tx",
+        host: waHostFromRequest(req),
+        expectedUserId: user.id,
+      });
+    } catch (e: any) {
+      return NextResponse.json(
+        { error: e?.message || "Biometric verification failed. Please try again.", code: "BIOMETRIC_FAILED" },
+        { status: 401 }
+      );
+    }
+  } else {
+    const pinCheck = await verifyTransactionPin(user.id, String(body.pin || ""));
+    if (!pinCheck.ok)
+      return NextResponse.json({ error: pinCheck.error, code: pinCheck.code }, { status: pinCheck.status });
+  }
 
   // ---- JAMB: re-verify the Profile Code before any debit -------------------
   // VTPass requires merchant-verify (serviceID=jamb, type=variation_code)

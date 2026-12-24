@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser, setRememberMe } from "@/lib/supabase";
 import { SITE_NAME } from "@/lib/site";
-import { IconArrowRight, IconEye, IconEyeOff } from "@/components/icons";
+import { IconArrowRight, IconEye, IconEyeOff, IconFingerprint } from "@/components/icons";
+import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
 
@@ -24,6 +25,9 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [remember, setRemember] = useState(true);
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+  const [webAuthnOk, setWebAuthnOk] = useState(false);
+  useEffect(() => { try { setWebAuthnOk(browserSupportsWebAuthn()); } catch { setWebAuthnOk(false); } }, []);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
@@ -113,6 +117,40 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       setError(err?.message || "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function biometricLogin() {
+    if (bioBusy) return;
+    const sb = supabaseBrowser();
+    if (!sb) { setError("Something went wrong. Please try again."); return; }
+    setError(null);
+    setBioBusy(true);
+    try {
+      setRememberMe(remember);
+      const oRes = await fetch("/api/webauthn/login/options", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: (email || "").trim() || undefined }),
+      });
+      const options = await oRes.json().catch(() => ({}));
+      if (!oRes.ok) throw new Error(options.error || "Could not start biometric sign-in.");
+      const assertion = await startAuthentication({ optionsJSON: options });
+      const vRes = await fetch("/api/webauthn/login/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential: assertion }),
+      });
+      const vData = await vRes.json().catch(() => ({}));
+      if (!vRes.ok || !vData.tokenHash) throw new Error(vData.error || "Biometric sign-in failed.");
+      const { error } = await sb.auth.verifyOtp({ token_hash: vData.tokenHash, type: "magiclink" });
+      if (error) throw error;
+      router.replace("/dashboard");
+    } catch (err: any) {
+      const cancelled = err?.name === "AbortError" || /cancel/i.test(String(err?.message || ""));
+      setError(cancelled ? "Biometric sign-in cancelled. You can still use your password." : err?.message || "Biometric sign-in failed. Please try again.");
+    } finally {
+      setBioBusy(false);
     }
   }
 
@@ -376,6 +414,15 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                 {busy ? <><Spinner size={17} /> Please wait</> : <>{isRegister ? "Create Account" : "Sign In"} <IconArrowRight size={19} /></>}
               </button>
             </form>
+
+            {!isRegister && webAuthnOk && (
+              <>
+                <div className="auth-or"><span>or</span></div>
+                <button type="button" className="btn-auth btn-bio" disabled={bioBusy || busy} onClick={() => void biometricLogin()}>
+                  <IconFingerprint size={20} /> {bioBusy ? "Waiting for biometrics…" : "Sign in with biometrics"}
+                </button>
+              </>
+            )}
 
             <p className="auth-switch">
               {isRegister ? (

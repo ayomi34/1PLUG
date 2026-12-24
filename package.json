@@ -2,7 +2,7 @@
   "name": "nova-vtu",
   "version": "1.0.0",
   "private": true,
-  "description": "NovaVTU \u2014 Nigerian VTU platform (airtime, data, cable TV, electricity, exam PINs). Next.js + Supabase + VTPass + Paystack. Rebuilt from the public VTPass integration pattern used by dreww01/VTU (Nova VTU, Django).",
+  "description": "NovaVTU — Nigerian VTU platform (airtime, data, cable TV, electricity, exam PINs). Next.js + Supabase + VTPass + Paystack. Rebuilt from the public VTPass integration pattern used by dreww01/VTU (Nova VTU, Django).",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,6 +10,8 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.0.3",
     "@supabase/supabase-js": "^2.45.0",
     "lucide-react": "^1.94.0",
     "next": "15.5.31",

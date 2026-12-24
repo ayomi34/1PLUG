@@ -9,19 +9,20 @@ import {
 import { formatNgn, SITE_NAME } from "@/lib/site";
 import { NIN_SLIP_OPTIONS } from "@/lib/id-slip";
 import { supabaseBrowser } from "@/lib/supabase";
+import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import InstallApp from "@/components/InstallApp";
 import type { WalletTx } from "@/lib/types";
 import {
   IconSmartphone, IconSignal, IconBolt, IconTv, IconCap, IconWallet, IconList, IconGrid,
   IconHome, IconUser, IconCopy, IconCheckCircle, IconArrowLeft, IconChevronRight,
-  IconPlusCircle, IconSearch, IconEye, IconEyeOff, IconBell, IconShield, IconLock, IconKey, IconBank, IconChat, IconHelp, IconFileText, IconCode, IconLogout, IconRefresh, IconReceipt, IconGift, IconCheck, IconChevronLeft, IconChevronDown, IconContact, IconX, IconFilter,
+  IconPlusCircle, IconSearch, IconEye, IconEyeOff, IconBell, IconShield, IconLock, IconKey, IconBank, IconChat, IconHelp, IconFileText, IconCode, IconLogout, IconRefresh, IconReceipt, IconGift, IconCheck, IconChevronLeft, IconChevronDown, IconContact, IconX, IconFilter, IconFingerprint,
 } from "@/components/icons";
 import { DashboardSkeleton, LoadingRow, PlanSkeleton, Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
 
 interface Health { vtpassLive: boolean; paystackLive: boolean; supabaseConfigured: boolean; }
 type View = "home" | "buy" | "wallet" | "history" | "more" | "services" | "betting";
-type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api" | "idverify";
+type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api" | "idverify" | "biometric";
 
 const BET_PLATFORMS = [
   { id: "bet9ja", label: "Bet9ja", logo: "/betting/bet9ja.png" },
@@ -224,6 +225,11 @@ export default function DashboardPage() {
   const [pinCreateFirst, setPinCreateFirst] = useState("");
   const [pinPadError, setPinPadError] = useState<string | null>(null);
   const [pinPadBusy, setPinPadBusy] = useState(false);
+  const [bioCreds, setBioCreds] = useState<{ id: string; label: string; createdAt: string; lastUsedAt: string | null }[]>([]);
+  const [bioLoaded, setBioLoaded] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+  const [webAuthnOk, setWebAuthnOk] = useState(false);
+  useEffect(() => { try { setWebAuthnOk(browserSupportsWebAuthn()); } catch { setWebAuthnOk(false); } }, []);
   const [pinShake, setPinShake] = useState(false);
 
   // Payout accounts
@@ -559,7 +565,7 @@ export default function DashboardPage() {
     }
   }
 
-  async function buyNow(payload: Record<string, any>, category: Category, description: string, recipient: string, serviceLabel: string, pinCode: string): Promise<{ ok: boolean; pinError?: string; pinCode?: string }> {
+  async function buyNow(payload: Record<string, any>, category: Category, description: string, recipient: string, serviceLabel: string, pinCode: string, webauthn?: any): Promise<{ ok: boolean; pinError?: string; pinCode?: string }> {
     setError(null); setNotice(null);
     const reference = newRef(category);
     setBusy(category);
@@ -573,7 +579,7 @@ export default function DashboardPage() {
         return fetch("/api/vtpass/pay", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...headers },
-          body: JSON.stringify({ ...payload, category, description, reference, pin: pinCode }),
+          body: JSON.stringify({ ...payload, category, description, reference, ...(webauthn ? { webauthn: { credential: webauthn } } : { pin: pinCode }) }),
         });
       };
       let res = await postPurchase();
@@ -587,7 +593,7 @@ export default function DashboardPage() {
       }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (data.code === "PIN_INCORRECT" || data.code === "PIN_LOCKED" || data.code === "PIN_NOT_SET" || data.code === "PIN_REQUIRED") {
+        if (data.code === "PIN_INCORRECT" || data.code === "PIN_LOCKED" || data.code === "PIN_NOT_SET" || data.code === "PIN_REQUIRED" || data.code === "BIOMETRIC_FAILED" || data.code === "BIOMETRIC_NOT_SET") {
           return { ok: false, pinError: data.error || "Incorrect PIN. Please try again.", pinCode: data.code };
         }
         throw new Error(data.error || "Purchase failed. Please try again.");
@@ -655,6 +661,7 @@ export default function DashboardPage() {
         setPinHas(has);
       } catch {}
     }
+    if (!bioLoaded) void loadBioCreds();
     setPinMode(has ? "enter" : "create");
     setPinPrompt({
       payload, category, description, recipient, serviceLabel,
@@ -675,6 +682,84 @@ export default function DashboardPage() {
     setPinEntry("");
     setPinShake(true);
     setTimeout(() => setPinShake(false), 450);
+  }
+
+  async function loadBioCreds() {
+    try {
+      const headers = await authHeaders();
+      const r = await fetch("/api/webauthn/credentials", { headers });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && Array.isArray(d.credentials)) setBioCreds(d.credentials);
+    } catch {}
+    setBioLoaded(true);
+  }
+
+  async function enableBiometrics() {
+    if (bioBusy) return;
+    setBioBusy(true);
+    try {
+      const headers = await authHeaders();
+      const r = await fetch("/api/webauthn/register/options", {
+        method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: "{}",
+      });
+      const opts = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(opts.error || "Could not start biometric setup.");
+      const reg = await startRegistration({ optionsJSON: opts });
+      const ua = navigator.userAgent;
+      const label = /android/i.test(ua) ? "Android device" : /iphone|ipad/i.test(ua) ? "iPhone / iPad" : /windows/i.test(ua) ? "Windows device" : /macintosh/i.test(ua) ? "Mac device" : "This device";
+      const v = await fetch("/api/webauthn/register/verify", {
+        method: "POST", headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ credential: reg, label }),
+      });
+      const vd = await v.json().catch(() => ({}));
+      if (!v.ok) throw new Error(vd.error || "Could not enable biometrics.");
+      flashNotice("Biometrics enabled on this device.");
+      await loadBioCreds();
+    } catch (e: any) {
+      if (e?.name === "AbortError" || /cancel/i.test(String(e?.message || ""))) flashError("Biometric setup cancelled.");
+      else flashError(e?.message || "Could not enable biometrics.");
+    } finally { setBioBusy(false); }
+  }
+
+  async function removeBiometric(id: string) {
+    if (bioBusy) return;
+    setBioBusy(true);
+    try {
+      const headers = await authHeaders();
+      const r = await fetch(`/api/webauthn/credentials?id=${encodeURIComponent(id)}`, { method: "DELETE", headers });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Could not remove this device.");
+      flashNotice("Biometric device removed.");
+      await loadBioCreds();
+    } catch (e: any) {
+      flashError(e?.message || "Could not remove this device.");
+    } finally { setBioBusy(false); }
+  }
+
+  async function useBiometrics() {
+    if (!pinPrompt || pinPadBusy) return;
+    setPinPadBusy(true);
+    setPinPadError(null);
+    try {
+      const headers = await authHeaders();
+      const r = await fetch("/api/webauthn/tx/options", {
+        method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: "{}",
+      });
+      const opts = await r.json().catch(() => ({}));
+      if (!r.ok) { pinFail(opts.error || "Biometrics not available. Please use your PIN."); return; }
+      const assertion = await startAuthentication({ optionsJSON: opts });
+      const { payload, category, description, recipient, serviceLabel } = pinPrompt;
+      const res = await buyNow(payload, category, description, recipient, serviceLabel, "", assertion);
+      if (res.ok) closePinPrompt();
+      else if (res.pinError) pinFail(res.pinError);
+      else closePinPrompt();
+    } catch (e: any) {
+      if (e?.name === "AbortError" || /cancel/i.test(String(e?.message || ""))) {
+        setPinPadError("Biometric confirmation cancelled. Enter your PIN or try biometrics again.");
+      } else {
+        pinFail("Biometric confirmation failed. Please try again or use your PIN.");
+      }
+    } finally { setPinPadBusy(false); }
   }
 
   function pressPinKey(k: string) {
@@ -2060,6 +2145,11 @@ export default function DashboardPage() {
                 <span className="prof-main"><b>Change PIN</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
+              <button type="button" className="prof-row" onClick={() => { setProfSheet("biometric"); void loadBioCreds(); }}>
+                <span className="prof-ico" style={{ background: "#e7f8f0", color: "#0e9f6e" }}><IconFingerprint size={19} /></span>
+                <span className="prof-main"><b>Biometrics</b><span>{!webAuthnOk ? "Not supported on this device" : bioCreds.length ? `Enabled · ${bioCreds.length} device${bioCreds.length > 1 ? "s" : ""} registered` : "Fingerprint / Face ID sign-in & payments"}</span></span>
+                <span className="prof-chev"><IconChevronRight size={17} /></span>
+              </button>
               <button type="button" className="prof-row" onClick={() => openProfSheet("payout")}>
                 <span className="prof-ico" style={{ background: "#e6f7f4", color: "#0f766e" }}><IconBank size={19} /></span>
                 <span className="prof-main"><b>Payout Account</b></span>
@@ -2248,6 +2338,31 @@ export default function DashboardPage() {
               </div>
               <button className="btn block" disabled={ninBusy}>{ninBusy ? <><Spinner size={16} /> Verifying…</> : "VERIFY"}</button>
             </form>
+          )}
+        </>
+      ))}
+      {profSheet === "biometric" && profSheetShell("Biometrics", (
+        <>
+          <p className="small muted" style={{ marginBottom: 12 }}>Use your fingerprint or Face ID to sign in without a password, and to authorize transactions instead of typing your PIN. Your PIN remains as a fallback.</p>
+          {!webAuthnOk ? (
+            <div className="alert error">Biometrics aren't supported in this browser or on this device. You can still sign in with your password and authorize payments with your PIN.</div>
+          ) : (
+            <>
+              {bioCreds.length > 0 && (
+                <div className="bio-list">
+                  {bioCreds.map((c) => (
+                    <div className="bio-row" key={c.id}>
+                      <span className="prof-ico" style={{ background: "#e7f8f0", color: "#0e9f6e" }}><IconFingerprint size={18} /></span>
+                      <span className="bio-main"><b>{c.label}</b><small>Added {new Date(c.createdAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}{c.lastUsedAt ? ` · Last used ${new Date(c.lastUsedAt).toLocaleDateString("en-NG", { day: "numeric", month: "short" })}` : ""}</small></span>
+                      <button type="button" className="btn ghost sm" disabled={bioBusy} onClick={() => void removeBiometric(c.id)}>Remove</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <button type="button" className="btn block" disabled={bioBusy} onClick={() => void enableBiometrics()} style={{ marginTop: 12 }}>
+                {bioBusy ? <><Spinner size={16} /> Waiting for your fingerprint…</> : bioCreds.length ? "Add another device" : "Enable biometrics"}
+              </button>
+            </>
           )}
         </>
       ))}
@@ -2513,6 +2628,14 @@ export default function DashboardPage() {
             <button type="button" className="btn block" disabled={pinEntry.length !== 4 || pinPadBusy} onClick={() => void submitPinPad()}>
               {pinPadBusy ? <><Spinner size={16} /> Please wait…</> : pinMode === "enter" ? `Confirm and Pay${pinPrompt.amountLabel ? ` ${pinPrompt.amountLabel}` : ""}` : pinMode === "create" ? "Continue" : `Set PIN & Pay${pinPrompt.amountLabel ? ` ${pinPrompt.amountLabel}` : ""}`}
             </button>
+            {webAuthnOk && bioCreds.length > 0 && (
+              <>
+                <div className="pinpad-or"><span>or</span></div>
+                <button type="button" className="btn ghost block pinpad-bio" disabled={pinPadBusy} onClick={() => void useBiometrics()}>
+                  <IconFingerprint size={20} /> Use biometrics
+                </button>
+              </>
+            )}
             <p className="small muted" style={{ textAlign: "center", marginTop: 10 }}>Your PIN authorizes this payment. Never share it with anyone.</p>
           </div>
         </div>

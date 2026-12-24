@@ -1185,3 +1185,17 @@ img, svg, video { max-width: 100%; }
 
 /* All Services page */
 .svc-grid { margin-top: 4px; }
+
+/* Biometrics (WebAuthn passkeys) */
+.pinpad-or { display: flex; align-items: center; gap: 12px; margin: 16px 0 10px; color: #93a89b; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.pinpad-or::before, .pinpad-or::after { content: ""; flex: 1; height: 1px; background: #e3ece6; }
+.pinpad-bio { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.bio-list { display: flex; flex-direction: column; gap: 8px; }
+.bio-row { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.bio-main { flex: 1; min-width: 0; }
+.bio-main b { display: block; font-size: .92rem; font-weight: 500; overflow-wrap: anywhere; }
+.bio-main small { color: var(--muted); font-size: .78rem; }
+.auth-or { display: flex; align-items: center; gap: 12px; margin: 16px 0 14px; color: #93a89b; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: #e3ece6; }
+.btn-bio { display: flex; align-items: center; justify-content: center; gap: 9px; background: #ffffff; color: #0a3d2c; border: 1.5px solid #bfe6cf; }
+.btn-bio:hover { background: #f2fbf5; }
