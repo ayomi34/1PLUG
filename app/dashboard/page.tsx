@@ -24,15 +24,15 @@ type View = "home" | "buy" | "wallet" | "history" | "more" | "services" | "betti
 type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api" | "idverify";
 
 const BET_PLATFORMS = [
-  { id: "bet9ja", label: "Bet9ja", color: "#12984a" },
-  { id: "sportybet", label: "SportyBet", color: "#e8a10c" },
-  { id: "betking", label: "BetKing", color: "#d92c1f" },
-  { id: "1xbet", label: "1xBet", color: "#1b76d1" },
-  { id: "merrybet", label: "MerryBet", color: "#7c3aed" },
-  { id: "naijabet", label: "NaijaBet", color: "#0284c7" },
-  { id: "betway", label: "BetWay", color: "#059669" },
-  { id: "livescorebet", label: "LiveScoreBet", color: "#f0441e" },
-  { id: "bangbet", label: "BangBet", color: "#db2777" },
+  { id: "bet9ja", label: "Bet9ja", logo: "/betting/bet9ja.png" },
+  { id: "sportybet", label: "SportyBet", logo: "/betting/sportybet.png" },
+  { id: "betking", label: "BetKing", logo: "/betting/betking.png" },
+  { id: "1xbet", label: "1xBet", logo: "/betting/1xbet.png" },
+  { id: "merrybet", label: "MerryBet", logo: "/betting/merrybet.png" },
+  { id: "naijabet", label: "NaijaBet", logo: "/betting/naijabet.png" },
+  { id: "betway", label: "BetWay", logo: "/betting/betway.png" },
+  { id: "livescorebet", label: "LiveScoreBet", logo: "/betting/livescorebet.png" },
+  { id: "bangbet", label: "BangBet", logo: "/betting/bangbet.png" },
 ];
 
 interface KycRecord {
@@ -1961,7 +1961,7 @@ export default function DashboardPage() {
                   <div className="prov-row">
                     {BET_PLATFORMS.map((p) => (
                       <button type="button" key={p.id} className={`prov-chip${p.id === betPlatform ? " selected" : ""}`} onClick={() => setBetPlatform(p.id)} aria-label={p.label}>
-                        <span style={{ width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center", color: "#fff", fontWeight: 700, fontSize: "1.05rem", background: p.color }}>{p.label.charAt(0)}</span>
+                        <img src={p.logo} alt={p.label} className="bet-logo" />
                         <span>{p.label}</span>
                       </button>
                     ))}
