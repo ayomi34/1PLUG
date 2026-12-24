@@ -205,6 +205,14 @@ export default function DashboardPage() {
   const [pinConfirm, setPinConfirm] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinNotice, setPinNotice] = useState<string | null>(null);
+  // Transaction PIN prompt (required before every purchase)
+  const [pinPrompt, setPinPrompt] = useState<null | { payload: Record<string, any>; category: Category; description: string; recipient: string; serviceLabel: string; amountLabel?: string }>(null);
+  const [pinMode, setPinMode] = useState<"enter" | "create" | "confirm-create">("enter");
+  const [pinEntry, setPinEntry] = useState("");
+  const [pinCreateFirst, setPinCreateFirst] = useState("");
+  const [pinPadError, setPinPadError] = useState<string | null>(null);
+  const [pinPadBusy, setPinPadBusy] = useState(false);
+  const [pinShake, setPinShake] = useState(false);
 
   // Payout accounts
   const [payoutAccounts, setPayoutAccounts] = useState<PayoutAccountRec[]>([]);
@@ -527,7 +535,7 @@ export default function DashboardPage() {
   }
 
   async function copyInvite() {
-    const link = `${window.location.origin}/register?ref=${userId}`;
+    const link = `${window.location.origin}/register?ref=${shortUserId}`;
     try {
       await navigator.clipboard.writeText(link);
     } catch {
@@ -535,7 +543,7 @@ export default function DashboardPage() {
     }
   }
 
-  async function buy(payload: Record<string, any>, category: Category, description: string, recipient: string, serviceLabel: string) {
+  async function buyNow(payload: Record<string, any>, category: Category, description: string, recipient: string, serviceLabel: string, pinCode: string): Promise<{ ok: boolean; pinError?: string; pinCode?: string }> {
     setError(null); setNotice(null);
     const reference = newRef(category);
     setBusy(category);
@@ -549,7 +557,7 @@ export default function DashboardPage() {
         return fetch("/api/vtpass/pay", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...headers },
-          body: JSON.stringify({ ...payload, category, description, reference }),
+          body: JSON.stringify({ ...payload, category, description, reference, pin: pinCode }),
         });
       };
       let res = await postPurchase();
@@ -562,7 +570,12 @@ export default function DashboardPage() {
         res = await postPurchase();
       }
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Purchase failed. Please try again.");
+      if (!res.ok) {
+        if (data.code === "PIN_INCORRECT" || data.code === "PIN_LOCKED" || data.code === "PIN_NOT_SET" || data.code === "PIN_REQUIRED") {
+          return { ok: false, pinError: data.error || "Incorrect PIN. Please try again.", pinCode: data.code };
+        }
+        throw new Error(data.error || "Purchase failed. Please try again.");
+      }
 
       const tx: WalletTx = {
         id: reference,
@@ -589,6 +602,7 @@ export default function DashboardPage() {
         setCopied(false);
         flashNotice(tx.status === "pending" ? "Purchase is processing — we’ll confirm delivery shortly. Check history to requery." : "Purchase delivered successfully.");
       }
+      return { ok: true };
     } catch (e: any) {
       const msg = String(e?.message || "");
       if (msg.includes("Insufficient wallet balance")) showBalancePopup();
@@ -606,7 +620,110 @@ export default function DashboardPage() {
     } finally {
       setBusy(null);
     }
+    return { ok: false };
   }
+
+  // Every purchase goes through the transaction-PIN pad first.
+  async function buy(payload: Record<string, any>, category: Category, description: string, recipient: string, serviceLabel: string) {
+    setPinPadError(null);
+    setPinEntry("");
+    setPinCreateFirst("");
+    setPinShake(false);
+    let has = pinHas;
+    if (has === null) {
+      try {
+        const headers = await authHeaders();
+        const r = await fetch("/api/profile/pin", { headers });
+        const d = await r.json().catch(() => ({}));
+        has = !!d.hasPin;
+        setPinHas(has);
+      } catch {}
+    }
+    setPinMode(has ? "enter" : "create");
+    setPinPrompt({
+      payload, category, description, recipient, serviceLabel,
+      amountLabel: payload.amount ? formatNgn(Number(payload.amount)) : undefined,
+    });
+  }
+
+  function closePinPrompt() {
+    setPinPrompt(null);
+    setPinEntry("");
+    setPinCreateFirst("");
+    setPinPadError(null);
+    setPinPadBusy(false);
+  }
+
+  function pinFail(msg: string) {
+    setPinPadError(msg);
+    setPinEntry("");
+    setPinShake(true);
+    setTimeout(() => setPinShake(false), 450);
+  }
+
+  function pressPinKey(k: string) {
+    if (pinPadBusy) return;
+    setPinPadError(null);
+    if (k === "back") setPinEntry((v) => v.slice(0, -1));
+    else setPinEntry((v) => (v.length < 4 ? v + k : v));
+  }
+
+  async function submitPinPad() {
+    if (!pinPrompt || pinEntry.length !== 4 || pinPadBusy) return;
+    if (pinMode === "create") {
+      setPinCreateFirst(pinEntry);
+      setPinEntry("");
+      setPinMode("confirm-create");
+      setPinPadError(null);
+      return;
+    }
+    setPinPadBusy(true);
+    setPinPadError(null);
+    try {
+      if (pinMode === "confirm-create") {
+        if (pinEntry !== pinCreateFirst) { pinFail("PINs do not match. Please try again."); return; }
+        const headers = await authHeaders();
+        const r = await fetch("/api/profile/pin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...headers },
+          body: JSON.stringify({ action: "set", newPin: pinEntry }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok && !String(d.error || "").includes("already set")) {
+          pinFail(d.error || "Could not set your PIN. Please try again.");
+          return;
+        }
+        setPinHas(true);
+      }
+      const { payload, category, description, recipient, serviceLabel } = pinPrompt;
+      const res = await buyNow(payload, category, description, recipient, serviceLabel, pinEntry);
+      if (res.ok) closePinPrompt();
+      else if (res.pinError) {
+        if (res.pinCode === "PIN_NOT_SET" && pinMode === "enter") {
+          setPinMode("create");
+          setPinCreateFirst("");
+          setPinEntry("");
+          setPinPadError("Create a transaction PIN to continue.");
+        } else pinFail(res.pinError);
+      } else closePinPrompt();
+    } catch {
+      pinFail("Something went wrong. Please try again.");
+    } finally {
+      setPinPadBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!pinPrompt) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key >= "0" && e.key <= "9") pressPinKey(e.key);
+      else if (e.key === "Backspace") pressPinKey("back");
+      else if (e.key === "Enter") void submitPinPad();
+      else if (e.key === "Escape") closePinPrompt();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pinPrompt, pinEntry, pinMode, pinPadBusy, pinCreateFirst]);
 
   function checkBalance(amount: number): boolean {
     if (!amount || amount < 50) { flashError("Enter an amount of at least ₦50."); return false; }
@@ -891,6 +1008,37 @@ export default function DashboardPage() {
       setSupportLoading(false);
     }
   }
+
+  // Referral: attach referrer (8-digit ID) once, from signup metadata / stored ref.
+  useEffect(() => {
+    if (!userId) return;
+    const flag = `1plug-ref-attached:${userId}`;
+    try { if (localStorage.getItem(flag)) return; } catch {}
+    (async () => {
+      let code = "";
+      try { code = localStorage.getItem("1plug_ref") || ""; } catch {}
+      if (!code) {
+        const sb = supabaseBrowser();
+        if (sb) {
+          const { data } = await sb.auth.getSession();
+          code = String(data.session?.user?.user_metadata?.referrer || "");
+        }
+      }
+      if (!code) return;
+      try {
+        const headers = await authHeaders();
+        await fetch("/api/referral/attach", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...headers },
+          body: JSON.stringify({ code }),
+        });
+        try {
+          localStorage.setItem(flag, "1");
+          localStorage.removeItem("1plug_ref");
+        } catch {}
+      } catch {}
+    })();
+  }, [userId]);
 
   async function loadPinStatus() {
     setPinLoading(true);
@@ -1370,6 +1518,7 @@ export default function DashboardPage() {
   return (
     <div className="app-page">
       <div className="app-col">
+        {view === "home" && (
         <div className="appbar">
           <a className="logo" href="/">
             <img src="/branding/logo-green.png" alt="1PLUG" style={{ height: 28, width: "auto", display: "block" }} />
@@ -1380,11 +1529,17 @@ export default function DashboardPage() {
             <button type="button" className={navActive.history ? "active" : ""} onClick={() => goView("history")}><IconList size={17} /> History</button>
             <button type="button" className={navActive.profile ? "active" : ""} onClick={() => goView("more")}><IconUser size={17} /> Profile</button>
           </nav>
-          <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
-            <IconBell size={20} />
-            {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
-          </button>
+          <div className="appbar-actions">
+            <button type="button" className="notif-btn" onClick={() => openProfSheet("support")} aria-label="Chat support">
+              <IconChat size={20} />
+            </button>
+            <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
+              <IconBell size={20} />
+              {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
+            </button>
+          </div>
         </div>
+        )}
 
         {view === "home" && (
           <>
@@ -2102,50 +2257,57 @@ export default function DashboardPage() {
           </form>
         </>
       ))}
-      {profSheet === "api" && profSheetShell("API Keys", (
-        <>
+            {profSheet === "api" && profSheetShell("Developer — API Keys", (
+        <div className="dev">
+          <p className="dev-intro">Connect your own app or server to 1PLUG with a personal API key. Your key can spend from your wallet — treat it like a password and keep it server-side only.</p>
           {apiError && <div className="alert error">{apiError}</div>}
           {apiNotice && <div className="alert success">{apiNotice}</div>}
           {createdApiKey && (
-            <div style={{ background: "#eef8f2", border: "1px solid #bfe3cf", borderRadius: 12, padding: 12, marginBottom: 12 }}>
-              <div style={{ fontWeight: 500, marginBottom: 6 }}>Copy your new API key now</div>
-              <div style={{ fontFamily: "monospace", fontSize: ".78rem", overflowWrap: "anywhere" }}>{createdApiKey}</div>
-              <p className="small muted" style={{ marginTop: 6 }}>Shown once. Save it securely.</p>
-              <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={copyCreatedApiKey}>Copy API Key</button>
+            <div className="dev-reveal">
+              <div className="dev-reveal-title"><IconCheckCircle size={18} /> Your new API key is ready</div>
+              <div className="dev-keybox">
+                <code>{createdApiKey}</code>
+                <button type="button" className="btn sm" onClick={copyCreatedApiKey}>Copy</button>
+              </div>
+              <p className="small muted" style={{ marginTop: 8 }}>Shown once — save it now in a safe place.</p>
             </div>
           )}
-          <form onSubmit={createApiKey}>
-            <div className="field">
-              <label>Key Name</label>
+          <form onSubmit={createApiKey} className="dev-create">
+            <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+              <label>New key name</label>
               <input className="input" value={apiKeyName} onChange={(e) => setApiKeyName(e.target.value)} placeholder="e.g. My Website Backend" />
             </div>
-            <button className="btn block" disabled={apiBusy}>{apiBusy ? <><Spinner size={16} /> Creating…</> : "Create API Key"}</button>
+            <button type="submit" className="btn" disabled={apiBusy}>{apiBusy ? <><Spinner size={16} /> Creating…</> : "Create key"}</button>
           </form>
-          <div style={{ marginTop: 16 }}>
-            <div style={{ fontWeight: 500, marginBottom: 8 }}>Your API keys</div>
-            {apiLoading ? (
-              <LoadingRow label="Loading API keys" />
-            ) : apiKeys.length === 0 ? (
-              <p className="muted small">No API keys yet.</p>
-            ) : (
-              apiKeys.map((k) => (
-                <div key={k.id} className="list-row" style={{ alignItems: "flex-start" }}>
-                  <span style={{ minWidth: 0 }}>
-                    <b style={{ display: "block" }}>{k.name}</b>
-                    <span className="small muted">{k.prefix}••• · Created {new Date(k.createdAt).toLocaleDateString("en-NG")}</span>
-                    <span className="small muted" style={{ display: "block" }}>{k.revokedAt ? "Revoked" : `Active${k.lastUsedAt ? ` · Last used ${new Date(k.lastUsedAt).toLocaleDateString("en-NG")}` : ""}`}</span>
-                  </span>
-                  {!k.revokedAt && <button type="button" className="btn ghost sm" onClick={() => revokeApiKey(k.id)}>Revoke</button>}
+          <div className="dev-section-title">Your keys</div>
+          {apiLoading ? (
+            <LoadingRow label="Loading API keys" />
+          ) : apiKeys.length === 0 ? (
+            <div className="dev-empty">
+              <span className="dev-empty-ico"><IconKey size={34} /></span>
+              <p>No API keys yet.<br />Create your first key above to get started.</p>
+            </div>
+          ) : (
+            apiKeys.map((k) => (
+              <div key={k.id} className="dev-key">
+                <span className="dev-key-ico"><IconKey size={18} /></span>
+                <div className="dev-key-main">
+                  <div className="dev-key-name">{k.name} <span className={"dev-pill " + (k.revokedAt ? "off" : "on")}>{k.revokedAt ? "Revoked" : "Active"}</span></div>
+                  <div className="dev-key-meta"><code>{k.prefix}••••••••</code> · Created {new Date(k.createdAt).toLocaleDateString("en-NG")}{k.lastUsedAt ? ` · Last used ${new Date(k.lastUsedAt).toLocaleDateString("en-NG")}` : " · Not used yet"}</div>
                 </div>
-              ))
-            )}
+                {!k.revokedAt && <button type="button" className="btn ghost sm dev-revoke" onClick={() => revokeApiKey(k.id)}>Revoke</button>}
+              </div>
+            ))
+          )}
+          <div className="dev-quick">
+            <div className="dev-section-title">Quick start</div>
+            <p className="small">Base URL: <code>{typeof window !== "undefined" ? window.location.origin : ""}/api/v1</code>. Send your key on every request as the <code>x-api-key</code> header.</p>
+            <pre className="dev-code">{`curl ${typeof window !== "undefined" ? window.location.origin : ""}/api/v1/wallet \
+  -H "x-api-key: YOUR_KEY"`}</pre>
+            <button type="button" className="btn sm" onClick={() => { try { navigator.clipboard?.writeText(`curl ${window.location.origin}/api/v1/wallet \
+  -H "x-api-key: YOUR_KEY"`); } catch {} }}>Copy example</button>
           </div>
-          <div style={{ background: "#f7faf8", border: "1px solid var(--line)", borderRadius: 12, padding: 12, marginTop: 14 }}>
-            <div style={{ fontWeight: 500, marginBottom: 6 }}>Example: check wallet balance</div>
-            <code style={{ fontSize: ".78rem", overflowWrap: "anywhere" }}>GET /api/v1/wallet</code>
-            <p className="small muted" style={{ marginTop: 6 }}>Send as <code>x-api-key</code> header. Keep server-side only.</p>
-          </div>
-        </>
+        </div>
       ))}
       {profSheet === "password" && profSheetShell("Change Password", (
         <form onSubmit={changePassword}>
@@ -2240,6 +2402,37 @@ export default function DashboardPage() {
           </div>
         </>
       ))}
+
+      {pinPrompt && (
+        <div className="modal-overlay" onClick={() => !pinPadBusy && closePinPrompt()}>
+          <div className="modal pinpad-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="pinpad-head">
+              <h2>{pinMode === "enter" ? "Confirm transaction PIN" : pinMode === "create" ? "Create transaction PIN" : "Confirm your new PIN"}</h2>
+              <button type="button" className="btn ghost sm" onClick={closePinPrompt} disabled={pinPadBusy}>Cancel</button>
+            </div>
+            <p className="pinpad-sub">{pinMode === "enter" ? "Enter your 4-digit PIN to authorize this transaction." : pinMode === "create" ? "Choose a 4-digit PIN for your purchases." : "Re-enter the same PIN to confirm."}</p>
+            <p className="pinpad-desc">{pinPrompt.description}</p>
+            {pinPrompt.amountLabel && <div className="pinpad-amt">{pinPrompt.amountLabel}</div>}
+            <div className={`pin-boxes${pinShake ? " shake" : ""}`}>
+              {[0, 1, 2, 3].map((i) => (
+                <span key={i} className={pinEntry.length > i ? "filled" : ""}>{pinEntry.length > i ? "•" : ""}</span>
+              ))}
+            </div>
+            {pinPadError && <div className="alert error">{pinPadError}</div>}
+            <div className="pin-keys">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "back"].map((k, i) => (
+                <button type="button" key={i} onClick={() => pressPinKey(k)} disabled={k === "" || pinPadBusy} aria-label={k === "back" ? "Delete" : k || undefined}>
+                  {k === "back" ? "⌫" : k}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn block" disabled={pinEntry.length !== 4 || pinPadBusy} onClick={() => void submitPinPad()}>
+              {pinPadBusy ? <><Spinner size={16} /> Please wait…</> : pinMode === "enter" ? `Confirm and Pay${pinPrompt.amountLabel ? ` ${pinPrompt.amountLabel}` : ""}` : pinMode === "create" ? "Continue" : `Set PIN & Pay${pinPrompt.amountLabel ? ` ${pinPrompt.amountLabel}` : ""}`}
+            </button>
+            <p className="small muted" style={{ textAlign: "center", marginTop: 10 }}>Your PIN authorizes this payment. Never share it with anyone.</p>
+          </div>
+        </div>
+      )}
 
       {/* notifications sheet — recent wallet/purchase activity (real ledger data) */}
       {showNotifs && (

@@ -23,6 +23,7 @@ import {
 } from "@/lib/smeplug";
 import { getUserFromRequest, debitWallet, completeTransaction, failAndRefund } from "@/lib/wallet-server";
 import { getVtuServices, getPlatform, serviceBlockReason } from "@/lib/settings";
+import { verifyTransactionPin } from "@/lib/pin";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { Category } from "@/lib/catalog";
 
@@ -108,6 +109,11 @@ export async function POST(req: Request) {
   const services = await getVtuServices();
   const blocked = serviceBlockReason(services, category, serviceID);
   if (blocked) return NextResponse.json({ error: blocked }, { status: 403 });
+
+  // ---- Transaction PIN (required on every purchase) ------------------------
+  const pinCheck = await verifyTransactionPin(user.id, String(body.pin || ""));
+  if (!pinCheck.ok)
+    return NextResponse.json({ error: pinCheck.error, code: pinCheck.code }, { status: pinCheck.status });
 
   // ---- JAMB: re-verify the Profile Code before any debit -------------------
   // VTPass requires merchant-verify (serviceID=jamb, type=variation_code)

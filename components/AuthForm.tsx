@@ -36,7 +36,11 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   useEffect(() => {
     if (isRegister) {
       const ref = new URLSearchParams(window.location.search).get("ref");
-      if (ref) setReferral(ref);
+      if (ref) {
+        const clean = ref.replace(/\D/g, "");
+        setReferral(/^\d{8}$/.test(clean) ? clean : ref);
+        try { localStorage.setItem("1plug_ref", ref); } catch {}
+      }
     } else if (window.location.hash.includes("recovery")) {
       // Arrived from a "Forgot Password" email link — show set-new-password.
       setResetting(true);
@@ -312,9 +316,9 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                     <input id="address" className="input" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Enter your address" autoComplete="street-address" />
                   </div>
                   <div className="field">
-                    <label htmlFor="referral">Referral username [optional]</label>
-                    <input id="referral" className="input" value={referral} onChange={(e) => setReferral(e.target.value)} placeholder="Referral code or ID" />
-                    <div className="auth-hint">Leave blank if no referral</div>
+                    <label htmlFor="referral">Referral ID [optional]</label>
+                    <input id="referral" className="input" value={referral} onChange={(e) => setReferral(e.target.value.replace(/\s/g, ""))} placeholder="8-digit referral ID" />
+                    <div className="auth-hint">Enter the 8-digit ID of the person who referred you — leave blank if none</div>
                   </div>
                 </>
               )}

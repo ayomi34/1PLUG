@@ -1119,3 +1119,53 @@ img, svg, video { max-width: 100%; }
 .ep-promo img { max-width: 760px; width: 100%; border-radius: 16px; display: block; margin: 0 auto; }
 .site-announce { background: #e7f6ee; color: #0a5c3a; border-radius: 12px; padding: 10px 14px; font-size: 12.5px; font-weight: 600; margin-bottom: 12px; }
 .site-announce.warn { background: #fdf3e3; color: #8a5a00; }
+
+/* Appbar actions (chat support + notifications) */
+.appbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* Transaction PIN pad */
+.pinpad-modal { max-width: 400px; }
+.pinpad-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; gap: 12px; }
+.pinpad-head h2 { font-size: 1.15rem; }
+.pinpad-sub { color: #5d6f66; font-size: .9rem; margin: 2px 0 0; }
+.pinpad-desc { color: #16281f; font-size: .88rem; margin: 8px 0 0; text-align: center; }
+.pinpad-amt { font-size: 1.35rem; font-weight: 700; color: #0a3524; text-align: center; margin: 8px 0 2px; }
+.pin-boxes { display: flex; gap: 10px; justify-content: center; margin: 16px 0 18px; }
+.pin-boxes span { width: 52px; height: 60px; border: 1.5px solid var(--line); border-radius: 12px; display: grid; place-items: center; font-size: 1.5rem; color: #0a3524; background: #fff; }
+.pin-boxes span.filled { border-color: #0da457; background: #eef8f2; }
+.pin-boxes.shake { animation: pinshake .35s; }
+@keyframes pinshake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+.pin-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+.pin-keys button { height: 58px; border-radius: 14px; border: 1px solid var(--line); background: #f7faf8; font-size: 1.15rem; font-weight: 600; color: #16281f; cursor: pointer; }
+.pin-keys button:hover { background: #eef8f2; }
+.pin-keys button:active { transform: scale(.97); }
+.pin-keys button:disabled { opacity: .45; cursor: default; transform: none; }
+
+/* Developer / API keys page */
+.dev { display: flex; flex-direction: column; gap: 14px; }
+.dev-intro { color: #5d6f66; font-size: .9rem; line-height: 1.55; margin: 0; }
+.dev-reveal { background: #eef8f2; border: 1px solid #bfe3cf; border-radius: 14px; padding: 14px; }
+.dev-reveal-title { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #0a3524; margin-bottom: 10px; }
+.dev-keybox { display: flex; gap: 8px; align-items: flex-start; }
+.dev-keybox code { flex: 1; min-width: 0; font-family: monospace; font-size: .8rem; overflow-wrap: anywhere; background: #fff; border: 1px solid #bfe3cf; border-radius: 10px; padding: 10px; }
+.dev-create { display: flex; gap: 10px; align-items: flex-end; background: #f7faf8; border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.dev-create .field { margin-bottom: 0; }
+.dev-section-title { font-weight: 600; color: #16281f; margin-top: 4px; }
+.dev-key { display: flex; align-items: flex-start; gap: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #fff; }
+.dev-key-ico { width: 38px; height: 38px; border-radius: 10px; background: #eef2ff; color: #3730a3; display: grid; place-items: center; flex-shrink: 0; }
+.dev-key-main { flex: 1; min-width: 0; }
+.dev-key-name { font-weight: 600; color: #16281f; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dev-pill { font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.dev-pill.on { background: #e5f6ec; color: #0a7a4d; }
+.dev-pill.off { background: #f3e8e8; color: #9b3d3d; }
+.dev-key-meta { color: #5d6f66; font-size: .8rem; margin-top: 3px; }
+.dev-key-meta code { font-family: monospace; }
+.dev-revoke { color: #b3261e !important; flex-shrink: 0; }
+.dev-empty { text-align: center; padding: 20px 10px; color: #5d6f66; }
+.dev-empty-ico { color: #b6c4bc; margin-bottom: 8px; display: block; }
+.dev-quick { background: #0a3524; border-radius: 14px; padding: 16px; color: #dff3e7; }
+.dev-quick .dev-section-title { color: #fff; }
+.dev-quick p { color: #bfe3cf; }
+.dev-quick code { color: #7be2a8; }
+.dev-code { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 12px; font-size: .78rem; overflow-x: auto; white-space: pre; margin: 10px 0; color: #eafff3; }
+.dev-quick .btn { background: #0da457; }
