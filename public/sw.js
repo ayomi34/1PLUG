@@ -11,7 +11,7 @@
  *
  * Bump STATIC_CACHE when the caching strategy itself changes.
  */
-const STATIC_CACHE = "oneplug-static-v1";
+const STATIC_CACHE = "oneplug-static-v2"; // v2: redesigned offline page
 const PRECACHE = ["/offline.html", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
