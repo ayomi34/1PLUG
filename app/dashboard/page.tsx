@@ -20,7 +20,7 @@ import { DashboardSkeleton, LoadingRow, PlanSkeleton, Spinner } from "@/componen
 import ErrorPopup from "@/components/ErrorPopup";
 
 interface Health { vtpassLive: boolean; paystackLive: boolean; supabaseConfigured: boolean; }
-type View = "home" | "buy" | "wallet" | "history" | "more";
+type View = "home" | "buy" | "wallet" | "history" | "more" | "services";
 type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api" | "idverify";
 
 interface KycRecord {
@@ -1463,10 +1463,6 @@ export default function DashboardPage() {
         <h1>{title}</h1>
         {sub ? <div className="sub">{sub}</div> : null}
       </div>
-      <div className="buy-balance">
-        <div className="k">Balance</div>
-        <div className="v">{showBalance ? formatNgn(balance) : "₦••••"}</div>
-      </div>
     </div>
   );
 
@@ -1529,15 +1525,10 @@ export default function DashboardPage() {
             <button type="button" className={navActive.history ? "active" : ""} onClick={() => goView("history")}><IconList size={17} /> History</button>
             <button type="button" className={navActive.profile ? "active" : ""} onClick={() => goView("more")}><IconUser size={17} /> Profile</button>
           </nav>
-          <div className="appbar-actions">
-            <button type="button" className="notif-btn" onClick={() => openProfSheet("support")} aria-label="Chat support">
-              <IconChat size={20} />
-            </button>
-            <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
-              <IconBell size={20} />
-              {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
-            </button>
-          </div>
+          <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
+            <IconBell size={20} />
+            {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
+          </button>
         </div>
         )}
 
@@ -1580,13 +1571,13 @@ export default function DashboardPage() {
                 <span>ID Verify</span>
               </button>
               )}
-              <button type="button" className="qa-tile" onClick={() => goView("wallet")}>
-                <div className="qa-icon" style={{ background: "#14b8a6" }}><IconWallet size={20} /></div>
-                <span>Fund Wallet</span>
+              <button type="button" className="qa-tile" onClick={() => goView("services")}>
+                <div className="qa-icon" style={{ background: "#db2777" }}><IconGift size={20} /></div>
+                <span>Betting</span>
               </button>
-              <button type="button" className="qa-tile" onClick={() => openProfSheet("support")}>
-                <div className="qa-icon" style={{ background: "#7c3aed" }}><IconChat size={20} /></div>
-                <span>Support</span>
+              <button type="button" className="qa-tile" onClick={() => goView("services")}>
+                <div className="qa-icon" style={{ background: "#334155" }}><IconGrid size={20} /></div>
+                <span>More</span>
               </button>
             </div>
 
@@ -1942,15 +1933,55 @@ export default function DashboardPage() {
           </>
         )}
 
+        {view === "services" && (
+          <>
+            {buyHead("All Services", "Every 1PLUG service in one place")}
+            {alerts}
+            <div className="qa-grid svc-grid">
+              {CATEGORIES.filter((c) => tileVisible(c.id)).map((c) => (
+                <button type="button" className="qa-tile" key={c.id} onClick={() => goBuy(c.id)}>
+                  <div className="qa-icon" style={{ background: CAT_COLOR[c.id] }}>{catIcon(c.id, 22)}</div>
+                  <span>{c.label}</span>
+                </button>
+              ))}
+              <button type="button" className="qa-tile" onClick={() => { setNinError(null); setNinResult(null); setProfSheet("idverify"); }}>
+                <div className="qa-icon" style={{ background: "#0e7490" }}><IconShield size={22} /></div>
+                <span>ID Verify</span>
+              </button>
+              <div className="qa-tile svc-soon" aria-disabled="true">
+                <div className="qa-icon" style={{ background: "#db2777" }}><IconGift size={22} /></div>
+                <span>Betting</span>
+                <em className="svc-soon-pill">Coming soon</em>
+              </div>
+              <button type="button" className="qa-tile" onClick={copyInvite}>
+                <div className="qa-icon" style={{ background: "#f59e0b" }}><IconCopy size={22} /></div>
+                <span>Refer & Earn</span>
+              </button>
+            </div>
+            <p className="small muted" style={{ textAlign: "center", marginTop: 10 }}>Betting wallet funding is coming soon — more services are on the way.</p>
+          </>
+        )}
+
         {view === "more" && (
           <>
             {buyHead("Profile")}
             {alerts}
-            <div className="profile-card">
-              <div className="profile-ava">{initial}</div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 500, color: "#16281f", fontSize: "1.02rem" }}>{userName}</div>
-                <div className="small" style={{ color: "#5d6f66" }}>{userEmail}</div>
+            <div className="profile-hero">
+              <div className="profile-hero-ava">{initial}</div>
+              <div className="profile-hero-main">
+                <div className="profile-hero-name">
+                  {userName}
+                  {kycStatus === "verified" && (
+                    <svg width="17" height="17" viewBox="0 0 24 24" role="img" aria-label="Verified" style={{ flexShrink: 0 }}>
+                      <path fill="#1d9bf0" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" />
+                      <path fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="m8.8 12.2 2.1 2.1 4.2-4.3" />
+                    </svg>
+                  )}
+                </div>
+                <div className="profile-hero-email">{userEmail}</div>
+                <button type="button" className="profile-hero-id" aria-label="Copy account ID" onClick={() => { try { navigator.clipboard?.writeText(shortUserId); flashNotice("Account ID copied"); } catch {} }}>
+                  <span>ID {shortUserId || "—"}</span><IconCopy size={13} />
+                </button>
               </div>
             </div>
 
