@@ -608,7 +608,7 @@ export default function DashboardPage() {
   useEffect(() => {
     (async () => {
       try {
-        const h = await fetch("/api/health").then((r) => r.json()).catch(() => null);
+        const h = await fetch("/api/health", { headers: await authHeaders() }).then((r) => r.json()).catch(() => null);
         if (h) setHealth({ vtpassLive: !!h.vtpassLive, paystackLive: !!h.paystackLive, supabaseConfigured: !!h.supabaseConfigured });
       } catch { /* ignore */ }
 
@@ -1022,7 +1022,7 @@ export default function DashboardPage() {
     setBusy("verify");
     try {
       const res = await fetch("/api/vtpass/verify", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({ serviceID, billersCode: billersCode.trim(), type }),
       });
       const data = await res.json().catch(() => ({}));

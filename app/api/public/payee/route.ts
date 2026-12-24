@@ -3,6 +3,7 @@
 // who they're about to pay before sending. No sensitive profile data.
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { isRateLimited } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,9 @@ const firstName = (n: string | null | undefined) =>
   (n || "").trim().split(/\s+/)[0] || "1PLUG User";
 
 export async function GET(req: Request) {
+  if (await isRateLimited(req, "payee", 30, 60)) {
+    return NextResponse.json({ ok: false, error: "Too many requests — please wait a moment and try again." }, { status: 429 });
+  }
   const code = (new URL(req.url).searchParams.get("code") || "").replace(/\D/g, "");
   if (!/^\d{8}$/.test(code)) {
     return NextResponse.json({ ok: false, error: "Enter the recipient's 8-digit PayMe code." }, { status: 400 });

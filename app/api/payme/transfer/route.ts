@@ -8,6 +8,7 @@ import { supabaseAdmin, getUserFromRequest } from "@/lib/supabase";
 import { verifyTransactionPin } from "@/lib/pin";
 import { getPlatform } from "@/lib/settings";
 import { formatNgn } from "@/lib/site";
+import { isRateLimited } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,9 @@ export async function POST(req: Request) {
   const user = await getUserFromRequest(req);
   if (!user) {
     return NextResponse.json({ ok: false, code: "UNAUTHENTICATED", error: "You must be logged in to make a payment." }, { status: 401 });
+  }
+  if (await isRateLimited(req, "payme", 30, 3600, `payme:${user.id}`)) {
+    return NextResponse.json({ ok: false, code: "RATE_LIMITED", error: "Too many payment attempts — please wait a bit and try again." }, { status: 429 });
   }
 
   const code = String(body.code || "").replace(/\D/g, "");

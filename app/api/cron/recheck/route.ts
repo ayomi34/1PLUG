@@ -2,6 +2,7 @@
 // Mirrors the source project's recheck_pending_vtu job: find purchases stuck
 // in "pending" for >10 minutes, requery VTPass, then complete or refund.
 // Protect it: set CRON_SECRET; Vercel Cron sends `Authorization: Bearer …`.
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { vtpassRequery, vtpassConfig } from "@/lib/vtpass";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -14,8 +15,16 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
+  // Fail CLOSED: without a configured secret the endpoint stays shut, and
+  // the comparison is constant-time so the secret can't be probed byte-wise.
+  const secret = process.env.CRON_SECRET || "";
+  const provided = req.headers.get("authorization") || "";
+  const expected = `Bearer ${secret}`;
+  const authorized =
+    secret.length > 0 &&
+    provided.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+  if (!authorized) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const admin = supabaseAdmin();

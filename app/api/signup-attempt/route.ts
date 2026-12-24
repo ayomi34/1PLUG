@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { isDisposableEmail } from "@/lib/disposable-email";
+import { isRateLimited } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const email = String(body.email || "").trim().toLowerCase().slice(0, 254);
+    if (await isRateLimited(req, "signup-attempt", 20, 60)) return NextResponse.json({ ok: true });
     if (email.includes("@") && email.length > 5 && isDisposableEmail(email)) {
       const admin = supabaseAdmin();
       if (admin) {

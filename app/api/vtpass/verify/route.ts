@@ -8,6 +8,7 @@
 // confirms the number, and a bad number refunds cleanly.
 import { NextResponse } from "next/server";
 import { mzConfig, mzVerifyIuc, mzVerifyMeter, MZ_BILL_PROVIDERS } from "@/lib/mztelecoms";
+import { getUserFromRequest } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,6 +28,10 @@ function pick(v: any, re: RegExp, depth = 0): string | undefined {
 }
 
 export async function POST(req: Request) {
+  const user = await getUserFromRequest(req);
+  if (!user) {
+    return NextResponse.json({ error: "Please log in to verify numbers." }, { status: 401 });
+  }
   let body: any;
   try {
     body = await req.json();

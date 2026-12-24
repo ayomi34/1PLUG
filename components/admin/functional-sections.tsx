@@ -1299,7 +1299,15 @@ export function SettingsSection({ notify, fail }: SectionProps) {
 
   useEffect(() => {
     api("/api/admin/settings").then((d) => setPlatform(d.platform)).catch(fail);
-    fetch("/api/health").then((r) => r.json()).then(setHealth).catch(() => {});
+    (async () => {
+      const sb = supabaseBrowser();
+      const hdrs: Record<string, string> = {};
+      if (sb) {
+        const { data } = await sb.auth.getSession();
+        if (data.session?.access_token) hdrs.Authorization = `Bearer ${data.session.access_token}`;
+      }
+      fetch("/api/health", { headers: hdrs }).then((r) => r.json()).then(setHealth).catch(() => {});
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
