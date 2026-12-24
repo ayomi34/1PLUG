@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>1PLUG — You're offline</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Poppins, system-ui, -apple-system, "Segoe UI", sans-serif; background: #0a3d2c; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .card { background: #fff; border-radius: 18px; padding: 32px 28px; max-width: 380px; width: 100%; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  .logo { font-size: 28px; font-weight: 800; color: #0a3d2c; letter-spacing: .5px; }
+  .logo span { color: #12995f; }
+  h1 { font-size: 19px; color: #16281f; margin: 18px 0 8px; }
+  p { font-size: 14px; color: #5d6f66; line-height: 1.55; }
+  button { margin-top: 22px; background: #12995f; color: #fff; border: 0; border-radius: 10px; padding: 12px 26px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  button:hover { background: #0f7a4d; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">1<span>PLUG</span></div>
+    <h1>You're offline</h1>
+    <p>It looks like your internet connection dropped. Check your data or Wi-Fi, then try again — your wallet and history will be right here.</p>
+    <button onclick="window.location.reload()">Try again</button>
+  </div>
+</body>
+</html>

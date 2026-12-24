@@ -9,6 +9,7 @@ import {
 import { formatNgn, SITE_NAME } from "@/lib/site";
 import { NIN_SLIP_OPTIONS } from "@/lib/id-slip";
 import { supabaseBrowser } from "@/lib/supabase";
+import InstallApp from "@/components/InstallApp";
 import type { WalletTx } from "@/lib/types";
 import {
   IconSmartphone, IconSignal, IconBolt, IconTv, IconCap, IconWallet, IconList, IconGrid,
@@ -1408,6 +1409,7 @@ export default function DashboardPage() {
 
             {alerts}
             {walletCard(true)}
+            <InstallApp />
 
             <div className="section-head"><h3>Quick Actions</h3></div>
             <div className="qa-grid">
