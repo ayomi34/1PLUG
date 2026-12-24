@@ -15,7 +15,7 @@ import type { WalletTx } from "@/lib/types";
 import {
   IconSmartphone, IconSignal, IconBolt, IconTv, IconCap, IconWallet, IconList, IconGrid,
   IconHome, IconUser, IconCopy, IconCheckCircle, IconArrowLeft, IconChevronRight,
-  IconPlusCircle, IconSearch, IconEye, IconEyeOff, IconBell, IconShield, IconLock, IconKey, IconBank, IconChat, IconHelp, IconFileText, IconCode, IconLogout, IconRefresh, IconReceipt, IconGift, IconCheck, IconChevronLeft, IconChevronDown, IconContact, IconX, IconFilter, IconFingerprint,
+  IconPlusCircle, IconSearch, IconEye, IconEyeOff, IconBell, IconHeadset, IconScanQr, IconShield, IconLock, IconKey, IconBank, IconChat, IconHelp, IconFileText, IconCode, IconLogout, IconRefresh, IconReceipt, IconGift, IconCheck, IconChevronLeft, IconChevronDown, IconContact, IconX, IconFilter, IconFingerprint,
 } from "@/components/icons";
 import { DashboardSkeleton, LoadingRow, PlanSkeleton, Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
@@ -169,6 +169,80 @@ export default function DashboardPage() {
   const plansInFlight = useRef(0);
   const [receipt, setReceipt] = useState<WalletTx | null>(null);
   const [showNotifs, setShowNotifs] = useState(false);
+  // QR scanner (header scan button): live camera via BarcodeDetector with
+  // image-upload + paste fallbacks; results route to copy/link/airtime.
+  const [showScan, setShowScan] = useState(false);
+  const [scanNonce, setScanNonce] = useState(0);
+  const [scanText, setScanText] = useState("");
+  const [scanResult, setScanResult] = useState("");
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanLive, setScanLive] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const scanStreamRef = useRef<MediaStream | null>(null);
+  const scanTimerRef = useRef<number | null>(null);
+  const stopScan = useCallback(() => {
+    if (scanTimerRef.current) { window.clearInterval(scanTimerRef.current); scanTimerRef.current = null; }
+    scanStreamRef.current?.getTracks().forEach((t) => t.stop());
+    scanStreamRef.current = null;
+    setScanLive(false);
+  }, []);
+  const handleScanValue = useCallback((raw: string) => {
+    const text = raw.trim();
+    if (!text) return;
+    setScanResult(text);
+    stopScan();
+  }, [stopScan]);
+  useEffect(() => {
+    if (!showScan) return;
+    let cancelled = false;
+    (async () => {
+      const BD = (window as any).BarcodeDetector;
+      if (!BD || !navigator.mediaDevices?.getUserMedia) {
+        if (!cancelled) setScanError("Live camera scanning isn't supported in this browser — upload a QR image or paste the code below.");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
+        scanStreamRef.current = stream;
+        const video = videoRef.current;
+        if (video) { video.srcObject = stream; await video.play().catch(() => {}); }
+        const detector = new BD({ formats: ["qr_code"] });
+        setScanLive(true);
+        scanTimerRef.current = window.setInterval(async () => {
+          const v = videoRef.current;
+          if (!v || v.readyState < 2) return;
+          try {
+            const codes = await detector.detect(v);
+            if (codes?.length && codes[0].rawValue) handleScanValue(String(codes[0].rawValue));
+          } catch { /* keep scanning */ }
+        }, 350);
+      } catch {
+        if (!cancelled) setScanError("Camera unavailable — upload a QR image or paste the code below.");
+      }
+    })();
+    return () => { cancelled = true; stopScan(); };
+  }, [showScan, scanNonce, handleScanValue, stopScan]);
+  async function scanImageFile(file: File) {
+    setScanError(null);
+    const BD = (window as any).BarcodeDetector;
+    if (!BD) { setScanError("QR image scanning isn't supported in this browser — paste the code below."); return; }
+    try {
+      const detector = new BD({ formats: ["qr_code"] });
+      const bitmap = await createImageBitmap(file);
+      const codes = await detector.detect(bitmap);
+      (bitmap as any).close?.();
+      if (codes?.length && codes[0].rawValue) handleScanValue(String(codes[0].rawValue));
+      else setScanError("No QR code found in that image — try a clearer photo.");
+    } catch {
+      setScanError("Couldn't read that image — try a clearer photo.");
+    }
+  }
+  const scanTrimmed = scanResult.trim();
+  const scanUrl = /^https?:\/\//i.test(scanTrimmed) ? scanTrimmed : "";
+  const scanRefCode = scanTrimmed.match(/ref=([A-Za-z0-9]{4,})/i)?.[1] || (/^\d{8}$/.test(scanTrimmed) ? scanTrimmed : "");
+  const scanPhoneDigits = scanTrimmed.replace(/[\s-]/g, "");
+  const scanIsPhone = /^(?:\+234|234|0)[789][01]\d{8}$/.test(scanPhoneDigits);
   const [userPhone, setUserPhone] = useState("");
   const [userUsername, setUserUsername] = useState("");
   const [userAddress, setUserAddress] = useState("");
@@ -1648,10 +1722,19 @@ export default function DashboardPage() {
             <button type="button" className={navActive.history ? "active" : ""} onClick={() => goView("history")}><IconList size={17} /> History</button>
             <button type="button" className={navActive.profile ? "active" : ""} onClick={() => goView("more")}><IconUser size={17} /> Profile</button>
           </nav>
-          <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
-            <IconBell size={20} />
-            {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
-          </button>
+          <div className="appbar-actions">
+            <button type="button" className="notif-btn" onClick={() => openProfSheet("support")} aria-label="Help and support">
+              <IconHeadset size={20} />
+              <span className="help-badge">HELP</span>
+            </button>
+            <button type="button" className="notif-btn" onClick={() => { setScanResult(""); setScanError(null); setScanText(""); setScanNonce((n) => n + 1); setShowScan(true); }} aria-label="Scan QR code">
+              <IconScanQr size={20} />
+            </button>
+            <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
+              <IconBell size={20} />
+              {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
+            </button>
+          </div>
         </div>
         )}
 
@@ -2677,6 +2760,67 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="tx-list">{txs.slice(0, 10).map(txRow)}</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* QR scanner sheet — camera (BarcodeDetector) with image/paste fallbacks */}
+      {showScan && (
+        <div className="modal-overlay" onClick={() => setShowScan(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+              <h2 style={{ fontSize: "1.15rem" }}>Scan QR code</h2>
+              <button type="button" className="btn ghost sm" onClick={() => setShowScan(false)}>Close</button>
+            </div>
+            {scanResult ? (
+              <div style={{ textAlign: "center" }}>
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}><IconScanQr size={36} /></div>
+                {scanRefCode ? (
+                  <>
+                    <p className="muted small">Referral code detected</p>
+                    <p style={{ fontSize: "1.3rem", fontWeight: 700, letterSpacing: "0.08em" }}>{scanRefCode}</p>
+                  </>
+                ) : scanIsPhone ? (
+                  <>
+                    <p className="muted small">Phone number detected</p>
+                    <p style={{ fontSize: "1.15rem", fontWeight: 700 }}>{scanPhoneDigits}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="muted small">Scanned</p>
+                    <p style={{ wordBreak: "break-all", fontWeight: 600 }}>{scanResult}</p>
+                  </>
+                )}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", marginTop: 14 }}>
+                  <button type="button" className="btn ghost sm" onClick={async () => { try { await navigator.clipboard.writeText(scanRefCode || scanResult); flashNotice("Copied"); } catch { flashError("Copy failed — long-press the text to copy it."); } }}>Copy</button>
+                  {scanUrl && <button type="button" className="btn sm" onClick={() => window.open(scanUrl, "_blank", "noopener")}>Open link</button>}
+                  {scanIsPhone && <button type="button" className="btn sm" onClick={() => { setPhone(scanPhoneDigits); setShowScan(false); goBuy("airtime"); }}>Buy airtime for this number</button>}
+                  <button type="button" className="btn ghost sm" onClick={() => { setScanResult(""); setScanNonce((n) => n + 1); }}>Scan again</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div style={{ position: "relative", borderRadius: 14, overflow: "hidden", background: "#0a3524", aspectRatio: "4/3" }}>
+                  <video ref={videoRef} autoPlay muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                  {!scanLive && (
+                    <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#fff", padding: 16, textAlign: "center" }}>
+                      <span className="small">Point the camera at a QR code…</span>
+                    </div>
+                  )}
+                </div>
+                {scanError && <p className="muted small" style={{ marginTop: 10 }}>{scanError}</p>}
+                <div style={{ marginTop: 12 }}>
+                  <label className="btn ghost sm" style={{ cursor: "pointer", display: "inline-flex" }}>
+                    Upload QR image
+                    <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void scanImageFile(f); e.target.value = ""; }} />
+                  </label>
+                </div>
+                <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                  <input className="input" placeholder="Paste referral code or link" value={scanText} onChange={(e) => setScanText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && scanText.trim()) handleScanValue(scanText); }} />
+                  <button type="button" className="btn sm" disabled={!scanText.trim()} onClick={() => handleScanValue(scanText)}>Use</button>
+                </div>
+              </>
             )}
           </div>
         </div>
