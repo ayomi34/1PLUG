@@ -8,6 +8,11 @@ export function envMarkupPercent(): number {
   return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
+/** cost + regulated markup %, rounded to 2dp (the house rounding rule). */
+export function applyMarkupTo(cost: number, pct: number): number {
+  return Math.round(cost * (1 + pct / 100) * 100) / 100;
+}
+
 export async function effectiveMarkupPercent(): Promise<number> {
   const { markupPercent } = await getPricing();
   return markupPercent ?? envMarkupPercent();

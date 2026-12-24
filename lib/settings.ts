@@ -34,7 +34,7 @@ const on = (keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, t
 
 export const DEFAULT_SERVICES = {
   enabled: true, // master switch for VTU vending (volumes/tests aside)
-  providers: { mz: true, smeplug: true, vtpass: true },
+  providers: { mz: true, smeplug: true, vtpass: false }, // VTpass retired; field kept for DB compat
   airtime: { enabled: true, networks: on(NETWORKS) },
   data: { enabled: true, networks: on(NETWORKS) },
   cable: { enabled: true, providers: on(["dstv", "gotv", "startimes"]) },

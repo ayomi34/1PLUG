@@ -12,7 +12,7 @@
 // loudly ("not configured") instead of faking a successful vending.
 
 import { EXAM_SELL_PRICE_OVERRIDES, fallbackPlansForService, type Category, type Plan } from "./catalog";
-import { effectiveMarkupPercent } from "./pricing";
+import { effectiveMarkupPercent, applyMarkupTo } from "./pricing";
 
 export interface VtpassConfig {
   baseUrl: string;
@@ -48,7 +48,7 @@ export const markupPercent = (): number => {
 };
 
 export const applyMarkup = (cost: number, pct?: number): number =>
-  Math.round(cost * (1 + (pct ?? markupPercent()) / 100) * 100) / 100;
+  applyMarkupTo(cost, pct ?? markupPercent());
 
 async function vtpassFetch(path: string, init?: RequestInit, timeoutMs = 30000): Promise<any> {
   const cfg = vtpassConfig();

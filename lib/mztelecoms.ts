@@ -139,7 +139,7 @@ function findToken(v: any, depth = 0): string | undefined {
   if (!v || depth > 4) return undefined;
   if (typeof v === "object") {
     for (const [k, val] of Object.entries(v)) {
-      if (/(token|purchased_code)/i.test(k) && (typeof val === "string" || typeof val === "number") && String(val).trim()) return String(val);
+      if (/(token|purchased_code|pin)/i.test(k) && (typeof val === "string" || typeof val === "number") && String(val).trim()) return String(val);
     }
     for (const val of Object.values(v)) {
       const hit = findToken(val, depth + 1);
@@ -186,8 +186,9 @@ export async function mzVendCable(input: { cable: string; plan: string; iuc: str
   return mzOutcome(data);
 }
 
-/** Prepared only: MZ's exam endpoint currently returns HTTP 500, so exams
- *  stay on VTpass until MZ fixes /exam/. */
+/** Exam PINs via MZ POST /exam/ — now the only exam route (VTpass retired).
+ *  MZ's endpoint has returned HTTP 500 on probes, so failures surface as
+ *  clean errors and the caller refunds the wallet. */
 export async function mzVendExam(input: { exam: string; quantity: number }): Promise<MzOutcome> {
   const data = await mzPost("/exam/", { exam: input.exam, quantity: input.quantity, bypass: true });
   return mzOutcome(data);

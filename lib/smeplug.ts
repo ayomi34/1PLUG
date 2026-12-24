@@ -2,10 +2,9 @@
 // (keys look like sk_live_… from dashboard → Settings → API).
 // Server-side ONLY: the key must never reach the browser.
 //
-// Routing role: SECOND supplier for airtime + data only — MZ Telecoms stays
-// primary, VTpass stays the final fallback for everything (incl. cable /
-// electricity / exam, which SMEPlug does not sell). Dormant until
-// SMEPLUG_SECRET_KEY is set, exactly like PalmPay.
+// Routing role: the ONLY supplier for airtime + data (MZ Telecoms covers
+// cable / electricity / exam; VTpass is retired). Dormant until
+// SMEPLUG_SECRET_KEY is set.
 //
 // Contract notes (endpoint probes + third-party client behaviour):
 //   GET  /networks                 → network id map
@@ -301,6 +300,39 @@ export async function smeMatchDataPlan(
   if (!scored.length) return null;
   scored.sort((a, b) => b.score - a.score || a.plan.cost - b.plan.cost);
   return scored[0].plan;
+}
+
+/** WALLET data plans for one network (dashboard catalogue), cheapest first. */
+export async function smeListDataPlans(serviceID: string): Promise<SmeDataPlan[]> {
+  if (!smeplugConfig().live) return [];
+  const netId = smeNetworkId(serviceID);
+  if (!netId) return [];
+  let plans: SmeDataPlan[];
+  try {
+    plans = (await smeFetchPlans()).get(netId) || [];
+  } catch {
+    return [];
+  }
+  return plans
+    .filter(
+      (p) =>
+        (!p.dispenseMethod || p.dispenseMethod === "WALLET") &&
+        !/social|facebook|whatsapp|tiktok|youtube|night|ayoba|broadband|fibrex/i.test(p.name)
+    )
+    .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+}
+
+/** One SMEPlug plan by numeric id (server-side price re-resolution). */
+export async function smeGetDataPlanById(serviceID: string, planId: number): Promise<SmeDataPlan | null> {
+  if (!smeplugConfig().live || !planId) return null;
+  const netId = smeNetworkId(serviceID);
+  if (!netId) return null;
+  try {
+    const plans = (await smeFetchPlans()).get(netId) || [];
+    return plans.find((p) => p.planId === planId) || null;
+  } catch {
+    return null;
+  }
 }
 
 // ---- Status requery (webhook verification + cron backstop) ------------------

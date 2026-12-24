@@ -468,13 +468,12 @@ export function ServicesSection({ notify, fail }: SectionProps) {
         <h3 className="adm-card-h">Providers</h3>
         {row("MZ Telecoms (primary)", svc.providers.mz, (v) => major("MZ Telecoms", (d) => { d.providers.mz = v; }))}
         {row("SMEPlug (second supplier)", svc.providers.smeplug !== false, (v) => major("SMEPlug", (d) => { d.providers.smeplug = v; }))}
-        {row("VTpass (fallback)", svc.providers.vtpass, (v) => major("VTpass", (d) => { d.providers.vtpass = v; }))}
         {suppliers && (
           <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
             <div className="adm-card-note">
               MZ float: <b>{supplierLine(suppliers.mz)}</b>
               {" · "}SMEPlug float: <b>{supplierLine(suppliers.smeplug)}</b>
-              {" · "}VTpass: <b>{suppliers.vtpass?.configured ? "Configured" : "Not configured"}</b>
+              
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="button" className="btn ghost adm-btn-sm" disabled={busy || !suppliers.mz?.configured} onClick={() => testSupplier("mz")}>Test MZ connection</button>
