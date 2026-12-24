@@ -28,11 +28,24 @@ export async function POST(req: Request) {
 
   if (event?.event === "charge.success" && event.data) {
     const d = event.data;
+    // Only NGN wallet-funding charges are ours to credit.
+    if (d.currency && String(d.currency).toUpperCase() !== "NGN") {
+      return NextResponse.json({ received: true, ignored: "non-NGN" });
+    }
     const userId = String(d.metadata?.user_id || "");
     const reference = String(d.reference || "");
     const amountNaira = Number(d.amount || 0) / 100;
-    if (userId && reference && amountNaira > 0) {
-      await creditWallet(userId, amountNaira, reference, "Paystack wallet funding (webhook)");
+    if (!userId || !reference || !(amountNaira > 0)) {
+      // Never silently 200 a paid charge we cannot credit: a 500 makes
+      // Paystack retry the delivery and flags it in the dashboard instead
+      // of dropping the customer's money on the floor.
+      console.error("[paystack webhook] charge.success missing credit fields", { reference, amountNaira, hasUserId: !!userId });
+      return NextResponse.json({ error: "charge.success missing user_id/reference/amount" }, { status: 500 });
+    }
+    const credited = await creditWallet(userId, amountNaira, reference, "Paystack wallet funding (webhook)");
+    if (!credited) {
+      console.error("[paystack webhook] wallet credit failed for", reference);
+      return NextResponse.json({ error: "wallet credit failed — please retry" }, { status: 500 });
     }
   }
   return NextResponse.json({ received: true });

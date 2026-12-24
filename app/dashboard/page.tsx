@@ -430,17 +430,29 @@ export default function DashboardPage() {
 
         if (params.get("funded") === "1" && params.get("reference")) {
           const reference = params.get("reference") as string;
-          try {
-            const headers = await authHeaders();
-            const res = await fetch("/api/paystack/verify", {
-              method: "POST", headers: { "Content-Type": "application/json", ...headers },
-              body: JSON.stringify({ reference }),
-            });
-            const data = await res.json();
-            if (data.success) setNotice(`Wallet funded successfully — ${formatNgn(Number(data.amountNaira || 0))} added.`);
-            else setError(data.error || "We could not confirm that payment. If you were charged, it will still be credited by webhook.");
-          } catch { setError("Could not verify the payment. Please refresh in a moment — webhooks credit automatically."); }
+          // Paystack sometimes needs a few seconds before verify reports the
+          // payment, and the webhook may land just after this call. Retry
+          // briefly, then refresh again so balance + history are current.
+          let fundedMsg = "";
+          let fundedErr = "";
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              const headers = await authHeaders();
+              const res = await fetch("/api/paystack/verify", {
+                method: "POST", headers: { "Content-Type": "application/json", ...headers },
+                body: JSON.stringify({ reference }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (data.success) { fundedMsg = `Wallet funded successfully — ${formatNgn(Number(data.amountNaira || 0))} added.`; fundedErr = ""; break; }
+              if (res.status === 503) { fundedMsg = data.error || "Payment confirmed — your wallet credit is being processed and will appear automatically within moments."; fundedErr = ""; break; }
+              fundedErr = data.error || "We could not confirm that payment yet.";
+            } catch { fundedErr = "Could not verify the payment just yet."; }
+            if (attempt < 2) await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+          }
+          if (fundedMsg) setNotice(fundedMsg);
+          else setError(`${fundedErr} If you were charged, your wallet will still be credited automatically — please check your balance and history in a few moments.`);
           await refreshLive(user.id);
+          setTimeout(() => { void refreshLive(user.id); }, 3000);
           window.history.replaceState({}, "", "/dashboard");
         }
       } else {
@@ -1289,7 +1301,7 @@ export default function DashboardPage() {
       </div>
       <div className="tx-side">
         <div className="tx-amt">{tx.kind === "deposit" ? "+" : "−"}{formatNgn(tx.amount)}</div>
-        <span className={`tx-status st-${tx.status}`}>{tx.status}</span>
+        <span className={`tx-status st-${tx.status}`}>{tx.status.charAt(0).toUpperCase() + tx.status.slice(1)}</span>
         <span className="tx-time"><IconChevronRight size={14} /></span>
       </div>
     </div>
@@ -2276,7 +2288,7 @@ export default function DashboardPage() {
             <div style={{ marginTop: 12 }}>
               <div className="summary-row"><span>Amount</span><span>{formatNgn(receipt.amount)}</span></div>
               <div className="summary-row"><span>Reference</span><span style={{ fontFamily: "monospace", fontSize: ".8rem" }}>{receipt.reference}</span></div>
-              <div className="summary-row"><span>Status</span><span className={`badge ${receipt.status}`}>{receipt.status}</span></div>
+              <div className="summary-row"><span>Status</span><span className={`badge ${receipt.status}`}>{receipt.status.charAt(0).toUpperCase() + receipt.status.slice(1)}</span></div>
               <div className="summary-row"><span>Date</span><span>{new Date(receipt.createdAt).toLocaleString("en-NG")}</span></div>
             </div>
             {(receipt.token || receipt.pin) && receipt.status === "completed" && (

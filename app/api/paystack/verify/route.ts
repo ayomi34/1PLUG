@@ -31,6 +31,13 @@ export async function POST(req: Request) {
     const sessionUser = await getUserFromRequest(req).catch(() => null);
     const userId = String(v.metadata?.user_id || sessionUser?.id || "");
     const credited = userId ? await creditWallet(userId, v.amountNaira, reference, "Paystack wallet funding") : false;
+    if (!credited) {
+      // The payment is real but the credit did not land (transient DB error,
+      // or the webhook is crediting it right now). Report 503, not success —
+      // the webhook retries automatically, and the customer sees an honest
+      // "being processed" message instead of a false success.
+      return NextResponse.json({ success: false, credited: false, reference, amountNaira: v.amountNaira, error: "Payment confirmed — your wallet credit is being processed and will appear automatically within moments. If it does not show after a few minutes, contact support with this reference." }, { status: 503 });
+    }
     return NextResponse.json({ success: true, reference, amountNaira: v.amountNaira, credited });
   } catch (e) {
     return NextResponse.json({ error: "Paystack verification failed: " + String(e) }, { status: 502 });
