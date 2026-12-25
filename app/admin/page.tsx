@@ -687,6 +687,8 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
 function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail: (e: any) => void }) {
   const [data, setData] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [iswBusy, setIswBusy] = useState(false);
+  const [iswMsg, setIswMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -709,6 +711,20 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
       fail(e);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function testInterswitch() {
+    setIswBusy(true);
+    setIswMsg(null);
+    try {
+      const cats = await api("/api/admin/interswitch", { method: "POST", body: JSON.stringify({ action: "categories" }) });
+      const billers = await api("/api/admin/interswitch", { method: "POST", body: JSON.stringify({ action: "billers", categoryId: 4 }) });
+      setIswMsg(`Connected — ${(cats.categories || []).length} categories, ${billers.count ?? 0} mobile/recharge billers reachable.`);
+    } catch (e: any) {
+      setIswMsg(`Connection failed: ${e?.message || "unknown error"}`);
+    } finally {
+      setIswBusy(false);
     }
   }
 
@@ -751,6 +767,37 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
           </div>
           <div className="adm-stat-sub">markup {p.markupPercent}% (server env)</div>
         </div>
+        <div className="adm-stat">
+          <div className="adm-stat-label">Interswitch</div>
+          <div className="adm-stat-value" style={{ fontSize: 16, paddingTop: 4 }}>
+            {!p.interswitch?.configured ? <Pill tone="mut">Not configured</Pill> : p.interswitch.env === "production" ? <Pill tone="ok">Live</Pill> : <Pill tone="warn">Sandbox</Pill>}
+          </div>
+          <div className="adm-stat-sub">
+            {p.interswitch?.terminalId ? `terminal ${p.interswitch.terminalId}` : "add env vars after go-live approval"}
+          </div>
+        </div>
+      </div>
+
+      <div className="adm-card">
+        <div className="adm-row" style={{ justifyContent: "space-between" }}>
+          <h2 style={{ margin: 0 }}>Interswitch (Quickteller)</h2>
+          <div className="adm-actions">
+            <button type="button" className="btn adm-btn-sm" disabled={iswBusy || !p.interswitch?.configured} onClick={testInterswitch}>
+              {iswBusy ? <Spinner size={14} /> : <RefreshCw size={14} />} Test connection
+            </button>
+          </div>
+        </div>
+        <div style={{ display: "grid", gap: 8, fontSize: 13, marginTop: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><span className="muted">Status</span><span>{!p.interswitch?.configured ? <Pill tone="mut">Not configured</Pill> : p.interswitch.env === "production" ? <Pill tone="ok">Live</Pill> : <Pill tone="warn">Sandbox — testing only</Pill>}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><span className="muted">Terminal ID</span><span style={{ fontFamily: "monospace" }}>{p.interswitch?.terminalId || "—"}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><span className="muted">Reference prefix</span><span style={{ fontFamily: "monospace" }}>{p.interswitch?.referencePrefix || "—"}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><span className="muted">API URL</span><span style={{ fontFamily: "monospace", fontSize: 11, wordBreak: "break-all" }}>{p.interswitch?.baseUrl || "—"}</span></div>
+        </div>
+        <p className="muted" style={{ fontSize: 12, margin: "12px 0 0" }}>
+          Vending is <b>not</b> routed to Interswitch yet — SMEPlug (airtime/data) and MZ (cable/electricity/exam) remain active.
+          Switch-over happens after Interswitch go-live approval, a rate-card comparison, and wiring the vending routes.
+        </p>
+        {iswMsg && <p style={{ fontSize: 12, margin: "10px 0 0", color: iswMsg.startsWith("Connected") ? "#0e7a45" : "#b91c1c" }}>{iswMsg}</p>}
       </div>
 
       <div className="adm-card">
