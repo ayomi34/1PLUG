@@ -3,24 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser, setRememberMe } from "@/lib/supabase";
+import { Mail, Star } from "lucide-react";
 
 const CODE_LEN = 6;
 const RESEND_SECONDS = 300;
 
 function VerifyMailIcon() {
   return (
-    <svg width="88" height="88" viewBox="0 0 96 96" fill="none" aria-hidden="true">
-      <rect x="15" y="18" width="64" height="60" rx="15" fill="#55a24b" />
-      <path d="M26 35.5 47 53.5 68 33.5" stroke="#ffffff" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M27 65h40" stroke="#ffffff" strokeWidth="5" strokeLinecap="round" opacity="0.55" />
-      <polygon
-        points="78,6 81.5,14.2 90.4,14.7 83.5,20.4 85.7,29 78,24.3 70.3,29 72.5,20.4 65.6,14.7 74.5,14.2"
-        fill="#ffffff"
-        stroke="#55a24b"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <div className="verify-icon-box">
+      <Mail size={30} color="#ffffff" strokeWidth={2} />
+      <Star className="verify-icon-star" size={19} color="#55a24b" fill="#ffffff" strokeWidth={1.5} />
+    </div>
   );
 }
 

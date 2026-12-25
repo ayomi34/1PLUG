@@ -1203,22 +1203,24 @@ img, svg, video { max-width: 100%; }
 .verify-shell { min-height: 100vh; min-height: 100dvh; background: #f6f7f6; padding: 28px 24px 48px; }
 .verify-wrap { width: 100%; max-width: 430px; margin: 0 auto; }
 .verify-back-arrow { border: 0; background: none; padding: 6px; margin: -6px 0 0 -6px; color: #175e3a; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.verify-title { margin: 14px 0 0; font-size: 27px; font-weight: 800; letter-spacing: -.01em; color: #101418; text-align: left; }
-.verify-icon { display: flex; justify-content: center; margin-top: 84px; }
-.verify-heading { margin: 20px 0 0; text-align: center; font-size: 25px; font-weight: 800; color: #101418; }
-.verify-sub { margin: 14px 0 0; text-align: center; color: #8b98a9; font-size: 15px; line-height: 1.5; }
+.verify-title { margin: 12px 0 0; font-size: 20px; font-weight: 800; letter-spacing: -.01em; color: #101418; text-align: left; }
+.verify-icon { display: flex; justify-content: center; margin-top: 54px; }
+.verify-icon-box { position: relative; width: 64px; height: 64px; border-radius: 18px; background: #55a24b; display: flex; align-items: center; justify-content: center; }
+.verify-icon-star { position: absolute; top: -9px; right: -9px; }
+.verify-heading { margin: 16px 0 0; text-align: center; font-size: 20px; font-weight: 800; color: #101418; }
+.verify-sub { margin: 10px 0 0; text-align: center; color: #8b98a9; font-size: 13px; line-height: 1.5; }
 .verify-email-text { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: #8b98a9; cursor: pointer; overflow-wrap: anywhere; }
-.verify-email-input { width: 100%; margin-top: 16px; height: 56px; border-radius: 14px; border: 1.5px solid #dfe3e0; background: #fff; padding: 0 16px; font-size: 16px; color: #101418; outline: none; text-align: center; }
+.verify-email-input { width: 100%; margin-top: 16px; height: 56px; border-radius: 14px; border: 1.5px solid #dfe3e0; background: #fff; padding: 0 16px; font-size: 14px; color: #101418; outline: none; text-align: center; }
 .verify-email-input:focus { border-color: #0e7a45; }
 .verify-alert { margin-top: 18px; border-radius: 12px; padding: 11px 14px; font-size: 14px; line-height: 1.45; text-align: center; }
 .verify-alert-error { background: #fef2f2; color: #b91c1c; }
 .verify-alert-success { background: #ecfdf5; color: #065f46; }
 .verify-otp { display: flex; gap: 10px; margin: 26px 0 0; }
-.verify-otp-input { flex: 1 1 0; min-width: 0; height: 62px; text-align: center; font-size: 22px; font-weight: 700; color: #101418; border: 1.5px solid #dfe3e0; border-radius: 14px; background: #fff; outline: none; caret-color: #0e7a45; transition: border-color .15s ease, box-shadow .15s ease; }
+.verify-otp-input { flex: 1 1 0; min-width: 0; height: 56px; text-align: center; font-size: 18px; font-weight: 700; color: #101418; border: 1.5px solid #dfe3e0; border-radius: 14px; background: #fff; outline: none; caret-color: #0e7a45; transition: border-color .15s ease, box-shadow .15s ease; }
 .verify-otp-input.filled { border-color: #b9c6c0; }
 .verify-otp-input:focus { border-color: #0e7a45; box-shadow: 0 0 0 3px rgba(14,122,69,.12); }
 .verify-otp-input:disabled { opacity: .55; }
-.verify-resend { margin: 24px 0 0; text-align: center; color: #2f333a; font-size: 16px; min-height: 22px; }
+.verify-resend { margin: 20px 0 0; text-align: center; color: #2f333a; font-size: 13px; min-height: 22px; }
 .verify-resend strong { color: #101418; font-weight: 800; }
-.verify-resend-btn { border: 0; background: none; color: #0e7a45; font-weight: 800; font-size: 16px; cursor: pointer; padding: 0; }
+.verify-resend-btn { border: 0; background: none; color: #0e7a45; font-weight: 800; font-size: 13px; cursor: pointer; padding: 0; }
 .verify-resend-btn:disabled { color: #9db3a8; cursor: default; }
