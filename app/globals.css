@@ -1465,3 +1465,37 @@ img, svg, video { max-width: 100%; }
 @media (max-width: 640px) { .pg-statgrid2 { grid-template-columns: 1fr; } }
 .pg-cardtitle { display: inline-flex; align-items: center; gap: 8px; }
 .sup-detail { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 16px; }
+
+/* ---------- compact configuration pages (9 sections) ---------- */
+.cfg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.cfg-titlebox { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cfg-titleico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--green-600); color: #fff; flex: none; }
+.cfg-title { font-size: 16px; font-weight: 600; margin: 0; color: #102018; letter-spacing: -.01em; }
+.cfg-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cfg-card { padding: 14px 16px; border-radius: 12px; box-shadow: none; margin-bottom: 14px; }
+.cfg-card .adm-card-h { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
+.cfg-card h2 { font-size: 14px; margin: 0 0 10px; }
+.cfg-card.tx-tablepanel { padding: 10px 16px 12px; }
+.cfg-listhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 2px 2px 8px; }
+.cfg-listtitle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #101828; }
+.cfg-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--green-600); background: var(--green-600); color: #fff; font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.cfg-btn:hover { background: var(--green-700); }
+.cfg-btn:disabled { opacity: .55; cursor: not-allowed; }
+.cfg-btn-ghost { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: #344054; font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.cfg-btn-ghost:hover { border-color: #12b76a; color: #067647; }
+.cfg-btn-ghost:disabled { opacity: .55; cursor: not-allowed; }
+.cfg-testbtn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 1px solid #12b76a; color: #067647; background: #e9f8ef; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.cfg-testbtn:hover { background: #d9f2e3; }
+.cfg-testbtn:disabled { opacity: .6; cursor: wait; }
+.cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eef2ef; font-size: 13px; color: #344054; }
+.cfg-row:last-child { border-bottom: 0; }
+.cfg-sub { display: block; font-size: 11px; color: #667085; margin-top: 1px; }
+.cfg-prov { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 2px; border-bottom: 1px solid #eef2ef; }
+.cfg-prov:last-child { border-bottom: 0; }
+.cfg-prov-name { display: block; font-size: 13px; font-weight: 600; color: #101828; }
+.cfg-prov-right { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cfg-float { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: #101828; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cfg-float-low { color: #b42318; }
+.cfg-success { font-size: 11px; color: #667085; white-space: nowrap; }
+.cfg-retired { font-size: 12px; font-weight: 500; color: #98a2b3; border: 1px solid var(--line); background: #f9fafb; border-radius: 8px; padding: 5px 10px; white-space: nowrap; }
+@media (max-width: 640px) { .cfg-prov-right { margin-left: 0; } .cfg-card { padding: 12px; } }

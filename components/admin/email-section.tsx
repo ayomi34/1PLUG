@@ -39,7 +39,7 @@ function ComposerCard({ notify, fail }: { notify: SectionProps["notify"]; fail: 
   }
 
   return (
-    <div className="adm-card">
+    <div className="adm-card cfg-card">
       <h2><Send size={16} style={{ verticalAlign: -2 }} /> Send custom email</h2>
       {sent && <p style={{ fontSize: 12 }}>{sent}</p>}
       <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
@@ -52,11 +52,11 @@ function ComposerCard({ notify, fail }: { notify: SectionProps["notify"]; fail: 
           <input className="input" type="text" placeholder="e.g. Your 1PLUG update" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={150} />
         </label>
         <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
-          Message — blank lines start a new paragraph, so you don't need any HTML
+          Message
           <textarea className="input" rows={6} placeholder={"Hello,\n\nWrite your message here."} value={message} onChange={(e) => setMessage(e.target.value)} />
         </label>
         <div>
-          <button type="button" className="usr-addbtn" disabled={busy || !to.trim() || !subject.trim() || !message.trim()} onClick={send}>
+          <button type="button" className="cfg-btn" disabled={busy || !to.trim() || !subject.trim() || !message.trim()} onClick={send}>
             {busy ? <Spinner size={14} /> : <Send size={14} />} Send email
           </button>
         </div>
@@ -235,42 +235,38 @@ export function EmailSection({ notify, fail }: SectionProps) {
   const smtpText = !status?.configured ? "Not configured" : smtpOk ? "Connected" : "Connection failed";
 
   const sentCount = logs.filter((l) => l.status === "sent").length;
-  const emStats = [
-    {
-      bg: "#e9f8ef", icoBg: "#12b76a", ico: <Mail size={19} />, wm: <Mail size={58} />, wmColor: "#067647",
-      value: smtpText, label: "SMTP Status", note: status?.from || status?.host || "Brevo SMTP",
-    },
-    {
-      bg: "#e9eefc", icoBg: "#6172f3", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#3538cd",
-      value: String(logs.length), label: "Receipts Logged", note: "recent deposit receipts",
-    },
-    {
-      bg: "#e3f6f0", icoBg: "#067647", ico: <CircleCheck size={19} />, wm: <CircleCheck size={58} />, wmColor: "#067647",
-      value: String(sentCount), label: "Sent Successfully", note: `of ${logs.length} logged`,
-    },
-    {
-      bg: "#fdecea", icoBg: "#f04438", ico: <AlertTriangle size={19} />, wm: <AlertTriangle size={58} />, wmColor: "#b42318",
-      value: String(failedCount), label: "Failed Receipts", note: failedCount > 0 ? "resend them below" : "none failing",
-    },
-  ];
 
   return (
     <>
-      <div className="tx-head">
-        <div className="txp-titlebox">
-          <span className="txp-titleico"><Mail size={19} /></span>
-          <div>
-            <h2 className="txp-title">Email</h2>
-            <p className="txp-sub">Brevo SMTP delivery, test sends, custom emails and deposit-receipt logs.</p>
-          </div>
+      <div className="cfg-head">
+        <div className="cfg-titlebox">
+          <span className="cfg-titleico"><Mail size={17} /></span>
+          <h2 className="cfg-title">Email Configuration</h2>
         </div>
-        <div className="tx-headactions">
-          <button type="button" className="usr-filterbtn" onClick={load}><RefreshCw size={14} /> Refresh</button>
+        <div className="cfg-actions">
+          <button type="button" className="cfg-btn-ghost" onClick={load}><RefreshCw size={14} /> Refresh</button>
         </div>
       </div>
 
-      <div className="tx-statgrid">
-        {emStats.map((c) => (
+            <div className="tx-statgrid">
+        {[
+          {
+            bg: "#e9f8ef", icoBg: "#12b76a", ico: <Mail size={19} />, wm: <Mail size={58} />, wmColor: "#067647",
+            value: smtpText, label: "SMTP Status", note: status?.from || status?.host || "Brevo SMTP",
+          },
+          {
+            bg: "#e9eefc", icoBg: "#6172f3", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#3538cd",
+            value: String(logs.length), label: "Receipts Logged", note: "recent deposit receipts",
+          },
+          {
+            bg: "#e3f6f0", icoBg: "#067647", ico: <CircleCheck size={19} />, wm: <CircleCheck size={58} />, wmColor: "#067647",
+            value: String(sentCount), label: "Sent Successfully", note: `of ${logs.length} logged`,
+          },
+          {
+            bg: "#fdecea", icoBg: "#f04438", ico: <AlertTriangle size={19} />, wm: <AlertTriangle size={58} />, wmColor: "#b42318",
+            value: String(failedCount), label: "Failed Receipts", note: failedCount > 0 ? "resend them below" : "none failing",
+          },
+        ].map((c) => (
           <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
             <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
             <div style={{ minWidth: 0 }}>
@@ -283,7 +279,7 @@ export function EmailSection({ notify, fail }: SectionProps) {
         ))}
       </div>
 
-      <div className="adm-card">
+      <div className="adm-card cfg-card">
         <h2 className="pg-cardtitle"><Mail size={16} /> Brevo SMTP</h2>
         <dl className="adm-kv">
           <dt>Status</dt>
@@ -308,23 +304,20 @@ export function EmailSection({ notify, fail }: SectionProps) {
             placeholder="name@example.com"
             aria-label="Test email recipient"
           />
-          <button type="button" className="btn adm-btn-sm" disabled={testBusy} onClick={sendTest}>
+          <button type="button" className="cfg-btn" disabled={testBusy} onClick={sendTest}>
             {testBusy ? <Spinner size={14} /> : <Send size={14} />} Send test email
-          </button>
-          <button type="button" className="btn ghost adm-btn-sm" onClick={load}>
-            <RefreshCw size={14} /> Refresh
           </button>
         </div>
       </div>
 
       <ComposerCard notify={notify} fail={fail} />
 
-      <div className="adm-panel tx-tablepanel">
-        <div className="prov-listhead">
-          <div className="prov-listtitle"><FileText size={18} style={{ color: "#067647" }} /> Deposit receipts</div>
+      <div className="adm-panel tx-tablepanel cfg-card">
+        <div className="cfg-listhead">
+          <div className="cfg-listtitle"><FileText size={15} style={{ color: "#067647" }} /> Deposit receipts</div>
         </div>
         <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
-          {failedCount > 0 ? <b style={{ color: "#b42318" }}>{failedCount} of the last {logs.length} failed — resend them below.</b> : "No failures in the recent log."}
+          {failedCount > 0 ? <b style={{ color: "#b42318" }}>{failedCount} failed — resend below.</b> : "No failed receipts."}
         </p>
         <div className="adm-tablewrap">
           <table className="adm-table">
@@ -346,7 +339,7 @@ export function EmailSection({ notify, fail }: SectionProps) {
                   <td>
                     <button
                       type="button"
-                      className="btn ghost adm-btn-sm"
+                      className="cfg-btn-ghost"
                       disabled={resendBusy === l.reference}
                       onClick={() => resend(l.reference)}
                     >

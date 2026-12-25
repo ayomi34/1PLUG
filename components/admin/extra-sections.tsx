@@ -64,46 +64,42 @@ export function PricingSection({ notify, fail }: SectionProps) {
   const sourceLabel = (src: string) => (src === "panel" ? "Panel" : src === "env" ? "Env" : "Default");
 
   const avgSlip = slips.length ? slips.reduce((s, x) => s + Number(x.sellPriceNgn || 0), 0) / slips.length : null;
-  const statCards = [
-    {
-      bg: "#e9f8ef", icoBg: "#12b76a", ico: <Percent size={19} />, wm: <Percent size={58} />, wmColor: "#067647",
-      value: `${summary.markupPercent}%`, label: "Platform Markup", note: `${sourceLabel(summary.markupSource)} · all VTU sales`,
-    },
-    {
-      bg: "#e9eefc", icoBg: "#6172f3", ico: <Coins size={19} />, wm: <Coins size={58} />, wmColor: "#3538cd",
-      value: reports ? formatNgn(reports.totals.purchaseVolumeNgn) : "—", label: "Purchase Volume · 7d",
-      note: reports ? `${reports.totals.purchaseCount} completed purchases` : "last 7 days",
-    },
-    {
-      bg: "#fff3e0", icoBg: "#f79009", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#b54708",
-      value: String(slips.length), label: "Slip Products", note: "NIN slip types priced",
-    },
-    {
-      bg: "#f4e9fd", icoBg: "#6941c6", ico: <Tag size={19} />, wm: <Tag size={58} />, wmColor: "#6941c6",
-      value: avgSlip == null ? "—" : formatNgn(Math.round(avgSlip)), label: "Avg Slip Sell Price", note: "across slip types",
-    },
-  ];
 
   return (
     <>
-      <div className="tx-head">
-        <div className="txp-titlebox">
-          <span className="txp-titleico"><Tag size={19} /></span>
-          <div>
-            <h2 className="txp-title">Pricing &amp; Profit</h2>
-            <p className="txp-sub">Platform markup and sell prices — saves apply to every purchase instantly.</p>
-          </div>
+      <div className="cfg-head">
+        <div className="cfg-titlebox">
+          <span className="cfg-titleico"><Tag size={17} /></span>
+          <h2 className="cfg-title">Pricing &amp; Profit</h2>
         </div>
-        <div className="tx-headactions">
+        <div className="cfg-actions">
           {dirty && canEdit && <span className="muted" style={{ fontSize: 12 }}>Unsaved changes</span>}
-          <button type="button" className="usr-addbtn" disabled={!canEdit || busy || !dirty} onClick={save}>
+          <button type="button" className="cfg-btn" disabled={!canEdit || busy || !dirty} onClick={save}>
             {busy ? "Saving…" : "Save prices"}
           </button>
         </div>
       </div>
 
-      <div className="tx-statgrid">
-        {statCards.map((c) => (
+            <div className="tx-statgrid">
+        {[
+          {
+            bg: "#e9f8ef", icoBg: "#12b76a", ico: <Percent size={19} />, wm: <Percent size={58} />, wmColor: "#067647",
+            value: `${summary.markupPercent}%`, label: "Platform Markup", note: `${sourceLabel(summary.markupSource)} · all VTU sales`,
+          },
+          {
+            bg: "#e9eefc", icoBg: "#6172f3", ico: <Coins size={19} />, wm: <Coins size={58} />, wmColor: "#3538cd",
+            value: reports ? formatNgn(reports.totals.purchaseVolumeNgn) : "—", label: "Purchase Volume · 7d",
+            note: reports ? `${reports.totals.purchaseCount} completed purchases` : "last 7 days",
+          },
+          {
+            bg: "#fff3e0", icoBg: "#f79009", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#b54708",
+            value: String(slips.length), label: "Slip Products", note: "NIN slip types priced",
+          },
+          {
+            bg: "#f4e9fd", icoBg: "#6941c6", ico: <Tag size={19} />, wm: <Tag size={58} />, wmColor: "#6941c6",
+            value: avgSlip == null ? "—" : formatNgn(Math.round(avgSlip)), label: "Avg Slip Sell Price", note: "across slip types",
+          },
+        ].map((c) => (
           <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
             <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
             <div style={{ minWidth: 0 }}>
@@ -116,7 +112,7 @@ export function PricingSection({ notify, fail }: SectionProps) {
         ))}
       </div>
 
-      <div className="adm-card">
+      <div className="adm-card cfg-card">
         <h2 className="pg-cardtitle"><Tag size={16} /> Price regulation</h2>
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "end", marginTop: 6 }}>
           <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
@@ -169,7 +165,6 @@ export function PricingSection({ notify, fail }: SectionProps) {
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 14 }}>
           {!canEdit && <span className="muted" style={{ fontSize: 11 }}>Only Super Admin, Admin or Finance can change prices.</span>}
-          {canEdit && <span className="muted" style={{ fontSize: 11 }}>Use “Save prices” above to apply markup and slip price changes.</span>}
         </div>
       </div>
     </>
@@ -198,39 +193,35 @@ export function ResellersSection({ fail, go }: SectionProps) {
   const t = data.totals;
 
   const activeThisMonth = (data.resellers || []).filter((r: any) => Number(r.txCount30d || 0) > 0).length;
-  const statCards = [
-    {
-      bg: "#e9f8ef", icoBg: "#12b76a", ico: <Network size={19} />, wm: <Network size={58} />, wmColor: "#067647",
-      value: String(t.apiUsers), label: "API Resellers", note: "key holders on the platform",
-    },
-    {
-      bg: "#e9eefc", icoBg: "#6172f3", ico: <KeyRound size={19} />, wm: <KeyRound size={58} />, wmColor: "#3538cd",
-      value: String(t.activeKeys), label: "Active API Keys", note: `${t.totalKeys} issued in total`,
-    },
-    {
-      bg: "#e3f6f0", icoBg: "#067647", ico: <Coins size={19} />, wm: <Coins size={58} />, wmColor: "#067647",
-      value: formatNgn(Number(t.purchaseVolume30dNgn || 0)), label: "Reseller Purchases · 30d", note: "completed purchase volume",
-    },
-    {
-      bg: "#fff3e0", icoBg: "#f79009", ico: <Activity size={19} />, wm: <Activity size={58} />, wmColor: "#b54708",
-      value: String(activeThisMonth), label: "Active This Month", note: "resellers with purchases in 30d",
-    },
-  ];
 
   return (
     <>
-      <div className="tx-head">
-        <div className="txp-titlebox">
-          <span className="txp-titleico"><Network size={19} /></span>
-          <div>
-            <h2 className="txp-title">Resellers &amp; Agents</h2>
-            <p className="txp-sub">API key holders reselling VTU services — wallets, keys and activity.</p>
-          </div>
+      <div className="cfg-head">
+        <div className="cfg-titlebox">
+          <span className="cfg-titleico"><Network size={17} /></span>
+          <h2 className="cfg-title">Resellers &amp; Agents</h2>
         </div>
       </div>
 
-      <div className="tx-statgrid">
-        {statCards.map((c) => (
+            <div className="tx-statgrid">
+        {[
+          {
+            bg: "#e9f8ef", icoBg: "#12b76a", ico: <Network size={19} />, wm: <Network size={58} />, wmColor: "#067647",
+            value: String(t.apiUsers), label: "API Resellers", note: "key holders on the platform",
+          },
+          {
+            bg: "#e9eefc", icoBg: "#6172f3", ico: <KeyRound size={19} />, wm: <KeyRound size={58} />, wmColor: "#3538cd",
+            value: String(t.activeKeys), label: "Active API Keys", note: `${t.totalKeys} issued in total`,
+          },
+          {
+            bg: "#e3f6f0", icoBg: "#067647", ico: <Coins size={19} />, wm: <Coins size={58} />, wmColor: "#067647",
+            value: formatNgn(Number(t.purchaseVolume30dNgn || 0)), label: "Reseller Purchases · 30d", note: "completed purchase volume",
+          },
+          {
+            bg: "#fff3e0", icoBg: "#f79009", ico: <Activity size={19} />, wm: <Activity size={58} />, wmColor: "#b54708",
+            value: String(activeThisMonth), label: "Active This Month", note: "resellers with purchases in 30d",
+          },
+        ].map((c) => (
           <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
             <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
             <div style={{ minWidth: 0 }}>
@@ -243,9 +234,9 @@ export function ResellersSection({ fail, go }: SectionProps) {
         ))}
       </div>
 
-      <div className="adm-panel tx-tablepanel">
-        <div className="prov-listhead">
-          <div className="prov-listtitle"><Network size={18} style={{ color: "#067647" }} /> Resellers &amp; agents (API key holders)</div>
+      <div className="adm-panel tx-tablepanel cfg-card">
+        <div className="cfg-listhead">
+          <div className="cfg-listtitle"><Network size={15} style={{ color: "#067647" }} /> API key holders</div>
         </div>
         <div className="adm-tablewrap">
           <table className="adm-table">

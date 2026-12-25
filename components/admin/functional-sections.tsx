@@ -20,7 +20,7 @@ import { formatNgn } from "@/lib/site";
 
 /* -------------------------------------------------------------- helpers */
 
-function Toggle({ checked, disabled, small, onChange }: { checked: boolean; disabled?: boolean; small?: boolean; onChange: (v: boolean) => void }) {
+export function Toggle({ checked, disabled, small, onChange }: { checked: boolean; disabled?: boolean; small?: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
       type="button" role="switch" aria-checked={checked} disabled={disabled}
@@ -688,16 +688,6 @@ export function ServicesSection({ notify, fail }: SectionProps) {
   const initialsOf = (name: string) =>
     name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
-  const trend = (pct: number | null | undefined) => {
-    if (pct == null) return <span className="tx-trendnote">vs previous period</span>;
-    const cls = pct > 0 ? " up" : pct < 0 ? " down" : "";
-    return (
-      <span className={"tx-trend" + cls}>
-        {pct > 0 ? <TrendingUp size={12} /> : pct < 0 ? <TrendingDown size={12} /> : null}
-        {pct > 0 ? "+" : ""}{pct}%
-      </span>
-    );
-  };
 
   const allRows: any[] = overview?.rows || [];
   const categories = [...new Set(allRows.map((r) => r.categoryLabel))];
@@ -727,48 +717,55 @@ export function ServicesSection({ notify, fail }: SectionProps) {
     return out;
   };
 
-  const statCards = [
-    {
-      bg: "#e9f8ef", icoBg: "#12b76a", ico: <ChartColumn size={19} />, wm: <LayoutGrid size={58} />, wmColor: "#067647",
-      value: overview ? Number(overview.stats.totalServices).toLocaleString() : "—",
-      label: "Total Services", trendNode: trend(null),
-    },
-    {
-      bg: "#e9eefc", icoBg: "#6172f3", ico: <CircleCheck size={19} />, wm: <Layers size={58} />, wmColor: "#3538cd",
-      value: overview ? Number(overview.stats.activeServices).toLocaleString() : "—",
-      label: "Active Services", trendNode: trend(null),
-    },
-    {
-      bg: "#fff3e0", icoBg: "#f79009", ico: <Pause size={19} />, wm: <Pause size={58} />, wmColor: "#b54708",
-      value: overview ? Number(overview.stats.disabledServices).toLocaleString() : "—",
-      label: "Disabled Services", trendNode: trend(null),
-    },
-    {
-      bg: "#e3f6f0", icoBg: "#067647", ico: <ShoppingCart size={19} />, wm: <ShoppingCart size={58} />, wmColor: "#067647",
-      value: overview ? Number(overview.stats.purchases30d).toLocaleString() : "—",
-      label: "Purchases (30d)", trendNode: trend(overview?.deltas?.purchasesPct),
-    },
-  ];
 
   return (
     <>
-      <div className="tx-head">
-        <div className="txp-titlebox">
-          <span className="txp-titleico"><Zap size={19} /></span>
-          <div>
-            <h2 className="txp-title">VTU Services</h2>
-            <p className="txp-sub">Manage VTU services, set prices and control availability.</p>
-          </div>
+      <div className="cfg-head">
+        <div className="cfg-titlebox">
+          <span className="cfg-titleico"><Zap size={17} /></span>
+          <h2 className="cfg-title">VTU Services</h2>
         </div>
-        <div className="tx-headactions">
-          <button type="button" className="btn ghost adm-btn-sm" onClick={scrollToConfig}>
-            <Settings2 size={14} /> Service Configuration
+        <div className="cfg-actions">
+          <button type="button" className="cfg-btn-ghost" onClick={scrollToConfig}>
+            <Settings2 size={14} /> Service configuration
           </button>
         </div>
       </div>
 
-      <div className="tx-statgrid">
-        {statCards.map((c) => (
+            <div className="tx-statgrid">
+        {[
+          {
+            bg: "#e9f8ef", icoBg: "#12b76a", ico: <ChartColumn size={19} />, wm: <LayoutGrid size={58} />, wmColor: "#067647",
+            value: overview ? Number(overview.stats.totalServices).toLocaleString() : "—",
+            label: "Total Services", trendNode: <span className="tx-trendnote">vs previous period</span>,
+          },
+          {
+            bg: "#e9eefc", icoBg: "#6172f3", ico: <CircleCheck size={19} />, wm: <Layers size={58} />, wmColor: "#3538cd",
+            value: overview ? Number(overview.stats.activeServices).toLocaleString() : "—",
+            label: "Active Services", trendNode: <span className="tx-trendnote">vs previous period</span>,
+          },
+          {
+            bg: "#fff3e0", icoBg: "#f79009", ico: <Pause size={19} />, wm: <Pause size={58} />, wmColor: "#b54708",
+            value: overview ? Number(overview.stats.disabledServices).toLocaleString() : "—",
+            label: "Disabled Services", trendNode: <span className="tx-trendnote">vs previous period</span>,
+          },
+          {
+            bg: "#e3f6f0", icoBg: "#067647", ico: <ShoppingCart size={19} />, wm: <ShoppingCart size={58} />, wmColor: "#067647",
+            value: overview ? Number(overview.stats.purchases30d).toLocaleString() : "—",
+            label: "Purchases (30d)",
+            trendNode: (() => {
+              const pct = overview?.deltas?.purchasesPct;
+              if (pct == null) return <span className="tx-trendnote">vs previous period</span>;
+              const cls = pct > 0 ? " up" : pct < 0 ? " down" : "";
+              return (
+                <span className={"tx-trend" + cls}>
+                  {pct > 0 ? <TrendingUp size={12} /> : pct < 0 ? <TrendingDown size={12} /> : null}
+                  {pct > 0 ? "+" : ""}{pct}%
+                </span>
+              );
+            })(),
+          },
+        ].map((c) => (
           <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
             <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
             <div style={{ minWidth: 0 }}>
@@ -894,10 +891,10 @@ export function ServicesSection({ notify, fail }: SectionProps) {
       </div>
 
       <div ref={configRef} className="svc-config-anchor">
-        <div className="adm-card" style={{ marginBottom: 16, marginTop: 18 }}>
+        <div className="adm-card cfg-card" style={{ marginBottom: 14, marginTop: 14 }}>
           <h3 className="adm-card-h">Providers</h3>
-          {row("MZ Telecoms (primary)", svc.providers.mz, (v) => major("MZ Telecoms", (d) => { d.providers.mz = v; }))}
-          {row("SMEPlug (second supplier)", svc.providers.smeplug !== false, (v) => major("SMEPlug", (d) => { d.providers.smeplug = v; }))}
+          {row("MZ Telecoms", svc.providers.mz, (v) => major("MZ Telecoms", (d) => { d.providers.mz = v; }))}
+          {row("SMEPlug", svc.providers.smeplug !== false, (v) => major("SMEPlug", (d) => { d.providers.smeplug = v; }))}
           {suppliers && (
             <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
               <div className="adm-card-note">
@@ -906,14 +903,14 @@ export function ServicesSection({ notify, fail }: SectionProps) {
 
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button type="button" className="btn ghost adm-btn-sm" disabled={busy || !suppliers.mz?.configured} onClick={() => testSupplier("mz")}>Test MZ connection</button>
-                <button type="button" className="btn ghost adm-btn-sm" disabled={busy || !suppliers.smeplug?.configured} onClick={() => testSupplier("smeplug")}>Test SMEPlug connection</button>
+                <button type="button" className="cfg-btn-ghost" disabled={busy || !suppliers.mz?.configured} onClick={() => testSupplier("mz")}>Test connection</button>
+                <button type="button" className="cfg-btn-ghost" disabled={busy || !suppliers.smeplug?.configured} onClick={() => testSupplier("smeplug")}>Test connection</button>
               </div>
             </div>
           )}
         </div>
 
-        <div className="adm-card">
+        <div className="adm-card cfg-card">
           <h3 className="adm-card-h">Services</h3>
           {row("All VTU purchases", svc.enabled, (v) => major("All VTU purchases", (d) => { d.enabled = v; }))}
 
@@ -1037,42 +1034,38 @@ export function GatewaysSection({ notify, fail }: SectionProps) {
   const configuredCount = list.filter((g) => g.configured).length;
   const enabledCount = list.filter((g) => g.configured && toggles[g.id]?.enabled).length;
   const recentVolume = list.reduce((s, g) => s + (g.recent || []).reduce((a: number, t: any) => a + Number(t.amount || 0), 0), 0);
-  const gwStatCards = [
-    {
-      bg: "#e9f8ef", icoBg: "#12b76a", ico: <CreditCard size={19} />, wm: <CreditCard size={58} />, wmColor: "#067647",
-      value: String(list.length), label: "Total Gateways", note: "wallet funding methods",
-    },
-    {
-      bg: "#e9eefc", icoBg: "#6172f3", ico: <CircleCheck size={19} />, wm: <CircleCheck size={58} />, wmColor: "#3538cd",
-      value: String(configuredCount), label: "Configured", note: "API keys present",
-    },
-    {
-      bg: "#e3f6f0", icoBg: "#067647", ico: <Play size={19} />, wm: <Play size={58} />, wmColor: "#067647",
-      value: String(enabledCount), label: "Accepting Payments", note: "enabled gateways",
-    },
-    {
-      bg: "#fff3e0", icoBg: "#f79009", ico: <Wallet size={19} />, wm: <Wallet size={58} />, wmColor: "#b54708",
-      value: formatNgn(recentVolume), label: "Recent Funding Volume", note: "latest deposits per gateway",
-    },
-  ];
 
   return (
     <>
-      <div className="tx-head">
-        <div className="txp-titlebox">
-          <span className="txp-titleico"><CreditCard size={19} /></span>
-          <div>
-            <h2 className="txp-title">Payment Gateways</h2>
-            <p className="txp-sub">The funding gateways customers use to top up their wallets.</p>
-          </div>
+      <div className="cfg-head">
+        <div className="cfg-titlebox">
+          <span className="cfg-titleico"><CreditCard size={17} /></span>
+          <h2 className="cfg-title">Payment Gateways</h2>
         </div>
-        <div className="tx-headactions">
-          <button type="button" className="usr-filterbtn" onClick={load}><RefreshCw size={14} /> Refresh</button>
+        <div className="cfg-actions">
+          <button type="button" className="cfg-btn-ghost" onClick={load}><RefreshCw size={14} /> Refresh</button>
         </div>
       </div>
 
-      <div className="tx-statgrid">
-        {gwStatCards.map((c) => (
+            <div className="tx-statgrid">
+        {[
+          {
+            bg: "#e9f8ef", icoBg: "#12b76a", ico: <CreditCard size={19} />, wm: <CreditCard size={58} />, wmColor: "#067647",
+            value: String(list.length), label: "Total Gateways", note: "wallet funding methods",
+          },
+          {
+            bg: "#e9eefc", icoBg: "#6172f3", ico: <CircleCheck size={19} />, wm: <CircleCheck size={58} />, wmColor: "#3538cd",
+            value: String(configuredCount), label: "Configured", note: "API keys present",
+          },
+          {
+            bg: "#e3f6f0", icoBg: "#067647", ico: <Play size={19} />, wm: <Play size={58} />, wmColor: "#067647",
+            value: String(enabledCount), label: "Accepting Payments", note: "enabled gateways",
+          },
+          {
+            bg: "#fff3e0", icoBg: "#f79009", ico: <Wallet size={19} />, wm: <Wallet size={58} />, wmColor: "#b54708",
+            value: formatNgn(recentVolume), label: "Recent Funding Volume", note: "latest deposits per gateway",
+          },
+        ].map((c) => (
           <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
             <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
             <div style={{ minWidth: 0 }}>
@@ -1086,7 +1079,7 @@ export function GatewaysSection({ notify, fail }: SectionProps) {
       </div>
 
       {list.map((g) => (
-        <div className="adm-card" key={g.id} style={{ marginBottom: 16, opacity: g.configured ? 1 : 0.75 }}>
+        <div className="adm-card cfg-card" key={g.id} style={{ marginBottom: 14, opacity: g.configured ? 1 : 0.75 }}>
           <div className="adm-svc-row" style={{ borderBottom: 0, paddingTop: 0 }}>
             <span className="svc-cell">
               <span className="svc-ava" style={{ background: gwBrand[g.id]?.color || "#067647" }}>{gwBrand[g.id]?.ini || gwInitials(g.name)}</span>
@@ -1109,11 +1102,11 @@ export function GatewaysSection({ notify, fail }: SectionProps) {
                 <b>{toggles[g.id]?.enabled ? "Accepting payments" : "New payments blocked"}</b>
               </div>
               <div className="adm-actions" style={{ marginTop: 12 }}>
-                <button type="button" className="usr-filterbtn" onClick={() => test(g)} disabled={busy === `test-${g.id}`}>
+                <button type="button" className="cfg-btn-ghost" onClick={() => test(g)} disabled={busy === `test-${g.id}`}>
                   <RefreshCw size={14} /> {busy === `test-${g.id}` ? "Testing…" : "Test connection"}
                 </button>
                 {!g.primary && toggles[g.id]?.enabled && (
-                  <button type="button" className="usr-filterbtn" onClick={() => setPrimary(g)} disabled={busy === "save"}>Set as primary</button>
+                  <button type="button" className="cfg-btn-ghost" onClick={() => setPrimary(g)} disabled={busy === "save"}>Set as primary</button>
                 )}
               </div>
               {testMsg[g.id] && <p className="adm-inline-ok">{testMsg[g.id]}</p>}
@@ -1227,45 +1220,41 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
   ];
 
   const sectionsLive = HOME_SECTION_LABELS.filter(([k]) => draft.homeSections?.[k]).length;
-  const webStatCards = [
-    {
-      bg: "#e9f8ef", icoBg: "#12b76a", ico: <LayoutGrid size={19} />, wm: <LayoutGrid size={58} />, wmColor: "#067647",
-      value: `${sectionsLive}/${HOME_SECTION_LABELS.length}`, label: "Sections Live", note: "visible on the homepage",
-    },
-    {
-      bg: "#e9eefc", icoBg: "#6172f3", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#3538cd",
-      value: String(faqs.length), label: "FAQs", note: "questions in the current draft",
-    },
-    {
-      bg: "#fff3e0", icoBg: "#f79009", ico: <Megaphone size={19} />, wm: <Megaphone size={58} />, wmColor: "#b54708",
-      value: draft.announcement?.enabled ? "On" : "Off", label: "Announcement Bar", note: draft.announcement?.enabled ? "shown in current draft" : "hidden in current draft",
-    },
-    {
-      bg: "#f4e9fd", icoBg: "#6941c6", ico: <Tag size={19} />, wm: <Tag size={58} />, wmColor: "#6941c6",
-      value: draft.promo?.enabled ? "On" : "Off", label: "Promo Banner",
-      note: draft.promo?.enabled ? (draft.promo?.imageUrl ? "image set" : "no image set") : "hidden in current draft",
-    },
-  ];
 
   return (
     <>
-      <div className="tx-head">
-        <div className="txp-titlebox">
-          <span className="txp-titleico"><Globe size={19} /></span>
-          <div>
-            <h2 className="txp-title">Website Management</h2>
-            <p className="txp-sub">Homepage content, sections, contact details, legal pages and FAQs.</p>
-          </div>
+      <div className="cfg-head">
+        <div className="cfg-titlebox">
+          <span className="cfg-titleico"><Globe size={17} /></span>
+          <h2 className="cfg-title">Website Management</h2>
         </div>
-        <div className="tx-headactions">
+        <div className="cfg-actions">
           {dirty && <span className="txp-status warn"><span className="dot" />Unpublished changes</span>}
-          <button type="button" className="usr-filterbtn" onClick={() => save(false)} disabled={busy}>Save draft</button>
-          <button type="button" className="usr-addbtn" onClick={() => setConfirmPublish(true)} disabled={busy}>Publish</button>
+          <button type="button" className="cfg-btn-ghost" onClick={() => save(false)} disabled={busy}>Save draft</button>
+          <button type="button" className="cfg-btn" onClick={() => setConfirmPublish(true)} disabled={busy}>Publish</button>
         </div>
       </div>
 
-      <div className="tx-statgrid">
-        {webStatCards.map((c) => (
+            <div className="tx-statgrid">
+        {[
+          {
+            bg: "#e9f8ef", icoBg: "#12b76a", ico: <LayoutGrid size={19} />, wm: <LayoutGrid size={58} />, wmColor: "#067647",
+            value: `${sectionsLive}/${HOME_SECTION_LABELS.length}`, label: "Sections Live", note: "visible on the homepage",
+          },
+          {
+            bg: "#e9eefc", icoBg: "#6172f3", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#3538cd",
+            value: String(faqs.length), label: "FAQs", note: "questions in the current draft",
+          },
+          {
+            bg: "#fff3e0", icoBg: "#f79009", ico: <Megaphone size={19} />, wm: <Megaphone size={58} />, wmColor: "#b54708",
+            value: draft.announcement?.enabled ? "On" : "Off", label: "Announcement Bar", note: draft.announcement?.enabled ? "shown in current draft" : "hidden in current draft",
+          },
+          {
+            bg: "#f4e9fd", icoBg: "#6941c6", ico: <Tag size={19} />, wm: <Tag size={58} />, wmColor: "#6941c6",
+            value: draft.promo?.enabled ? "On" : "Off", label: "Promo Banner",
+            note: draft.promo?.enabled ? (draft.promo?.imageUrl ? "image set" : "no image set") : "hidden in current draft",
+          },
+        ].map((c) => (
           <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
             <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
             <div style={{ minWidth: 0 }}>
@@ -1278,7 +1267,7 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
         ))}
       </div>
 
-    <div className="adm-card">
+    <div className="adm-card cfg-card">
       <div className="adm-tabs">
         {tabs.map(([id, label]) => (
           <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>
@@ -1421,7 +1410,7 @@ function BlockedSignupsCard() {
     api("/api/admin/blocked-signups").then(setData).catch((e) => setErr(e?.message || "Failed to load"));
   }, []);
   return (
-    <div className="adm-card" style={{ marginBottom: 16 }}>
+    <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
       <h3 className="adm-card-h pg-cardtitle"><Ban size={15} /> Blocked temp-email signups</h3>
       <p className="adm-card-note">
         Disposable addresses blocked when someone tried to sign up in the app. Total: <b>{data ? data.total : "…"}</b> · Last 24h: <b>{data ? data.last24h : "…"}</b>
@@ -1480,7 +1469,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
-  if (!data || !settings) return <div className="adm-card"><LoadingBlock label="Loading security…" /></div>;
+  if (!data || !settings) return <div className="adm-card cfg-card"><LoadingBlock label="Loading security…" /></div>;
 
   const isSuper = data.me?.role === "super_admin";
   const myEmail = data.me?.email || "";
@@ -1633,43 +1622,39 @@ export function SecuritySection({ notify, fail }: SectionProps) {
     downloadBlob(new Blob([[head, ...lines].join("\r\n")], { type: "text/csv" }), "1plug-audit-log.csv");
   }
 
-  const secStatCards = [
-    {
-      bg: "#e9f8ef", icoBg: "#12b76a", ico: <ShieldCheck size={19} />, wm: <ShieldCheck size={58} />, wmColor: "#067647",
-      value: String(admins.length), label: "Admin Accounts", note: "with panel access",
-    },
-    {
-      bg: "#e9eefc", icoBg: "#6172f3", ico: <Smartphone size={19} />, wm: <Smartphone size={58} />, wmColor: "#3538cd",
-      value: String(admins.filter((a: any) => a.twoFactor).length), label: "2FA Enabled",
-      note: `of ${admins.length} admins`,
-    },
-    {
-      bg: "#fdecea", icoBg: "#f04438", ico: <Ban size={19} />, wm: <Ban size={58} />, wmColor: "#b42318",
-      value: String(admins.filter((a: any) => a.disabled).length), label: "Disabled Admins", note: "panel access revoked",
-    },
-    {
-      bg: "#fff3e0", icoBg: "#f79009", ico: <AlertTriangle size={19} />, wm: <AlertTriangle size={58} />, wmColor: "#b54708",
-      value: String(data.failed24h ?? 0), label: "Failed Logins · 24h", note: "failed sign-in attempts",
-    },
-  ];
 
   return (
     <>
-      <div className="tx-head">
-        <div className="txp-titlebox">
-          <span className="txp-titleico"><ShieldCheck size={19} /></span>
-          <div>
-            <h2 className="txp-title">Security &amp; Admins</h2>
-            <p className="txp-sub">Admin accounts, two-factor authentication, sessions and the full activity log.</p>
-          </div>
+      <div className="cfg-head">
+        <div className="cfg-titlebox">
+          <span className="cfg-titleico"><ShieldCheck size={17} /></span>
+          <h2 className="cfg-title">Security &amp; Admins</h2>
         </div>
-        <div className="tx-headactions">
-          <button type="button" className="usr-filterbtn" onClick={loadAll}><RefreshCw size={14} /> Refresh</button>
+        <div className="cfg-actions">
+          <button type="button" className="cfg-btn-ghost" onClick={loadAll}><RefreshCw size={14} /> Refresh</button>
         </div>
       </div>
 
-      <div className="tx-statgrid">
-        {secStatCards.map((c) => (
+            <div className="tx-statgrid">
+        {[
+          {
+            bg: "#e9f8ef", icoBg: "#12b76a", ico: <ShieldCheck size={19} />, wm: <ShieldCheck size={58} />, wmColor: "#067647",
+            value: String(admins.length), label: "Admin Accounts", note: "with panel access",
+          },
+          {
+            bg: "#e9eefc", icoBg: "#6172f3", ico: <Smartphone size={19} />, wm: <Smartphone size={58} />, wmColor: "#3538cd",
+            value: String(admins.filter((a: any) => a.twoFactor).length), label: "2FA Enabled",
+            note: `of ${admins.length} admins`,
+          },
+          {
+            bg: "#fdecea", icoBg: "#f04438", ico: <Ban size={19} />, wm: <Ban size={58} />, wmColor: "#b42318",
+            value: String(admins.filter((a: any) => a.disabled).length), label: "Disabled Admins", note: "panel access revoked",
+          },
+          {
+            bg: "#fff3e0", icoBg: "#f79009", ico: <AlertTriangle size={19} />, wm: <AlertTriangle size={58} />, wmColor: "#b54708",
+            value: String(data.failed24h ?? 0), label: "Failed Logins · 24h", note: "failed sign-in attempts",
+          },
+        ].map((c) => (
           <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
             <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
             <div style={{ minWidth: 0 }}>
@@ -1683,7 +1668,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
       </div>
 
       {data.alerts?.length > 0 && (
-        <div className="adm-card" style={{ marginBottom: 16 }}>
+        <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
           <h3 className="adm-card-h"><ShieldCheck size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Security alerts</h3>
           {data.alerts.map((a: any, i: number) => (
             <div className="adm-alert-row" key={i}>
@@ -1694,7 +1679,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
         </div>
       )}
 
-      <div className="adm-card" style={{ marginBottom: 16 }}>
+      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
         <h3 className="adm-card-h pg-cardtitle"><ShieldCheck size={15} /> Admin accounts</h3>
         <p className="adm-card-note">You: <b>{myEmail}</b> · {ROLE_LABELS[data.me?.role] || data.me?.role}</p>
         <div className="adm-tablewrap">
@@ -1754,7 +1739,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
         )}
       </div>
 
-      <div className="adm-card" style={{ marginBottom: 16 }}>
+      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
         <h3 className="adm-card-h"><Smartphone size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Two-factor authentication</h3>
         {myAdmin?.twoFactor && !enroll ? (
           <>
@@ -1788,7 +1773,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
         )}
       </div>
 
-      <div className="adm-card" style={{ marginBottom: 16 }}>
+      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
         <h3 className="adm-card-h">Sessions</h3>
         <div className="adm-kvrow"><span>This device</span><b>{myEmail}</b></div>
         <div className="adm-actions" style={{ marginTop: 10 }}>
@@ -1814,7 +1799,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
         </div>
       </div>
 
-      <div className="adm-card" style={{ marginBottom: 16 }}>
+      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
         <h3 className="adm-card-h pg-cardtitle"><Globe size={15} /> IP restrictions</h3>
         <p className="adm-card-note">One IP per line. Your current IP: <b className="mono">{data.myIp}</b></p>
         <textarea className="input" rows={4} value={ipText} disabled={!isSuper} placeholder="203.0.113.10"
@@ -1828,7 +1813,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
 
       <BlockedSignupsCard />
 
-      <div className="adm-card">
+      <div className="adm-card cfg-card">
         <h3 className="adm-card-h pg-cardtitle"><FileText size={15} /> Activity log</h3>
         <div className="adm-toolbar">
           <input className="input adm-grow" placeholder="Filter by admin, action…" value={auditFilter} onChange={(e) => setAuditFilter(e.target.value)} />
@@ -1914,7 +1899,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
     });
   }
 
-  if (!platform) return <div className="adm-card"><LoadingBlock label="Loading settings…" /></div>;
+  if (!platform) return <div className="adm-card cfg-card"><LoadingBlock label="Loading settings…" /></div>;
 
   const numField = (label: string, get: () => number, set: (v: number) => void, hint?: string) => (
     <div className="adm-field" key={label}>
@@ -1959,40 +1944,36 @@ export function SettingsSection({ notify, fail }: SectionProps) {
     ["tickets", "Support tickets"], ["topups", "Top-up results"],
   ];
 
-  const setStatCards = [
-    {
-      bg: "#e9f8ef", icoBg: "#12b76a", ico: <Globe size={19} />, wm: <Globe size={58} />, wmColor: "#067647",
-      value: platform.siteName || "—", label: "Site", note: `${platform.currency} · ${platform.timezone}`,
-    },
-    {
-      bg: "#fff3e0", icoBg: "#f79009", ico: <AlertTriangle size={19} />, wm: <AlertTriangle size={58} />, wmColor: "#b54708",
-      value: platform.maintenanceMode ? "On" : "Off", label: "Maintenance Mode",
-      note: platform.maintenanceMode ? "purchases & funding blocked" : "fully operational",
-    },
-    {
-      bg: "#e3f6f0", icoBg: "#067647", ico: <Wallet size={19} />, wm: <Wallet size={58} />, wmColor: "#067647",
-      value: formatNgn(Number(platform.minPurchaseNgn || 0)), label: "Min Purchase", note: "hard minimum ₦50 applies",
-    },
-    {
-      bg: "#e9eefc", icoBg: "#6172f3", ico: <Server size={19} />, wm: <Server size={58} />, wmColor: "#3538cd",
-      value: health ? `${apiRows.filter(([, ok]) => ok).length}/${apiRows.length}` : "—", label: "Services Configured", note: "integrations connected",
-    },
-  ];
 
   return (
     <>
-      <div className="tx-head">
-        <div className="txp-titlebox">
-          <span className="txp-titleico"><Settings2 size={19} /></span>
-          <div>
-            <h2 className="txp-title">System Settings</h2>
-            <p className="txp-sub">Platform defaults, transaction limits, automation and service health.</p>
-          </div>
+      <div className="cfg-head">
+        <div className="cfg-titlebox">
+          <span className="cfg-titleico"><Settings2 size={17} /></span>
+          <h2 className="cfg-title">System Settings</h2>
         </div>
       </div>
 
-      <div className="tx-statgrid">
-        {setStatCards.map((c) => (
+            <div className="tx-statgrid">
+        {[
+          {
+            bg: "#e9f8ef", icoBg: "#12b76a", ico: <Globe size={19} />, wm: <Globe size={58} />, wmColor: "#067647",
+            value: platform.siteName || "—", label: "Site", note: `${platform.currency} · ${platform.timezone}`,
+          },
+          {
+            bg: "#fff3e0", icoBg: "#f79009", ico: <AlertTriangle size={19} />, wm: <AlertTriangle size={58} />, wmColor: "#b54708",
+            value: platform.maintenanceMode ? "On" : "Off", label: "Maintenance Mode",
+            note: platform.maintenanceMode ? "purchases & funding blocked" : "fully operational",
+          },
+          {
+            bg: "#e3f6f0", icoBg: "#067647", ico: <Wallet size={19} />, wm: <Wallet size={58} />, wmColor: "#067647",
+            value: formatNgn(Number(platform.minPurchaseNgn || 0)), label: "Min Purchase", note: "hard minimum ₦50 applies",
+          },
+          {
+            bg: "#e9eefc", icoBg: "#6172f3", ico: <Server size={19} />, wm: <Server size={58} />, wmColor: "#3538cd",
+            value: health ? `${apiRows.filter(([, ok]) => ok).length}/${apiRows.length}` : "—", label: "Services Configured", note: "integrations connected",
+          },
+        ].map((c) => (
           <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
             <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
             <div style={{ minWidth: 0 }}>
@@ -2005,7 +1986,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
         ))}
       </div>
 
-      <div className="adm-card" style={{ marginBottom: 16 }}>
+      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
         <h3 className="adm-card-h pg-cardtitle"><Globe size={15} /> General</h3>
         <div className="adm-field">
           <label>Site name</label>
@@ -2028,7 +2009,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
         <div className="adm-svc-row">
           <div className="grow">
             <b style={{ fontSize: 13 }}>Maintenance mode</b>
-            <div className="adm-cellsub">Blocks purchases and funding. Login and wallet history stay open.</div>
+            <div className="adm-cellsub">Login &amp; history stay open.</div>
           </div>
           <Pill tone={platform.maintenanceMode ? "warn" : "ok"}>{platform.maintenanceMode ? "On" : "Off"}</Pill>
           <Toggle
@@ -2052,7 +2033,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
         </div>
       </div>
 
-      <div className="adm-card" style={{ marginBottom: 16 }}>
+      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
         <h3 className="adm-card-h pg-cardtitle"><Gauge size={15} /> Limits</h3>
         <div className="adm-two">
           {numField("Min funding (₦)", () => platform.minFundingNgn, (v) => setP((d) => { d.minFundingNgn = v; }), "Paystack minimum of ₦100 still applies")}
@@ -2067,7 +2048,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
         </div>
       </div>
 
-      <div className="adm-card" style={{ marginBottom: 16 }}>
+      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
         <h3 className="adm-card-h pg-cardtitle"><Zap size={15} /> Automation &amp; notifications</h3>
         <div className="adm-svc-row">
           <div className="grow"><b style={{ fontSize: 13 }}>Auto-recheck pending transactions</b></div>
@@ -2086,7 +2067,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
         </div>
       </div>
 
-      <div className="adm-card" style={{ marginBottom: 16 }}>
+      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
         <h3 className="adm-card-h pg-cardtitle"><Server size={15} /> API configuration</h3>
         {apiRows.map(([name, ok]) => (
           <div className="adm-kvrow" key={name}>
@@ -2102,7 +2083,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
         )}
       </div>
 
-      <div className="adm-card">
+      <div className="adm-card cfg-card">
         <h3 className="adm-card-h pg-cardtitle"><Download size={15} /> Backup &amp; recovery</h3>
         <div className="adm-actions">
           <button className="btn ghost adm-btn-sm" onClick={exportTx}><Download size={14} /> Transactions CSV</button>

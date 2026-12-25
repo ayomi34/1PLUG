@@ -226,8 +226,8 @@ export async function POST(req: Request) {
     case "vtu_services":
       value = sanitizeServices(body.value);
       // Safety: never allow both providers off while services are enabled.
-      if (value.enabled && !value.providers.mz && !value.providers.vtpass) {
-        return NextResponse.json({ error: "At least one provider (MZ or VTpass) must stay enabled" }, { status: 400 });
+      if (value.enabled && !value.providers.mz && !value.providers.smeplug) {
+        return NextResponse.json({ error: "At least one provider (MZ or SMEPlug) must stay enabled" }, { status: 400 });
       }
       break;
     case "gateways":
