@@ -8,7 +8,7 @@ import { SITE_NAME } from "@/lib/site";
 export const metadata: Metadata = {
   title: `${SITE_NAME} — Buy Airtime, Data, Cable TV & Electricity`,
   description:
-    "Instant Nigerian VTU: airtime top-up, cheap data bundles, DStv/GOtv/Startimes subscription, prepaid electricity tokens and exam PINs. Fund with Paystack, delivered in seconds via VTPass.",
+    "Instant Nigerian VTU: airtime top-up, cheap data bundles, DStv/GOtv/Startimes subscription, prepaid electricity tokens and exam PINs. Fund your wallet securely and get delivered in seconds.",
   appleWebApp: { capable: true, title: "1PLUG", statusBarStyle: "default" },
 };
 

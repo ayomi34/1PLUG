@@ -16,7 +16,7 @@ export default function SiteFooter() {
         <div className="cols">
           <div>
             <img src={site?.website?.logoUrl || "/branding/logo-green.png"} alt="1PLUG" style={{ height: 26, width: "auto", display: "block", marginBottom: 10 }} />
-            <p>{SITE_TAGLINE}. Vending powered by VTPass, wallet funding by Paystack, accounts &amp; ledger on Supabase.</p>
+            <p>{SITE_TAGLINE}. Fund your wallet securely and pay for everyday services in one place.</p>
             {site?.website?.contact?.whatsapp && (
               <p><a href={`https://wa.me/${String(site.website.contact.whatsapp).replace(/\D/g, "")}`} target="_blank" rel="noreferrer">WhatsApp support</a></p>
             )}
