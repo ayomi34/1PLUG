@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser, setRememberMe } from "@/lib/supabase";
-import { Mail, Star } from "lucide-react";
+import { Mail } from "lucide-react";
 
 const CODE_LEN = 6;
 const RESEND_SECONDS = 300;
@@ -12,7 +12,6 @@ function VerifyMailIcon() {
   return (
     <div className="verify-icon-box">
       <Mail size={30} color="#ffffff" strokeWidth={2} />
-      <Star className="verify-icon-star" size={19} color="#55a24b" fill="#ffffff" strokeWidth={1.5} />
     </div>
   );
 }

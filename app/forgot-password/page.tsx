@@ -3,24 +3,30 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase";
-import { IconArrowRight } from "@/components/icons";
 import { Spinner } from "@/components/Loading";
+import { Lock, Mail } from "lucide-react";
 
-function LockIcon() {
+function LockIconBox() {
   return (
-    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="4.5" y="10.5" width="15" height="9.5" rx="2.5" />
-      <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
-      <circle cx="12" cy="15.2" r="1.4" fill="currentColor" stroke="none" />
-    </svg>
+    <div className="verify-icon-box">
+      <Lock size={30} color="#ffffff" strokeWidth={2} />
+    </div>
   );
 }
 
-function MailIcon() {
+function MailIconBox() {
   return (
-    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="5" width="18" height="14" rx="2.5" />
-      <path d="m3.5 7 8.5 6 8.5-6" />
+    <div className="verify-icon-box">
+      <Mail size={30} color="#ffffff" strokeWidth={2} />
+    </div>
+  );
+}
+
+function BackArrowIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19 12H5" />
+      <path d="m11 18-6-6 6-6" />
     </svg>
   );
 }
@@ -31,6 +37,11 @@ export default function ForgotPasswordPage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function goBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) router.back();
+    else router.push("/login");
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -60,30 +71,37 @@ export default function ForgotPasswordPage() {
 
   return (
     <main className="verify-shell">
-      <div className="verify-blob verify-blob-a" aria-hidden="true" />
-      <div className="verify-blob verify-blob-b" aria-hidden="true" />
+      <div className="verify-wrap">
+        <button type="button" className="verify-back-arrow" onClick={goBack} aria-label="Go back">
+          <BackArrowIcon />
+        </button>
 
-      <section className="verify-card">
-        <img src="/branding/logo-green.png" alt="1PLUG" className="verify-logo" />
+        <h1 className="verify-title">Forgot password</h1>
 
         {sentTo ? (
           <>
             <div className="verify-icon" aria-hidden="true">
-              <MailIcon />
+              <MailIconBox />
             </div>
-            <h1 className="verify-title">Check your email</h1>
-            <p className="verify-sub">We sent a password reset link to your email.</p>
-            <div className="verify-chip">
-              <MailIcon />
-              <span>{sentTo}</span>
-            </div>
-            <button type="button" className="verify-btn" onClick={() => router.replace(`/reset-password?email=${encodeURIComponent(sentTo)}`)}>
-              Enter reset code <IconArrowRight size={18} />
+            <h2 className="verify-heading">Check your email</h2>
+            <p className="verify-sub">
+              We sent a password reset link to
+              <br />
+              <span className="verify-email-text">{sentTo}</span>
+            </p>
+
+            <button
+              type="button"
+              className="verify-btn-primary"
+              onClick={() => router.replace(`/reset-password?email=${encodeURIComponent(sentTo)}`)}
+            >
+              Enter reset code
             </button>
-            <p className="verify-back">
+
+            <p className="verify-link-row">
               <a href="/login">Back to sign in</a>
               {" · "}
-              <button type="button" className="verify-resend-btn" onClick={() => { setSentTo(null); setError(null); }}>
+              <button type="button" className="verify-inline-btn" onClick={() => { setSentTo(null); setError(null); }}>
                 Use a different email
               </button>
             </p>
@@ -91,31 +109,30 @@ export default function ForgotPasswordPage() {
         ) : (
           <>
             <div className="verify-icon" aria-hidden="true">
-              <LockIcon />
+              <LockIconBox />
             </div>
-            <h1 className="verify-title">Forgot password</h1>
+            <h2 className="verify-heading">Forgot password</h2>
             <p className="verify-sub">Enter your email and we&apos;ll send you a reset link.</p>
 
             {error && <div className="verify-alert verify-alert-error" role="alert">{error}</div>}
 
-            <form onSubmit={submit}>
+            <form className="verify-form" onSubmit={submit}>
               <input
-                className="verify-email-input" type="email" required value={email}
+                className="verify-input" type="email" required value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Email address" aria-label="Email address" autoComplete="email"
-                style={{ marginTop: 22 }}
               />
-              <button className="verify-btn" type="submit" disabled={busy}>
-                {busy ? <><Spinner size={17} /> Sending…</> : <>Send reset link <IconArrowRight size={18} /></>}
+              <button className="verify-btn-primary" type="submit" disabled={busy}>
+                {busy ? <><Spinner size={16} /> Sending…</> : "Send reset link"}
               </button>
             </form>
 
-            <p className="verify-back">
+            <p className="verify-link-row">
               <a href="/login">Back to sign in</a>
             </p>
           </>
         )}
-      </section>
+      </div>
     </main>
   );
 }
