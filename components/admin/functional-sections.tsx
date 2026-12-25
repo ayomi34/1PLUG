@@ -1059,8 +1059,8 @@ export function GatewaysSection({ notify, fail }: SectionProps) {
   if (!list) return <div className="adm-card"><LoadingBlock label="Loading gateways…" /></div>;
 
   const gwBrand: Record<string, { ini: string; color: string }> = {
-    paystack: { ini: "PS", color: "#0077b6" },
-    palmpay: { ini: "PP", color: "#6941c6" },
+    paystack: { ini: "PS", color: "#12b76a" },
+    palmpay: { ini: "PP", color: "#067647" },
   };
   const gwInitials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const configuredCount = list.filter((g) => g.configured).length;
@@ -1086,7 +1086,7 @@ export function GatewaysSection({ notify, fail }: SectionProps) {
             value: String(list.length), label: "Total Gateways", note: "wallet funding methods",
           },
           {
-            bg: "#e9eefc", icoBg: "#6172f3", ico: <CircleCheck size={19} />, wm: <CircleCheck size={58} />, wmColor: "#3538cd",
+            bg: "#e6f6ee", icoBg: "#12b76a", ico: <CircleCheck size={19} />, wm: <CircleCheck size={58} />, wmColor: "#067647",
             value: String(configuredCount), label: "Configured", note: "API keys present",
           },
           {
@@ -1111,12 +1111,12 @@ export function GatewaysSection({ notify, fail }: SectionProps) {
       </div>
 
       {list.map((g) => (
-        <div className="adm-card cfg-card" key={g.id} style={{ marginBottom: 14, opacity: g.configured ? 1 : 0.75 }}>
-          <div className="adm-svc-row" style={{ borderBottom: 0, paddingTop: 0 }}>
+        <div className="pg2-card" key={g.id} style={{ opacity: g.configured ? 1 : 0.75 }}>
+          <div className="pg2-gwhead">
             <span className="svc-cell">
               <span className="svc-ava" style={{ background: gwBrand[g.id]?.color || "#067647" }}>{gwBrand[g.id]?.ini || gwInitials(g.name)}</span>
               <span className="grow">
-                <b style={{ fontSize: 14 }}>{g.name}</b>
+                <span className="pg2-name">{g.name}</span>
                 {g.primary && <span className="txp-status ok" style={{ marginLeft: 8 }}><span className="dot" />Primary</span>}
               </span>
             </span>
@@ -1127,25 +1127,25 @@ export function GatewaysSection({ notify, fail }: SectionProps) {
           </div>
           {g.configured ? (
             <>
-              <div className="adm-kvrow"><span>Mode</span><b>{g.mode}</b></div>
-              <div className="adm-kvrow"><span>API key</span><b className="mono">{g.maskedKey}</b></div>
-              <div className="adm-kvrow">
+              <div className="pg2-kvrow"><span>Mode</span><span className="pg2-val">{g.mode}</span></div>
+              <div className="pg2-kvrow"><span>API key</span><span className="pg2-val mono">{g.maskedKey}</span></div>
+              <div className="pg2-kvrow">
                 <span>Status</span>
-                <b>{toggles[g.id]?.enabled ? "Accepting payments" : "New payments blocked"}</b>
+                <span className="pg2-val">{toggles[g.id]?.enabled ? "Accepting payments" : "Payments blocked"}</span>
               </div>
               <div className="adm-actions" style={{ marginTop: 12 }}>
-                <button type="button" className="cfg-btn-ghost" onClick={() => test(g)} disabled={busy === `test-${g.id}`}>
+                <button type="button" className="cfg-btn" onClick={() => test(g)} disabled={busy === `test-${g.id}`}>
                   <RefreshCw size={14} /> {busy === `test-${g.id}` ? "Testing…" : "Test connection"}
                 </button>
                 {!g.primary && toggles[g.id]?.enabled && (
                   <button type="button" className="cfg-btn-ghost" onClick={() => setPrimary(g)} disabled={busy === "save"}>Set as primary</button>
                 )}
               </div>
-              {testMsg[g.id] && <p className="adm-inline-ok">{testMsg[g.id]}</p>}
+              {testMsg[g.id] && <p className="prv2-msg ok">{testMsg[g.id]}</p>}
               {g.recent?.length > 0 && (
                 <div className="adm-tablewrap" style={{ marginTop: 12 }}>
-                  <table className="adm-table adm-table-compact">
-                    <thead><tr><th>Recent funding</th><th>Amount</th><th>Date</th></tr></thead>
+                  <table className="pg2-table">
+                    <thead><tr><th>Reference</th><th>Amount</th><th>Date</th></tr></thead>
                     <tbody>
                       {g.recent.slice(0, 5).map((t: any) => (
                         <tr key={t.reference}>
@@ -1274,7 +1274,7 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
             value: `${sectionsLive}/${HOME_SECTION_LABELS.length}`, label: "Sections Live", note: "visible on the homepage",
           },
           {
-            bg: "#e9eefc", icoBg: "#6172f3", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#3538cd",
+            bg: "#e6f6ee", icoBg: "#12b76a", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#067647",
             value: String(faqs.length), label: "FAQs", note: "questions in the current draft",
           },
           {
@@ -1299,8 +1299,8 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
         ))}
       </div>
 
-    <div className="adm-card cfg-card">
-      <div className="adm-tabs">
+    <div className="pg2-card">
+      <div className="pg2-tabs">
         {tabs.map(([id, label]) => (
           <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>
         ))}
@@ -1311,13 +1311,13 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
           {field("Hero title (one line per row)", ta(draft.heroTitle, (v) => update((d) => { d.heroTitle = v; }), 3))}
           {field("Hero subtitle", ta(draft.heroSubtitle, (v) => update((d) => { d.heroSubtitle = v; }), 2))}
           {field("Hero button text", txt(draft.heroButton, (v) => update((d) => { d.heroButton = v; })))}
-          <div className="adm-svc-row">
-            <div className="grow"><b style={{ fontSize: 13 }}>Announcement bar</b></div>
+          <div className="pg2-svcrow">
+            <div className="grow"><span className="pg2-rowlabel">Announcement bar</span></div>
             <Toggle small checked={draft.announcement.enabled} onChange={(v) => update((d) => { d.announcement.enabled = v; })} />
           </div>
           {draft.announcement.enabled && field("Announcement text", txt(draft.announcement.text, (v) => update((d) => { d.announcement.text = v; })))}
-          <div className="adm-svc-row">
-            <div className="grow"><b style={{ fontSize: 13 }}>Promo banner</b></div>
+          <div className="pg2-svcrow">
+            <div className="grow"><span className="pg2-rowlabel">Promo banner</span></div>
             <Toggle small checked={draft.promo.enabled} onChange={(v) => update((d) => { d.promo.enabled = v; })} />
           </div>
           {draft.promo.enabled && (
@@ -1342,8 +1342,8 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
       )}
 
       {tab === "sections" && HOME_SECTION_LABELS.map(([k, label]) => (
-        <div className="adm-svc-row" key={k}>
-          <div className="grow"><b style={{ fontSize: 13 }}>{label}</b></div>
+        <div className="pg2-svcrow" key={k}>
+          <div className="grow"><span className="pg2-rowlabel">{label}</span></div>
           <Pill tone={draft.homeSections[k] ? "ok" : "mut"}>{draft.homeSections[k] ? "Shown" : "Hidden"}</Pill>
           <Toggle small checked={!!draft.homeSections[k]} onChange={(v) => update((d) => { d.homeSections[k] = v; })} />
         </div>
@@ -1388,7 +1388,7 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
               </div>
             </div>
           ))}
-          <button className="btn ghost adm-btn-sm" onClick={() => setFaqs((prev) => [...prev, { q: "", a: "" }])}>
+          <button type="button" className="cfg-btn-ghost" onClick={() => setFaqs((prev) => [...prev, { q: "", a: "" }])}>
             <Plus size={14} /> Add FAQ
           </button>
         </>
@@ -1398,7 +1398,7 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
         <div>
           <div className="adm-preview">
             {draft.announcement.enabled && draft.announcement.text && (
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#0a5c3a", marginBottom: 14 }}>{draft.announcement.text}</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: "#0a5c3a", marginBottom: 14 }}>{draft.announcement.text}</div>
             )}
             <h2 style={{ fontSize: 26, lineHeight: 1.2, margin: "0 0 10px", whiteSpace: "pre-line" }}>{draft.heroTitle}</h2>
             <p style={{ color: "#5b6b62", margin: "0 0 18px" }}>{draft.heroSubtitle}</p>
@@ -1408,7 +1408,7 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
             )}
           </div>
           <div className="adm-actions" style={{ marginTop: 12 }}>
-            <a className="btn ghost adm-btn-sm" href="/" target="_blank" rel="noreferrer"><Globe size={14} /> Open live site</a>
+            <a className="cfg-btn-ghost" href="/" target="_blank" rel="noreferrer"><Globe size={14} /> Open live site</a>
           </div>
         </div>
       )}
@@ -1442,10 +1442,10 @@ function BlockedSignupsCard() {
     api("/api/admin/blocked-signups").then(setData).catch((e) => setErr(e?.message || "Failed to load"));
   }, []);
   return (
-    <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
-      <h3 className="adm-card-h pg-cardtitle"><Ban size={15} /> Blocked temp-email signups</h3>
-      <p className="adm-card-note">
-        Disposable addresses blocked when someone tried to sign up in the app. Total: <b>{data ? data.total : "…"}</b> · Last 24h: <b>{data ? data.last24h : "…"}</b>
+    <div className="pg2-card">
+      <div className="pg2-chead"><span className="pg2-ico"><Ban size={15} /></span><h3>Blocked signups</h3></div>
+      <p className="pg2-note">
+        Total: <b>{data ? data.total : "…"}</b> · Last 24h: <b>{data ? data.last24h : "…"}</b>
         {data && (data.topDomains || []).length > 0 && (
           <> · Top domains: {(data.topDomains || []).map((d: any) => `${d.domain} (${d.count})`).join(", ")}</>
         )}
@@ -1454,7 +1454,7 @@ function BlockedSignupsCard() {
         <p className="adm-card-note" style={{ color: "#b42318" }}>{err}</p>
       ) : (
         <div className="adm-tablewrap adm-scroll">
-          <table className="adm-table adm-table-compact">
+          <table className="pg2-table">
             <thead><tr><th>Time</th><th>Email</th><th>Domain</th><th>Source</th></tr></thead>
             <tbody>
               {(!data || (data.attempts || []).length === 0) && <EmptyRow colSpan={4}>{data ? "No blocked signups recorded yet" : "Loading…"}</EmptyRow>}
@@ -1674,7 +1674,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
             value: String(admins.length), label: "Admin Accounts", note: "with panel access",
           },
           {
-            bg: "#e9eefc", icoBg: "#6172f3", ico: <Smartphone size={19} />, wm: <Smartphone size={58} />, wmColor: "#3538cd",
+            bg: "#e6f6ee", icoBg: "#12b76a", ico: <Smartphone size={19} />, wm: <Smartphone size={58} />, wmColor: "#067647",
             value: String(admins.filter((a: any) => a.twoFactor).length), label: "2FA Enabled",
             note: `of ${admins.length} admins`,
           },
@@ -1700,8 +1700,8 @@ export function SecuritySection({ notify, fail }: SectionProps) {
       </div>
 
       {data.alerts?.length > 0 && (
-        <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
-          <h3 className="adm-card-h"><ShieldCheck size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Security alerts</h3>
+        <div className="pg2-card">
+          <div className="pg2-chead"><span className="pg2-ico"><ShieldCheck size={15} /></span><h3>Security alerts</h3></div>
           {data.alerts.map((a: any, i: number) => (
             <div className="adm-alert-row" key={i}>
               <span className={`adm-alert-dot ${a.tone}`} />
@@ -1711,11 +1711,11 @@ export function SecuritySection({ notify, fail }: SectionProps) {
         </div>
       )}
 
-      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
-        <h3 className="adm-card-h pg-cardtitle"><ShieldCheck size={15} /> Admin accounts</h3>
-        <p className="adm-card-note">You: <b>{myEmail}</b> · {ROLE_LABELS[data.me?.role] || data.me?.role}</p>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><ShieldCheck size={15} /></span><h3>Admin accounts</h3></div>
+        <p className="pg2-note">You: <span className="pg2-strong">{myEmail}</span> · {ROLE_LABELS[data.me?.role] || data.me?.role}</p>
         <div className="adm-tablewrap">
-          <table className="adm-table">
+          <table className="pg2-table">
             <thead><tr><th>Email</th><th>Role</th><th>2FA</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
             <tbody>
               {admins.map((a: any) => (
@@ -1738,16 +1738,16 @@ export function SecuritySection({ notify, fail }: SectionProps) {
                       {isSuper && (
                         <>
                           {a.twoFactor && a.userId && (
-                            <button className="btn ghost adm-btn-sm" disabled={busy}
+                            <button className="cfg-btn-ghost" disabled={busy}
                               onClick={() => ask("Reset two-factor?", `Remove ${a.email}'s authenticator. They re-enrol at next login.`, () => resetTwoFactor(a), true, "Reset 2FA")}>
                               <KeyRound size={13} /> Reset 2FA
                             </button>
                           )}
-                          <button className="btn ghost adm-btn-sm" disabled={busy} onClick={() => toggleDisabled(a)}>
+                          <button className="cfg-btn-ghost" disabled={busy} onClick={() => toggleDisabled(a)}>
                             <Ban size={13} /> {a.disabled ? "Enable" : "Disable"}
                           </button>
                           {a.source === "roster" && (
-                            <button className="btn ghost adm-btn-sm" disabled={busy} onClick={() => removeAdmin(a)}>
+                            <button className="cfg-btn-ghost" disabled={busy} onClick={() => removeAdmin(a)}>
                               <Trash2 size={13} /> Remove
                             </button>
                           )}
@@ -1766,38 +1766,38 @@ export function SecuritySection({ notify, fail }: SectionProps) {
             <select className="input adm-sel" value={newRole} onChange={(e) => setNewRole(e.target.value)}>
               {Object.entries(ROLE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
-            <button type="submit" className="btn adm-btn-sm" disabled={busy}><Plus size={14} /> Add admin</button>
+            <button type="submit" className="cfg-btn" disabled={busy}><Plus size={14} /> Add admin</button>
           </form>
         )}
       </div>
 
-      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
-        <h3 className="adm-card-h"><Smartphone size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Two-factor authentication</h3>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><Smartphone size={15} /></span><h3>Two-factor authentication</h3></div>
         {myAdmin?.twoFactor && !enroll ? (
           <>
-            <div className="adm-kvrow"><span>Your 2FA</span><span className="txp-status ok"><span className="dot" />On</span></div>
+            <div className="pg2-kvrow"><span>Your 2FA</span><span className="txp-status ok"><span className="dot" />On</span></div>
             <div className="adm-actions" style={{ marginTop: 10 }}>
-              <button className="btn ghost adm-btn-sm" onClick={unenroll} disabled={busy}>Turn off</button>
+              <button className="cfg-btn-ghost" onClick={unenroll} disabled={busy}>Turn off</button>
             </div>
           </>
         ) : enroll ? (
           <>
-            <p className="adm-card-note">Add this secret to your authenticator app (or scan the setup key), then enter the 6-digit code:</p>
-            <div className="adm-kvrow"><span>Secret</span><b className="mono">{enroll.secret}</b></div>
+            <p className="adm-card-note">Enter the 6-digit code from your authenticator app:</p>
+            <div className="pg2-kvrow"><span>Secret</span><span className="pg2-val mono">{enroll.secret}</span></div>
             <div className="adm-actions" style={{ marginTop: 10 }}>
               <input className="input" inputMode="numeric" maxLength={6} placeholder="6-digit code" value={enrollCode}
                 onChange={(e) => setEnrollCode(e.target.value.replace(/\D/g, ""))} style={{ maxWidth: 160 }} />
-              <button className="btn adm-btn-sm" onClick={enrollVerify} disabled={enrollBusy || enrollCode.length !== 6}>
+              <button className="cfg-btn" onClick={enrollVerify} disabled={enrollBusy || enrollCode.length !== 6}>
                 {enrollBusy ? "Verifying…" : "Activate 2FA"}
               </button>
-              <button className="btn ghost adm-btn-sm" onClick={() => setEnroll(null)} disabled={enrollBusy}>Cancel</button>
+              <button className="cfg-btn-ghost" onClick={() => setEnroll(null)} disabled={enrollBusy}>Cancel</button>
             </div>
           </>
         ) : (
           <>
-            <div className="adm-kvrow"><span>Your 2FA</span><span className="txp-status warn"><span className="dot" />Off</span></div>
+            <div className="pg2-kvrow"><span>Your 2FA</span><span className="txp-status warn"><span className="dot" />Off</span></div>
             <div className="adm-actions" style={{ marginTop: 10 }}>
-              <button className="btn adm-btn-sm" onClick={enrollStart} disabled={enrollBusy || busy}>
+              <button className="cfg-btn" onClick={enrollStart} disabled={enrollBusy || busy}>
                 <Smartphone size={14} /> {enrollBusy ? "Starting…" : "Enable with authenticator app"}
               </button>
             </div>
@@ -1805,16 +1805,16 @@ export function SecuritySection({ notify, fail }: SectionProps) {
         )}
       </div>
 
-      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
-        <h3 className="adm-card-h">Sessions</h3>
-        <div className="adm-kvrow"><span>This device</span><b>{myEmail}</b></div>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><LogOut size={15} /></span><h3>Sessions</h3></div>
+        <div className="pg2-kvrow"><span>This device</span><span className="pg2-val">{myEmail}</span></div>
         <div className="adm-actions" style={{ marginTop: 10 }}>
-          <button className="btn ghost adm-btn-sm" onClick={signOutEverywhere}><LogOut size={14} /> Sign out everywhere</button>
+          <button className="cfg-btn-ghost" onClick={signOutEverywhere}><LogOut size={14} /> Sign out everywhere</button>
         </div>
-        <h3 className="adm-card-h" style={{ marginTop: 20 }}>Login history</h3>
-        <p className="adm-card-note">Failed in 24h: <b>{data.failed24h}</b></p>
+        <div className="pg2-subhead">Login history</div>
+        <p className="pg2-note">Failed in 24h: <span className="pg2-strong">{data.failed24h}</span></p>
         <div className="adm-tablewrap adm-scroll">
-          <table className="adm-table adm-table-compact">
+          <table className="pg2-table">
             <thead><tr><th>Time</th><th>Email</th><th>Result</th><th>IP</th></tr></thead>
             <tbody>
               {(data.attempts || []).length === 0 && <EmptyRow colSpan={4}>No logins recorded yet</EmptyRow>}
@@ -1831,28 +1831,28 @@ export function SecuritySection({ notify, fail }: SectionProps) {
         </div>
       </div>
 
-      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
-        <h3 className="adm-card-h pg-cardtitle"><Globe size={15} /> IP restrictions</h3>
-        <p className="adm-card-note">One IP per line. Your current IP: <b className="mono">{data.myIp}</b></p>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><Globe size={15} /></span><h3>IP restrictions</h3></div>
+        <p className="pg2-note">One IP per line · Current IP: <span className="pg2-strong mono">{data.myIp}</span></p>
         <textarea className="input" rows={4} value={ipText} disabled={!isSuper} placeholder="203.0.113.10"
           onChange={(e) => setIpText(e.target.value)} />
         {isSuper ? (
           <div className="adm-actions" style={{ marginTop: 10 }}>
-            <button className="btn adm-btn-sm" onClick={saveIps} disabled={busy}>Save allowlist</button>
+            <button className="cfg-btn" onClick={saveIps} disabled={busy}>Save allowlist</button>
           </div>
         ) : null}
       </div>
 
       <BlockedSignupsCard />
 
-      <div className="adm-card cfg-card">
-        <h3 className="adm-card-h pg-cardtitle"><FileText size={15} /> Activity log</h3>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><FileText size={15} /></span><h3>Activity log</h3></div>
         <div className="adm-toolbar">
           <input className="input adm-grow" placeholder="Filter by admin, action…" value={auditFilter} onChange={(e) => setAuditFilter(e.target.value)} />
-          <button className="btn ghost adm-btn-sm" onClick={exportAudit}><Download size={14} /> Export CSV</button>
+          <button className="cfg-btn-ghost" onClick={exportAudit}><Download size={14} /> Export CSV</button>
         </div>
         <div className="adm-tablewrap adm-scroll">
-          <table className="adm-table adm-table-compact">
+          <table className="pg2-table">
             <thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Target</th></tr></thead>
             <tbody>
               {filteredAudit.length === 0 && <EmptyRow colSpan={4}>No activity recorded yet</EmptyRow>}
@@ -2002,7 +2002,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
             value: formatNgn(Number(platform.minPurchaseNgn || 0)), label: "Min Purchase", note: "hard minimum ₦50 applies",
           },
           {
-            bg: "#e9eefc", icoBg: "#6172f3", ico: <Server size={19} />, wm: <Server size={58} />, wmColor: "#3538cd",
+            bg: "#e6f6ee", icoBg: "#12b76a", ico: <Server size={19} />, wm: <Server size={58} />, wmColor: "#067647",
             value: health ? `${apiRows.filter(([, ok]) => ok).length}/${apiRows.length}` : "—", label: "Services Configured", note: "integrations connected",
           },
         ].map((c) => (
@@ -2018,8 +2018,8 @@ export function SettingsSection({ notify, fail }: SectionProps) {
         ))}
       </div>
 
-      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
-        <h3 className="adm-card-h pg-cardtitle"><Globe size={15} /> General</h3>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><Globe size={15} /></span><h3>General</h3></div>
         <div className="adm-field">
           <label>Site name</label>
           <input className="input" value={platform.siteName} onChange={(e) => setP((d) => { d.siteName = e.target.value; })} />
@@ -2038,10 +2038,10 @@ export function SettingsSection({ notify, fail }: SectionProps) {
             </select>
           </div>
         </div>
-        <div className="adm-svc-row">
+        <div className="pg2-svcrow">
           <div className="grow">
-            <b style={{ fontSize: 13 }}>Maintenance mode</b>
-            <div className="adm-cellsub">Login &amp; history stay open.</div>
+            <span className="pg2-rowlabel">Maintenance mode</span>
+            <div className="pg2-rowsub">Login &amp; history stay open.</div>
           </div>
           <Pill tone={platform.maintenanceMode ? "warn" : "ok"}>{platform.maintenanceMode ? "On" : "Off"}</Pill>
           <Toggle
@@ -2059,14 +2059,14 @@ export function SettingsSection({ notify, fail }: SectionProps) {
           </div>
         )}
         <div className="adm-actions" style={{ marginTop: 12 }}>
-          <button className="btn adm-btn-sm" onClick={() => saveCard("general")} disabled={busyCard !== null}>
+          <button className="cfg-btn" onClick={() => saveCard("general")} disabled={busyCard !== null}>
             {busyCard === "general" ? "Saving…" : "Save general"}
           </button>
         </div>
       </div>
 
-      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
-        <h3 className="adm-card-h pg-cardtitle"><Gauge size={15} /> Limits</h3>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><Gauge size={15} /></span><h3>Limits</h3></div>
         <div className="adm-two">
           {numField("Min funding (₦)", () => platform.minFundingNgn, (v) => setP((d) => { d.minFundingNgn = v; }), "Paystack minimum of ₦100 still applies")}
           {numField("Max funding (₦)", () => platform.maxFundingNgn, (v) => setP((d) => { d.maxFundingNgn = v; }), "0 = no limit")}
@@ -2074,52 +2074,52 @@ export function SettingsSection({ notify, fail }: SectionProps) {
           {numField("Max purchase (₦)", () => platform.maxPurchaseNgn, (v) => setP((d) => { d.maxPurchaseNgn = v; }), "0 = server env default")}
         </div>
         <div className="adm-actions">
-          <button className="btn adm-btn-sm" onClick={() => saveCard("limits")} disabled={busyCard !== null}>
+          <button className="cfg-btn" onClick={() => saveCard("limits")} disabled={busyCard !== null}>
             {busyCard === "limits" ? "Saving…" : "Save limits"}
           </button>
         </div>
       </div>
 
-      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
-        <h3 className="adm-card-h pg-cardtitle"><Zap size={15} /> Automation &amp; notifications</h3>
-        <div className="adm-svc-row">
-          <div className="grow"><b style={{ fontSize: 13 }}>Auto-recheck pending transactions</b></div>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><Zap size={15} /></span><h3>Automation</h3></div>
+        <div className="pg2-svcrow">
+          <div className="grow"><span className="pg2-rowlabel">Auto-recheck pending transactions</span></div>
           <Toggle small checked={platform.autoRecheck} onChange={(v) => setP((d) => { d.autoRecheck = v; })} />
         </div>
         {notifRows.map(([k, label]) => (
-          <div className="adm-svc-row" key={k}>
-            <div className="grow" style={{ fontSize: 13 }}>{label} alerts</div>
+          <div className="pg2-svcrow" key={k}>
+            <div className="grow"><span className="pg2-rowlabel">{label} alerts</span></div>
             <Toggle small checked={platform.notifications?.[k] !== false} onChange={(v) => setP((d) => { d.notifications[k] = v; })} />
           </div>
         ))}
         <div className="adm-actions" style={{ marginTop: 12 }}>
-          <button className="btn adm-btn-sm" onClick={() => saveCard("automation")} disabled={busyCard !== null}>
+          <button className="cfg-btn" onClick={() => saveCard("automation")} disabled={busyCard !== null}>
             {busyCard === "automation" ? "Saving…" : "Save automation"}
           </button>
         </div>
       </div>
 
-      <div className="adm-card cfg-card" style={{ marginBottom: 14 }}>
-        <h3 className="adm-card-h pg-cardtitle"><Server size={15} /> API configuration</h3>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><Server size={15} /></span><h3>API configuration</h3></div>
         {apiRows.map(([name, ok]) => (
-          <div className="adm-kvrow" key={name}>
+          <div className="pg2-kvrow" key={name}>
             <span>{name}</span>
             <span className={`txp-status ${ok === undefined ? "mut" : ok ? "ok" : "bad"}`}><span className="dot" />{ok === undefined ? "…" : ok ? "Configured" : "Not configured"}</span>
           </div>
         ))}
         {health?.mzConfigured && (
-          <div className="adm-kvrow">
+          <div className="pg2-kvrow">
             <span>MZ balance</span>
             <span className={`txp-status ${health.mzLowBalance ? "warn" : "ok"}`}><span className="dot" />{health.mzLowBalance ? "Low" : "OK"}</span>
           </div>
         )}
       </div>
 
-      <div className="adm-card cfg-card">
-        <h3 className="adm-card-h pg-cardtitle"><Download size={15} /> Backup &amp; recovery</h3>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><Download size={15} /></span><h3>Backup &amp; recovery</h3></div>
         <div className="adm-actions">
-          <button className="btn ghost adm-btn-sm" onClick={exportTx}><Download size={14} /> Transactions CSV</button>
-          <button className="btn ghost adm-btn-sm" onClick={exportAudit}><Download size={14} /> Audit log CSV</button>
+          <button className="cfg-btn-ghost" onClick={exportTx}><Download size={14} /> Transactions CSV</button>
+          <button className="cfg-btn-ghost" onClick={exportAudit}><Download size={14} /> Audit log CSV</button>
         </div>
       </div>
 

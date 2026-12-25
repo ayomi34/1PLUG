@@ -39,8 +39,8 @@ function ComposerCard({ notify, fail }: { notify: SectionProps["notify"]; fail: 
   }
 
   return (
-    <div className="adm-card cfg-card">
-      <h2><Send size={16} style={{ verticalAlign: -2 }} /> Send custom email</h2>
+    <div className="pg2-card">
+      <div className="pg2-chead"><span className="pg2-ico"><Send size={15} /></span><h2>Send custom email</h2></div>
       {sent && <p style={{ fontSize: 12 }}>{sent}</p>}
       <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
         <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
@@ -125,8 +125,8 @@ function TemplatesEditorCard({ notify, fail }: { notify: SectionProps["notify"];
   }
 
   return (
-    <div className="adm-card">
-      <h2>Email templates — live editor</h2>
+    <div className="pg2-card">
+      <div className="pg2-chead"><span className="pg2-ico"><FileText size={15} /></span><h2>Email templates</h2></div>
       {state === "off" && (
         <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
           The live editor is off. Add <span style={{ fontFamily: "monospace" }}>SUPABASE_MANAGEMENT_TOKEN</span> to the server
@@ -141,7 +141,7 @@ function TemplatesEditorCard({ notify, fail }: { notify: SectionProps["notify"];
           {saved && <p style={{ fontSize: 12 }}>{saved}</p>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "10px 0" }}>
             {templates.map((t) => (
-              <button key={t.key} type="button" className={t.key === active ? "btn adm-btn-sm" : "btn ghost adm-btn-sm"} onClick={() => select(t)}>
+              <button key={t.key} type="button" className={t.key === active ? "cfg-btn" : "cfg-btn-ghost"} onClick={() => select(t)}>
                 {t.name}
               </button>
             ))}
@@ -156,10 +156,10 @@ function TemplatesEditorCard({ notify, fail }: { notify: SectionProps["notify"];
               <textarea className="input" rows={14} value={draftContent} onChange={(e) => setDraftContent(e.target.value)} style={{ fontFamily: "monospace", fontSize: 11, lineHeight: 1.5 }} />
             </label>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <button type="button" className="btn adm-btn-sm" disabled={busy || !dirty} onClick={save}>
+              <button type="button" className="cfg-btn" disabled={busy || !dirty} onClick={save}>
                 {busy ? <Spinner size={14} /> : <Send size={14} />} Save template
               </button>
-              <button type="button" className="btn ghost adm-btn-sm" disabled={!dirty || busy} onClick={() => current && select(current)}>
+              <button type="button" className="cfg-btn-ghost" disabled={!dirty || busy} onClick={() => current && select(current)}>
                 Discard changes
               </button>
               {dirty && <span className="muted" style={{ fontSize: 11 }}>Unsaved changes</span>}
@@ -255,7 +255,7 @@ export function EmailSection({ notify, fail }: SectionProps) {
             value: smtpText, label: "SMTP Status", note: status?.from || status?.host || "Brevo SMTP",
           },
           {
-            bg: "#e9eefc", icoBg: "#6172f3", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#3538cd",
+            bg: "#e6f6ee", icoBg: "#12b76a", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#067647",
             value: String(logs.length), label: "Receipts Logged", note: "recent deposit receipts",
           },
           {
@@ -279,22 +279,14 @@ export function EmailSection({ notify, fail }: SectionProps) {
         ))}
       </div>
 
-      <div className="adm-card cfg-card">
-        <h2 className="pg-cardtitle"><Mail size={16} /> Brevo SMTP</h2>
-        <dl className="adm-kv">
-          <dt>Status</dt>
-          <dd><span className={`txp-status ${smtpCls}`}><span className="dot" />{smtpText}</span></dd>
-          <dt>From</dt>
-          <dd>{status?.from || "—"}</dd>
-          <dt>Server</dt>
-          <dd>{status?.host ? `${status.host} (Brevo)` : "—"}</dd>
-          {status?.error && (
-            <>
-              <dt>Error</dt>
-              <dd style={{ color: "#b42318" }}>{status.error}</dd>
-            </>
-          )}
-        </dl>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><Mail size={15} /></span><h2>Brevo SMTP</h2></div>
+        <div className="pg2-kvrow"><span>Status</span><span className={`txp-status ${smtpCls}`}><span className="dot" />{smtpText}</span></div>
+        <div className="pg2-kvrow"><span>From</span><span className="pg2-val">{status?.from || "—"}</span></div>
+        <div className="pg2-kvrow"><span>Server</span><span className="pg2-val">{status?.host ? `${status.host} (Brevo)` : "—"}</span></div>
+        {status?.error && (
+          <div className="pg2-kvrow"><span>Error</span><span className="pg2-val" style={{ color: "#b42318" }}>{status.error}</span></div>
+        )}
         <div className="adm-row" style={{ marginTop: 12 }}>
           <input
             className="input adm-grow"
@@ -312,15 +304,13 @@ export function EmailSection({ notify, fail }: SectionProps) {
 
       <ComposerCard notify={notify} fail={fail} />
 
-      <div className="adm-panel tx-tablepanel cfg-card">
-        <div className="cfg-listhead">
-          <div className="cfg-listtitle"><FileText size={15} style={{ color: "#067647" }} /> Deposit receipts</div>
-        </div>
-        <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
-          {failedCount > 0 ? <b style={{ color: "#b42318" }}>{failedCount} failed — resend below.</b> : "No failed receipts."}
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><FileText size={15} /></span><h3>Deposit receipts</h3></div>
+        <p className="pg2-note">
+          {failedCount > 0 ? <span style={{ color: "#b42318" }}>{failedCount} failed</span> : "No failed receipts."}
         </p>
         <div className="adm-tablewrap">
-          <table className="adm-table">
+          <table className="pg2-table">
             <thead>
               <tr><th>Date</th><th>User</th><th>Amount</th><th>Reference</th><th>Status</th><th></th></tr>
             </thead>
@@ -329,7 +319,7 @@ export function EmailSection({ notify, fail }: SectionProps) {
                 <tr key={l.id}>
                   <td style={{ whiteSpace: "nowrap" }}>{fmtDate(l.created_at)}</td>
                   <td>
-                    <b>{l.userName || "—"}</b>
+                    <span className="pg2-strong">{l.userName || "—"}</span>
                     <div className="muted" style={{ fontSize: 11 }}>{l.userEmail || l.email}</div>
                     {l.accountId && <div className="muted" style={{ fontSize: 11 }}>Account ID: {l.accountId}</div>}
                   </td>
@@ -348,7 +338,7 @@ export function EmailSection({ notify, fail }: SectionProps) {
                   </td>
                 </tr>
               ))}
-              {logs.length === 0 && <EmptyRow colSpan={6}>No deposit receipts logged yet — new deposits will appear here.</EmptyRow>}
+              {logs.length === 0 && <EmptyRow colSpan={6}>No receipts yet</EmptyRow>}
             </tbody>
           </table>
         </div>

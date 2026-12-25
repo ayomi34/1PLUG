@@ -87,7 +87,7 @@ export function PricingSection({ notify, fail }: SectionProps) {
             value: `${summary.markupPercent}%`, label: "Platform Markup", note: `${sourceLabel(summary.markupSource)} · all VTU sales`,
           },
           {
-            bg: "#e9eefc", icoBg: "#6172f3", ico: <Coins size={19} />, wm: <Coins size={58} />, wmColor: "#3538cd",
+            bg: "#e6f6ee", icoBg: "#12b76a", ico: <Coins size={19} />, wm: <Coins size={58} />, wmColor: "#067647",
             value: reports ? formatNgn(reports.totals.purchaseVolumeNgn) : "—", label: "Purchase Volume · 7d",
             note: reports ? `${reports.totals.purchaseCount} completed purchases` : "last 7 days",
           },
@@ -112,8 +112,8 @@ export function PricingSection({ notify, fail }: SectionProps) {
         ))}
       </div>
 
-      <div className="adm-card cfg-card">
-        <h2 className="pg-cardtitle"><Tag size={16} /> Price regulation</h2>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><Tag size={15} /></span><h2>Price regulation</h2></div>
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "end", marginTop: 6 }}>
           <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
             Platform markup (%)
@@ -130,12 +130,12 @@ export function PricingSection({ notify, fail }: SectionProps) {
             />
           </label>
           <span className="muted" style={{ fontSize: 11, paddingBottom: 9 }}>
-            {summary.markupSource === "panel" ? "Set in panel" : summary.markupSource === "env" ? "From server env" : "Default 0%"}
+            {summary.markupSource === "panel" ? "Panel" : summary.markupSource === "env" ? "Env" : "Default"}
           </span>
         </div>
 
         <div className="adm-tablewrap" style={{ marginTop: 16 }}>
-          <table className="adm-table adm-table-compact">
+          <table className="pg2-table">
             <thead><tr><th>Slip type</th><th>Sell price (₦)</th><th>Default</th><th>Source</th></tr></thead>
             <tbody>
               {slips.map((x) => (
@@ -164,7 +164,7 @@ export function PricingSection({ notify, fail }: SectionProps) {
         </div>
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 14 }}>
-          {!canEdit && <span className="muted" style={{ fontSize: 11 }}>Only Super Admin, Admin or Finance can change prices.</span>}
+          {!canEdit && <span className="muted" style={{ fontSize: 11 }}>Only Admin or Finance roles can edit.</span>}
         </div>
       </div>
     </>
@@ -210,7 +210,7 @@ export function ResellersSection({ fail, go }: SectionProps) {
             value: String(t.apiUsers), label: "API Resellers", note: "key holders on the platform",
           },
           {
-            bg: "#e9eefc", icoBg: "#6172f3", ico: <KeyRound size={19} />, wm: <KeyRound size={58} />, wmColor: "#3538cd",
+            bg: "#e6f6ee", icoBg: "#12b76a", ico: <KeyRound size={19} />, wm: <KeyRound size={58} />, wmColor: "#067647",
             value: String(t.activeKeys), label: "Active API Keys", note: `${t.totalKeys} issued in total`,
           },
           {
@@ -234,17 +234,15 @@ export function ResellersSection({ fail, go }: SectionProps) {
         ))}
       </div>
 
-      <div className="adm-panel tx-tablepanel cfg-card">
-        <div className="cfg-listhead">
-          <div className="cfg-listtitle"><Network size={15} style={{ color: "#067647" }} /> API key holders</div>
-        </div>
+      <div className="pg2-card">
+        <div className="pg2-chead"><span className="pg2-ico"><Network size={15} /></span><h3>API key holders</h3></div>
         <div className="adm-tablewrap">
-          <table className="adm-table">
+          <table className="pg2-table">
             <thead><tr><th>Reseller</th><th>Wallet</th><th>API keys</th><th>Scopes</th><th>Last used</th><th>Activity · 30d</th><th>Action</th></tr></thead>
             <tbody>
               {(data.resellers || []).map((r: any) => (
                 <tr key={r.userId}>
-                  <td><b>{r.fullName || "—"}</b><div className="muted" style={{ fontSize: 11 }}>{r.email || r.userId}</div><div className="muted" style={{ fontSize: 11 }}>{r.phone || ""}</div></td>
+                  <td><span className="pg2-strong">{r.fullName || "—"}</span><div className="muted" style={{ fontSize: 11 }}>{r.email || r.userId}</div><div className="muted" style={{ fontSize: 11 }}>{r.phone || ""}</div></td>
                   <td>{formatNgn(Number(r.balanceNgn || 0))}</td>
                   <td>{r.activeKeys} active{r.totalKeys !== r.activeKeys ? ` / ${r.totalKeys}` : ""}</td>
                   <td>{(r.scopes || []).length ? (r.scopes as string[]).join(", ") : "—"}</td>
