@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabaseBrowser } from "@/lib/supabase";
 import { Spinner } from "@/components/Loading";
 import { Lock, Mail } from "lucide-react";
 
@@ -52,16 +51,19 @@ export default function ForgotPasswordPage() {
     }
     setBusy(true);
     try {
-      const sb = supabaseBrowser();
-      if (!sb) throw new Error("Accounts are not configured on this site yet.");
-      const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/reset-password`,
+      // Server-side gate: unregistered emails are rejected before any
+      // reset link/code is sent (see /api/password-reset/request).
+      const res = await fetch("/api/password-reset/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
       });
-      if (error) throw error;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Could not send the reset email. Please try again.");
       try { sessionStorage.setItem("1plug_reset_email", email.trim()); } catch {}
       setSentTo(email.trim());
     } catch (err: any) {
-      setError(/rate|security|wait|second/i.test(err?.message || "")
+      setError(/rate|security|wait|second|too many/i.test(err?.message || "")
         ? "Please wait a moment before requesting another email."
         : err?.message || "Could not send the reset email. Please try again.");
     } finally {

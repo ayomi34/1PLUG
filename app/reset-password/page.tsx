@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser, setRememberMe } from "@/lib/supabase";
 import { Spinner } from "@/components/Loading";
@@ -28,11 +28,17 @@ export default function ResetPasswordPage() {
   const [email, setEmail] = useState("");
   const [editingEmail, setEditingEmail] = useState(false);
   const [stage, setStage] = useState<"code" | "password">("code");
-  const [code, setCode] = useState("");
+  const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
+  const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
   const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function focusInput(i: number) {
+    const el = inputsRef.current[i];
+    if (el) { el.focus(); el.select(); }
+  }
 
   function goBack() {
     if (typeof window !== "undefined" && window.history.length > 1) router.back();
@@ -64,6 +70,13 @@ export default function ResetPasswordPage() {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    if (stage !== "code") return;
+    const t = setTimeout(() => focusInput(0), 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage]);
+
   async function verifyCode(codeStr: string) {
     if (busy) return;
     setError(null);
@@ -88,13 +101,18 @@ export default function ResetPasswordPage() {
         type: "recovery",
       });
       if (error) {
-        setError(/expired|invalid/i.test(error.message || "")
+        const invalid = /expired|invalid/i.test(error.message || "");
+        setError(invalid
           ? "That code is invalid or has expired. Request a new reset email and try the latest code."
           : error.message || "Could not verify that code. Please try again.");
         setBusy(false);
+        if (invalid) {
+          setDigits(Array(6).fill(""));
+          setTimeout(() => focusInput(0), 50);
+        }
         return;
       }
-      setCode("");
+      setDigits(Array(6).fill(""));
       setStage("password");
       setBusy(false);
     } catch (err: any) {
@@ -103,10 +121,53 @@ export default function ResetPasswordPage() {
     }
   }
 
-  function onCodeChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const v = e.target.value.replace(/\D/g, "").slice(0, 6);
-    setCode(v);
-    if (v.length === 6) void verifyCode(v);
+  function applyNext(next: string[]) {
+    setDigits(next);
+    const joined = next.join("");
+    if (joined.length === 6) void verifyCode(joined);
+  }
+
+  function handleChange(i: number, raw: string) {
+    if (busy) return;
+    const incoming = raw.replace(/\D/g, "");
+    if (incoming.length === 0) {
+      const next = [...digits];
+      next[i] = "";
+      setDigits(next);
+      return;
+    }
+    if (incoming.length > 1) {
+      const next = [...digits];
+      let pos = i;
+      for (const ch of incoming) {
+        if (pos >= 6) break;
+        next[pos++] = ch;
+      }
+      applyNext(next);
+      if (next.join("").length < 6) focusInput(Math.min(pos, 5));
+      return;
+    }
+    const next = [...digits];
+    next[i] = incoming;
+    applyNext(next);
+    if (i < 5) focusInput(i + 1);
+  }
+
+  function handleKeyDown(i: number, e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Backspace" && !digits[i] && i > 0) {
+      e.preventDefault();
+      focusInput(i - 1);
+    }
+  }
+
+  function handlePaste(e: React.ClipboardEvent<HTMLInputElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const text = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 6);
+    if (!text) return;
+    const next = Array.from({ length: 6 }, (_, idx) => text[idx] || "");
+    applyNext(next);
+    if (text.length < 6) focusInput(Math.min(text.length, 5));
   }
 
   async function submitPassword(e: React.FormEvent) {
@@ -175,15 +236,25 @@ export default function ResetPasswordPage() {
             {error && <div className="verify-alert verify-alert-error" role="alert">{error}</div>}
             {notice && <div className="verify-alert verify-alert-success" role="status">{notice}</div>}
 
-            <form className="verify-form" onSubmit={(e) => { e.preventDefault(); void verifyCode(code); }}>
-              <input
-                className="verify-input verify-code-input" type="text" required value={code}
-                onChange={onCodeChange}
-                placeholder="6-digit code" aria-label="Reset code"
-                inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-                disabled={busy}
-              />
-              <button className="verify-btn-primary" type="submit" disabled={busy || code.length < 6}>
+            <form className="verify-form" onSubmit={(e) => { e.preventDefault(); void verifyCode(digits.join("")); }}>
+              <div className="verify-otp" role="group" aria-label="Reset code">
+                {digits.map((d, i) => (
+                  <input
+                    key={i}
+                    ref={(el) => { inputsRef.current[i] = el; }}
+                    className={`verify-otp-input${d ? " filled" : ""}`}
+                    value={d}
+                    onChange={(e) => handleChange(i, e.target.value)}
+                    onKeyDown={(e) => handleKeyDown(i, e)}
+                    onPaste={handlePaste}
+                    inputMode="numeric"
+                    autoComplete={i === 0 ? "one-time-code" : "off"}
+                    aria-label={`Digit ${i + 1}`}
+                    disabled={busy}
+                  />
+                ))}
+              </div>
+              <button className="verify-btn-primary" type="submit" disabled={busy || digits.join("").length < 6}>
                 {busy ? <><Spinner size={16} /> Verifying…</> : "Verify"}
               </button>
             </form>
