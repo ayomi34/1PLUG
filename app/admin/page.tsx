@@ -10,7 +10,7 @@ import {
   PieChart, UserPlus, FileBarChart2, Check, Bell, Headphones, ScrollText,
   ArrowRight, ArrowUpRight, ChevronDown, TrendingUp, Activity, Layers,
   Eye, Pencil, EllipsisVertical, Download, Plus, UserCheck, BadgeCheck, ListFilter,
-  Settings2, Play, Star, FileText, ChartColumn, Pause, Clock, Inbox,
+  Settings2, Play, Star, FileText, ChartColumn, Pause, Clock, Inbox, Copy, Info,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase";
 import { formatNgn } from "@/lib/site";
@@ -1395,21 +1395,21 @@ function ProvidersSection({ notify, fail, go }: { notify: (m: string) => void; f
   const provRows: any[] = [
     {
       id: "mz", name: "MZ Telecoms", sub: "Cable · Electricity · Exam · ID slips",
-      initials: "MZ", color: "#067647", toggleKind: "mz", toggleOn: mzOn, toggleDisabled: !svc || toggling === "mz",
+      initials: "MZ", color: "#054f31", toggleKind: "mz", toggleOn: mzOn, toggleDisabled: !svc || toggling === "mz",
       active: !!p.mzConfigured && mzOn, low: !!p.mzLowBalance,
       status: !p.mzConfigured ? { label: "Inactive", cls: "mut" } : !mzOn ? { label: "Disabled", cls: "mut" } : p.mzLowBalance ? { label: "Low Balance", cls: "warn" } : { label: "Active", cls: "ok" },
       success: data.success30?.mz ?? null, balance: p.mzBalanceNgn == null ? null : Number(p.mzBalanceNgn),
     },
     {
       id: "smeplug", name: "SMEPlug", sub: "Airtime · Data",
-      initials: "SM", color: "#dc6803", toggleKind: "smeplug", toggleOn: smeOn, toggleDisabled: !svc || toggling === "smeplug",
+      initials: "SM", color: "#067647", toggleKind: "smeplug", toggleOn: smeOn, toggleDisabled: !svc || toggling === "smeplug",
       active: !!p.smeConfigured && smeOn, low: !!p.smeLowBalance,
       status: !p.smeConfigured ? { label: "Inactive", cls: "mut" } : !smeOn ? { label: "Disabled", cls: "mut" } : p.smeLowBalance ? { label: "Low Balance", cls: "warn" } : { label: "Active", cls: "ok" },
       success: data.success30?.smeplug ?? null, balance: p.smeBalanceNgn == null ? null : Number(p.smeBalanceNgn),
     },
     {
       id: "paystack", name: "Paystack", sub: "Wallet funding · MZ top-ups",
-      initials: "PS", color: "#0077b6", toggleKind: "paystack", toggleOn: psOn, toggleDisabled: !gwSet || toggling === "paystack",
+      initials: "PS", color: "#12b76a", toggleKind: "paystack", toggleOn: psOn, toggleDisabled: !gwSet || toggling === "paystack",
       active: !!p.paystackLive && psOn, low: false,
       status: !p.paystackLive ? { label: "Inactive", cls: "mut" } : !psOn ? { label: "Disabled", cls: "mut" } : { label: "Active", cls: "ok" },
       success: null, balance: psBal == null ? null : Number(psBal),
@@ -1417,14 +1417,14 @@ function ProvidersSection({ notify, fail, go }: { notify: (m: string) => void; f
     {
       id: "interswitch", name: "Interswitch",
       sub: p.interswitch?.env === "production" ? "Quickteller bills" : "Validation only · Sandbox",
-      initials: "IS", color: "#d92d20", toggleKind: null, toggleOn: false, toggleDisabled: true,
+      initials: "IS", color: "#0e9384", toggleKind: null, toggleOn: false, toggleDisabled: true,
       active: !!p.interswitch?.configured && p.interswitch?.env === "production", low: false,
       status: !p.interswitch?.configured ? { label: "Inactive", cls: "mut" } : p.interswitch?.env === "production" ? { label: "Active", cls: "ok" } : { label: "Sandbox", cls: "warn" },
       success: null, balance: null,
     },
     {
       id: "vtpass", name: "VTpass", sub: "Retired",
-      initials: "VT", color: "#6941c6", toggleKind: null, toggleOn: false, toggleDisabled: true,
+      initials: "VT", color: "#98a2b3", toggleKind: null, toggleOn: false, toggleDisabled: true,
       active: false, low: false,
       status: { label: "Inactive", cls: "mut" },
       success: null, balance: null,
@@ -1467,7 +1467,7 @@ function ProvidersSection({ notify, fail, go }: { notify: (m: string) => void; f
             value: String(provRows.length - activeCount), label: "Inactive Providers", note: "Sandbox or retired",
           },
           {
-            bg: "#e9eefc", icoBg: "#6172f3", ico: <ChartColumn size={19} />, wm: <ChartColumn size={58} />, wmColor: "#3538cd",
+            bg: "#e6f6ee", icoBg: "#12b76a", ico: <ChartColumn size={19} />, wm: <ChartColumn size={58} />, wmColor: "#067647",
             value: overall == null ? "—" : `${overall}%`, label: "Success Rate", note: "Purchases · 30 days",
           },
           {
@@ -1487,97 +1487,126 @@ function ProvidersSection({ notify, fail, go }: { notify: (m: string) => void; f
         ))}
       </div>
 
-      <div className="adm-panel tx-tablepanel cfg-card">
-        <div className="cfg-listhead">
-          <div className="cfg-listtitle"><Layers size={15} style={{ color: "#067647" }} /> Providers</div>
-        </div>
+      <div className="prv2-grid">
         {provRows.map((r) => (
-          <div className="cfg-prov" key={r.id}>
-            <span className="svc-cell">
-              <span className="svc-ava" style={{ background: r.color }}>{r.initials}</span>
-              <span>
-                <span className="cfg-prov-name">{r.name}</span>
-                <span className="cfg-sub">{r.sub}</span>
-              </span>
-            </span>
-            <span className={`txp-status ${r.status.cls}`}><span className="dot" />{r.status.label}</span>
-            <span className="cfg-prov-right">
-              {r.success != null && <span className="cfg-success">{r.success}% success</span>}
-              <span className={`cfg-float${r.low ? " cfg-float-low" : ""}`}>
-                {r.balance == null ? "—" : formatNgn(r.balance)}{r.low ? <AlertTriangle size={13} /> : null}
+          <div className="prv2-card" key={r.id}>
+            <div className="prv2-top">
+              <span className="prv2-ava" style={{ background: r.color }}>{r.initials}</span>
+              <span className="prv2-names">
+                <span className="prv2-name">{r.name}</span>
+                <span className="prv2-sub">{r.sub}</span>
               </span>
               {r.toggleKind && (
                 <Toggle small checked={r.toggleOn} disabled={r.toggleDisabled} onChange={(v) => onToggle(r, v)} />
               )}
-              {r.id === "vtpass" ? (
-                <span className="cfg-retired">Retired</span>
-              ) : (
-                <button type="button" className="cfg-testbtn" disabled={testingId === r.id} onClick={() => testProvider(r)}>
-                  {testingId === r.id ? <Spinner size={12} /> : <Play size={12} />} Test
-                </button>
-              )}
+            </div>
+            <div className="prv2-status">
+              <span className={`prv2-dot ${r.low ? "warn" : r.status.cls}`} />
+              <span className={`prv2-statustext ${r.low ? "warn" : r.status.cls}`}>{r.low ? "Low Balance" : r.status.label}</span>
+              {r.success != null && <span className="prv2-success">{r.success}% success</span>}
+            </div>
+            <div className="prv2-floatrow">
+              <span className={`prv2-float${r.low ? " low" : ""}`}>
+                {r.balance == null ? "—" : formatNgn(r.balance)}{r.low ? <AlertTriangle size={13} /> : null}
+              </span>
               <button type="button" className="usr-iconbtn" aria-label={`Configure ${r.name}`} title={`Configure ${r.name}`} onClick={() => openTool(r)}>
-                <Pencil size={15} />
+                <Pencil size={14} />
               </button>
-            </span>
+            </div>
+            {r.id === "vtpass" ? (
+              <span className="prv2-testbtn retired">Retired</span>
+            ) : (
+              <button type="button" className="prv2-testbtn" disabled={testingId === r.id} onClick={() => testProvider(r)}>
+                {testingId === r.id ? <Spinner size={13} /> : <Activity size={13} />} Test
+              </button>
+            )}
           </div>
         ))}
       </div>
 
-      <div className="adm-card cfg-card prov-scroll" ref={iswRef}>
-        <div className="cfg-listhead" style={{ paddingTop: 0 }}>
-          <div className="cfg-listtitle"><Settings2 size={15} style={{ color: "#067647" }} /> Interswitch</div>
+      <div className="prv2-card2 prov-scroll" ref={iswRef}>
+        <div className="prv2-ihead">
+          <span className="prv2-ava lg" style={{ background: "#0e9384" }}>IS</span>
+          <span className="prv2-names">
+            <span className="prv2-name">Interswitch</span>
+            <span className="prv2-sub">{p.interswitch?.env === "production" ? "Quickteller bills" : "Validation only · Sandbox"}</span>
+          </span>
           <span className={`txp-status ${iswPill.cls}`}><span className="dot" />{iswPill.label}</span>
-        </div>
-        <div className="cfg-row"><span className="muted">Terminal</span><span style={{ fontFamily: "monospace", fontSize: 12 }}>{p.interswitch?.terminalId || "—"}</span></div>
-        <div className="cfg-row"><span className="muted">Prefix</span><span style={{ fontFamily: "monospace", fontSize: 12 }}>{p.interswitch?.referencePrefix || "—"}</span></div>
-        <div className="cfg-row"><span className="muted">API URL</span><span style={{ fontFamily: "monospace", fontSize: 11, wordBreak: "break-all", textAlign: "right" }}>{p.interswitch?.baseUrl || "—"}</span></div>
-        <p className="muted" style={{ fontSize: 11.5, margin: "10px 0 0" }}>Validation only — vending runs on SMEPlug &amp; MZ.</p>
-        {iswMsg && <p style={{ fontSize: 12, margin: "8px 0 0", color: iswMsg.startsWith("Connected") ? "#0e7a45" : "#b91c1c" }}>{iswMsg}</p>}
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-          <button type="button" className="cfg-btn" disabled={iswBusy || !p.interswitch?.configured} onClick={() => { void testInterswitch(); }}>
-            {iswBusy ? <Spinner size={14} /> : <RefreshCw size={14} />} Test connection
-          </button>
-          <input className="input" style={{ maxWidth: 190 }} placeholder="Payment code (e.g. 11310)" value={valCode} onChange={(e) => setValCode(e.target.value)} />
-          <input className="input" style={{ maxWidth: 240 }} placeholder="Customer ID / IUC / meter no." value={valCustomer} onChange={(e) => setValCustomer(e.target.value)} />
-          <button type="button" className="cfg-btn-ghost" disabled={valBusy || !p.interswitch?.configured || !valCode.trim() || !valCustomer.trim()} onClick={validateCustomer}>
-            {valBusy ? <Spinner size={14} /> : <RefreshCw size={14} />} Validate
+          <button type="button" className="prv2-testbtn inline" disabled={iswBusy || !p.interswitch?.configured} onClick={() => { void testInterswitch(); }}>
+            {iswBusy ? <Spinner size={13} /> : <Activity size={13} />} Test Connection
           </button>
         </div>
-        <p className="muted" style={{ fontSize: 11, margin: "8px 0 0" }}>
-          Test: cable <span style={{ fontFamily: "monospace" }}>11310</span> / <span style={{ fontFamily: "monospace" }}>01890003338</span> · electricity <span style={{ fontFamily: "monospace" }}>051758901</span> / <span style={{ fontFamily: "monospace" }}>12345678910</span>
-        </p>
-        {valMsg && <p style={{ fontSize: 12, margin: "8px 0 0", color: valMsg.startsWith("Valid") ? "#0e7a45" : "#b91c1c" }}>{valMsg}</p>}
+        <div className="prv2-ibody">
+          <div>
+            <div className="prv2-sectitle"><Settings2 size={14} /> Configuration</div>
+            {[
+              ["Terminal", p.interswitch?.terminalId],
+              ["Prefix", p.interswitch?.referencePrefix],
+              ["API URL", p.interswitch?.baseUrl],
+            ].map(([k, v]) => (
+              <div className="prv2-kv" key={k}>
+                <span>{k}</span>
+                <span className="prv2-kvv">
+                  <code>{v || "—"}</code>
+                  <button type="button" className="prv2-copy" aria-label={`Copy ${k}`} title={`Copy ${k}`} onClick={() => { void navigator.clipboard?.writeText(String(v ?? "")).then(() => notify("Copied to clipboard")).catch(() => notify("Copy failed")); }}>
+                    <Copy size={12} />
+                  </button>
+                </span>
+              </div>
+            ))}
+            <div className="prv2-infonote"><Info size={13} /><span>Validation only — vending runs on SMEPlug &amp; MZ.</span></div>
+            {iswMsg && <p className={`prv2-msg ${iswMsg.startsWith("Connected") ? "ok" : "bad"}`}>{iswMsg}</p>}
+          </div>
+          <div className="prv2-ivalidate">
+            <div className="prv2-sectitle"><CircleCheck size={14} /> Validate</div>
+            <label>
+              Payment code (e.g. 11310)
+              <input className="input" placeholder="Enter payment code" value={valCode} onChange={(e) => setValCode(e.target.value)} />
+            </label>
+            <label>
+              Customer ID / IUC / meter no.
+              <input className="input" placeholder="Enter customer ID" value={valCustomer} onChange={(e) => setValCustomer(e.target.value)} />
+            </label>
+            <button type="button" className="prv2-validatebtn" disabled={valBusy || !p.interswitch?.configured || !valCode.trim() || !valCustomer.trim()} onClick={validateCustomer}>
+              {valBusy ? <Spinner size={14} /> : <CircleCheck size={14} />} Validate
+            </button>
+            <p className="prv2-sample">
+              Test: cable <span style={{ fontFamily: "monospace" }}>11310</span> / <span style={{ fontFamily: "monospace" }}>01890003338</span> · electricity <span style={{ fontFamily: "monospace" }}>051758901</span> / <span style={{ fontFamily: "monospace" }}>12345678910</span>
+            </p>
+            {valMsg && <p className={`prv2-msg ${valMsg.startsWith("Valid") ? "ok" : "bad"}`}>{valMsg}</p>}
+          </div>
+        </div>
       </div>
 
-      <div className="adm-card cfg-card prov-scroll" ref={queueRef}>
-        <div className="cfg-listhead" style={{ paddingTop: 0 }}>
-          <div className="cfg-listtitle"><ArrowDownUp size={15} style={{ color: "#067647" }} /> MZ replenishment queue</div>
-          <div style={{ display: "flex", gap: 8 }}>
+      <div className="prv2-card2 prov-scroll" ref={queueRef}>
+        <div className="prv2-qhead">
+          <span className="prv2-qico"><ArrowDownUp size={16} /></span>
+          <span className="prv2-name">MZ Replenishment Queue</span>
+          <div className="prv2-qactions">
             <button type="button" className="cfg-btn" disabled={busy} onClick={process}>
-              {busy ? <Spinner size={14} /> : <RefreshCw size={14} />} Process now
+              {busy ? <Spinner size={14} /> : <RefreshCw size={14} />} Process Now
             </button>
             <button type="button" className="cfg-btn-ghost" onClick={load}><RefreshCw size={14} /> Refresh</button>
           </div>
         </div>
         <div className="adm-tablewrap">
-          <table className="adm-table adm-table-compact">
+          <table className="prv2-table">
             <thead>
-              <tr><th>Reference</th><th>Purchase</th><th>Amount</th><th>Status</th><th>Attempts</th><th>Last error</th></tr>
+              <tr><th>Reference</th><th>Purchase</th><th>Amount</th><th>Status</th><th>Attempts</th><th>Last Error</th></tr>
             </thead>
             <tbody>
               {(data.topupQueue || []).map((t: any) => (
                 <tr key={t.id}>
                   <td style={{ fontFamily: "monospace", fontSize: 11 }}>{t.reference}</td>
-                  <td style={{ fontFamily: "monospace", fontSize: 11 }}>{t.purchase_reference}</td>
+                  <td style={{ fontFamily: "monospace", fontSize: 11 }}>{t.purchase_reference || "—"}</td>
                   <td>{formatNgn(Number(t.amount ?? t.amount_naira))}</td>
                   <td>{statusPill(t.status === "transferred" ? "completed" : t.status)}</td>
                   <td>{t.attempts}</td>
-                  <td className="muted" style={{ fontSize: 11 }}>{t.last_error || "—"}</td>
+                  <td>{t.last_error ? <span className="prv2-err">{t.last_error}</span> : "—"}</td>
                 </tr>
               ))}
               {(data.topupQueue || []).length === 0 && (
-                <tr><td colSpan={6} className="adm-empty">Queue is empty — no pending replenishments</td></tr>
+                <tr><td colSpan={6} className="adm-empty">Queue is empty</td></tr>
               )}
             </tbody>
           </table>
