@@ -10,7 +10,8 @@ import {
   X, Download, Search, RefreshCw, Eye, RotateCcw, ShieldCheck, KeyRound,
   Smartphone, LogOut, Plus, Trash2, ChevronLeft, ChevronRight, Globe, Ban,
   MoreHorizontal, Check, ArrowLeftRight, CalendarRange, ChevronDown, Wallet,
-  ChartColumn, Zap, Clock, TrendingUp, TrendingDown, CircleCheck,
+  ChartColumn, Zap, Clock, TrendingUp, TrendingDown, CircleCheck, Pause,
+  ShoppingCart, Settings2, Pencil, EllipsisVertical, LayoutGrid, Layers, ListFilter,
 } from "lucide-react";
 import { api, authHeaders, fmtDate, Pill, statusPill, LoadingBlock, EmptyRow, type SectionProps } from "@/components/admin/shared";
 import { supabaseBrowser } from "@/lib/supabase";
@@ -542,6 +543,21 @@ export function ServicesSection({ notify, fail }: SectionProps) {
   const [suppliers, setSuppliers] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ text: string; apply: () => void } | null>(null);
+  const [overview, setOverview] = useState<any>(null);
+  const [statusF, setStatusF] = useState("");
+  const [catF, setCatF] = useState("");
+  const [provF, setProvF] = useState("");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const configRef = useRef<HTMLDivElement>(null);
+
+  async function loadOverview() {
+    try {
+      setOverview(await api("/api/admin/services-overview"));
+    } catch { /* table shows placeholders */ }
+  }
 
   useEffect(() => {
     api("/api/admin/settings")
@@ -550,6 +566,7 @@ export function ServicesSection({ notify, fail }: SectionProps) {
     api("/api/admin/suppliers")
       .then((d) => setSuppliers(d.suppliers))
       .catch(() => {});
+    loadOverview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -580,6 +597,7 @@ export function ServicesSection({ notify, fail }: SectionProps) {
       const r = await saveSettings("vtu_services", next);
       setSvc(r.value);
       notify("Saved — live now");
+      loadOverview();
     } catch (e) {
       fail(e);
     } finally {
@@ -599,6 +617,32 @@ export function ServicesSection({ notify, fail }: SectionProps) {
     const next = clone(svc);
     mutate(next);
     persist(next);
+  }
+
+  function scrollToConfig() {
+    setMenuId(null);
+    configRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function setRowEnabled(row: any, on: boolean) {
+    setMenuId(null);
+    const t = row.toggle;
+    if (t.kind === "major") {
+      major(on ? "Enable ID slips" : "Disable ID slips", (d) => { d.id_slip.enabled = on; });
+      return;
+    }
+    if (!on) {
+      sub((d) => { d[t.section][t.group][t.key] = false; });
+      return;
+    }
+    // Turning ON: clear the first blocker in master → provider → section → chip.
+    if (svc.enabled === false) { major("All VTU purchases", (d) => { d.enabled = true; }); return; }
+    const provKey = row.provider === "SMEPlug" ? "smeplug" : "mz";
+    if (svc.providers?.[provKey] === false) { major(row.provider, (d) => { d.providers[provKey] = true; }); return; }
+    if (svc[t.section]?.enabled === false) { major(row.categoryLabel, (d) => { d[t.section].enabled = true; }); return; }
+    if (svc[t.section]?.[t.group]?.[t.key] === false) {
+      sub((d) => { d[t.section][t.group][t.key] = true; });
+    }
   }
 
   if (!svc) return <div className="adm-card"><LoadingBlock label="Loading services…" /></div>;
@@ -628,47 +672,267 @@ export function ServicesSection({ notify, fail }: SectionProps) {
     </div>
   );
 
+  const timeAgo = (iso: string | null) => {
+    if (!iso) return "Never";
+    const diff = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return "Just now";
+    if (mins < 60) return `${mins} min${mins === 1 ? "" : "s"} ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
+    const days = Math.floor(hrs / 24);
+    return `${days} day${days === 1 ? "" : "s"} ago`;
+  };
+
+  const initialsOf = (name: string) =>
+    name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+
+  const trend = (pct: number | null | undefined) => {
+    if (pct == null) return <span className="tx-trendnote">vs previous period</span>;
+    const cls = pct > 0 ? " up" : pct < 0 ? " down" : "";
+    return (
+      <span className={"tx-trend" + cls}>
+        {pct > 0 ? <TrendingUp size={12} /> : pct < 0 ? <TrendingDown size={12} /> : null}
+        {pct > 0 ? "+" : ""}{pct}%
+      </span>
+    );
+  };
+
+  const allRows: any[] = overview?.rows || [];
+  const categories = [...new Set(allRows.map((r) => r.categoryLabel))];
+  const filtered = allRows.filter((r) => {
+    if (statusF === "active" && !r.enabled) return false;
+    if (statusF === "disabled" && r.enabled) return false;
+    if (catF && r.categoryLabel !== catF) return false;
+    if (provF && r.provider !== provF) return false;
+    if (q && !r.name.toLowerCase().includes(q.toLowerCase())) return false;
+    return true;
+  });
+  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
+  const safePage = Math.min(page, pages);
+  const pageRows = filtered.slice((safePage - 1) * perPage, safePage * perPage);
+  const showFrom = filtered.length === 0 ? 0 : (safePage - 1) * perPage + 1;
+  const showTo = Math.min(filtered.length, safePage * perPage);
+  const pageWindow = (): (number | "…")[] => {
+    if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+    const nums = [1, safePage - 1, safePage, safePage + 1, pages]
+      .filter((n, i, a) => n >= 1 && n <= pages && a.indexOf(n) === i)
+      .sort((a, b) => a - b);
+    const out: (number | "…")[] = [];
+    nums.forEach((n, i) => {
+      if (i > 0 && n - nums[i - 1] > 1) out.push("…");
+      out.push(n);
+    });
+    return out;
+  };
+
+  const statCards = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <ChartColumn size={19} />, wm: <LayoutGrid size={58} />, wmColor: "#067647",
+      value: overview ? Number(overview.stats.totalServices).toLocaleString() : "—",
+      label: "Total Services", trendNode: trend(null),
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <CircleCheck size={19} />, wm: <Layers size={58} />, wmColor: "#3538cd",
+      value: overview ? Number(overview.stats.activeServices).toLocaleString() : "—",
+      label: "Active Services", trendNode: trend(null),
+    },
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <Pause size={19} />, wm: <Pause size={58} />, wmColor: "#b54708",
+      value: overview ? Number(overview.stats.disabledServices).toLocaleString() : "—",
+      label: "Disabled Services", trendNode: trend(null),
+    },
+    {
+      bg: "#e3f6f0", icoBg: "#067647", ico: <ShoppingCart size={19} />, wm: <ShoppingCart size={58} />, wmColor: "#067647",
+      value: overview ? Number(overview.stats.purchases30d).toLocaleString() : "—",
+      label: "Purchases (30d)", trendNode: trend(overview?.deltas?.purchasesPct),
+    },
+  ];
+
   return (
     <>
-      <div className="adm-card" style={{ marginBottom: 16 }}>
-        <h3 className="adm-card-h">Providers</h3>
-        {row("MZ Telecoms (primary)", svc.providers.mz, (v) => major("MZ Telecoms", (d) => { d.providers.mz = v; }))}
-        {row("SMEPlug (second supplier)", svc.providers.smeplug !== false, (v) => major("SMEPlug", (d) => { d.providers.smeplug = v; }))}
-        {suppliers && (
-          <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-            <div className="adm-card-note">
-              MZ float: <b>{supplierLine(suppliers.mz)}</b>
-              {" · "}SMEPlug float: <b>{supplierLine(suppliers.smeplug)}</b>
-              
-            </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" className="btn ghost adm-btn-sm" disabled={busy || !suppliers.mz?.configured} onClick={() => testSupplier("mz")}>Test MZ connection</button>
-              <button type="button" className="btn ghost adm-btn-sm" disabled={busy || !suppliers.smeplug?.configured} onClick={() => testSupplier("smeplug")}>Test SMEPlug connection</button>
-            </div>
+      <div className="txp-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><Zap size={19} /></span>
+          <div>
+            <h2 className="txp-title">VTU Services</h2>
+            <p className="txp-sub">Manage VTU services, set prices and control availability.</p>
           </div>
-        )}
+        </div>
+        <div className="tx-headactions">
+          <button type="button" className="btn ghost adm-btn-sm" onClick={scrollToConfig}>
+            <Settings2 size={14} /> Service Configuration
+          </button>
+        </div>
       </div>
 
-      <div className="adm-card">
-        <h3 className="adm-card-h">Services</h3>
-        {row("All VTU purchases", svc.enabled, (v) => major("All VTU purchases", (d) => { d.enabled = v; }))}
+      <div className="tx-statgrid">
+        {statCards.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              {c.trendNode}
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
+      </div>
 
-        {row("Airtime", svc.airtime.enabled, (v) => major("Airtime", (d) => { d.airtime.enabled = v; }))}
-        {chips(NETWORKS_LIST, (d) => d.airtime.networks, (d, k, v) => { d.airtime.networks[k] = v; }, svc.airtime.enabled)}
+      <div className="tx-filters">
+        <div className="tx-selwrap">
+          <select value={statusF} onChange={(e) => { setStatusF(e.target.value); setPage(1); }} aria-label="Filter by status">
+            <option value="">All Status</option>
+            <option value="active">Active</option>
+            <option value="disabled">Disabled</option>
+          </select>
+          <ChevronDown size={15} />
+        </div>
+        <div className="tx-selwrap">
+          <select value={catF} onChange={(e) => { setCatF(e.target.value); setPage(1); }} aria-label="Filter by category">
+            <option value="">All Category</option>
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <ChevronDown size={15} />
+        </div>
+        <div className="tx-selwrap">
+          <select value={provF} onChange={(e) => { setProvF(e.target.value); setPage(1); }} aria-label="Filter by provider">
+            <option value="">All Providers</option>
+            <option value="SMEPlug">SMEPlug</option>
+            <option value="MZ Telecoms">MZ Telecoms</option>
+          </select>
+          <ChevronDown size={15} />
+        </div>
+        <form className="tx-searchbox" onSubmit={(e) => e.preventDefault()}>
+          <Search size={15} />
+          <input placeholder="Search service…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Search services" />
+        </form>
+        <button type="button" className="usr-filterbtn" onClick={() => { loadOverview(); notify("Services refreshed"); }}>
+          <ListFilter size={15} /> Filter
+        </button>
+      </div>
 
-        {row("Data", svc.data.enabled, (v) => major("Data bundles", (d) => { d.data.enabled = v; }))}
-        {chips(NETWORKS_LIST, (d) => d.data.networks, (d, k, v) => { d.data.networks[k] = v; }, svc.data.enabled)}
+      <div className="adm-panel tx-tablepanel">
+        <div className="adm-tablewrap">
+          <table className="adm-table">
+            <thead>
+              <tr><th>#</th><th>Service</th><th>Category</th><th>Provider(s)</th><th>Price (₦)</th><th>Status</th><th>Success Rate</th><th>Last Used</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              {!overview && <EmptyRow colSpan={9}>Loading…</EmptyRow>}
+              {overview && pageRows.length === 0 && <EmptyRow colSpan={9}>No services match</EmptyRow>}
+              {pageRows.map((r, i) => (
+                <tr key={r.id}>
+                  <td>{(safePage - 1) * perPage + i + 1}</td>
+                  <td>
+                    <span className="svc-cell">
+                      <span className="svc-ava" style={{ background: r.color || "#e9f8ef", color: r.color ? "#fff" : "#067647" }}>
+                        {initialsOf(r.name)}
+                        {r.logo && (
+                          <img src={r.logo} alt="" className="svc-logo" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                        )}
+                      </span>
+                      {r.name}
+                    </span>
+                  </td>
+                  <td>{r.categoryLabel}</td>
+                  <td>Main: {r.provider}</td>
+                  <td>{r.priceLabel}</td>
+                  <td>
+                    {r.enabled
+                      ? <span className="txp-status ok"><span className="dot" />Active</span>
+                      : <span className="txp-status mut"><span className="dot" />Disabled</span>}
+                  </td>
+                  <td>{r.successRate == null ? "—" : r.successRate + "%"}</td>
+                  <td>{timeAgo(r.lastUsedAt)}</td>
+                  <td>
+                    <div className="usr-actions">
+                      <button type="button" className="usr-iconbtn" aria-label={`Configure ${r.name}`} onClick={scrollToConfig}><Pencil size={14} /></button>
+                      <div className="adm-menu-wrap">
+                        <button type="button" className="usr-iconbtn" aria-label="More actions" onClick={() => setMenuId(menuId === r.id ? null : r.id)}><EllipsisVertical size={15} /></button>
+                        {menuId === r.id && (
+                          <div className="adm-menu">
+                            <button onClick={() => setRowEnabled(r, !r.enabled)}>
+                              {r.enabled ? <><Pause size={14} /> Disable service</> : <><Check size={14} /> Enable service</>}
+                            </button>
+                            <button onClick={scrollToConfig}>
+                              <Settings2 size={14} /> Open configuration
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
-        {row("Cable TV", svc.cable.enabled, (v) => major("Cable TV", (d) => { d.cable.enabled = v; }))}
-        {chips(CABLE_LIST, (d) => d.cable.providers, (d, k, v) => { d.cable.providers[k] = v; }, svc.cable.enabled)}
+      <div className="tx-pager">
+        <span>Showing {showFrom} – {showTo} of {filtered.length} services</span>
+        <div className="tx-pagebtns">
+          <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} aria-label="Previous page"><ChevronLeft size={15} /></button>
+          {pageWindow().map((p, i) =>
+            p === "…" ? (
+              <span key={"dots" + i} className="tx-pagedots">…</span>
+            ) : (
+              <button key={p} type="button" className={"tx-pagenum" + (p === safePage ? " active" : "")} onClick={() => setPage(p)}>{p}</button>
+            )
+          )}
+          <button type="button" disabled={safePage >= pages} onClick={() => setPage(safePage + 1)} aria-label="Next page"><ChevronRight size={15} /></button>
+          <span className="tx-selwrap tx-perpage">
+            <select value={String(perPage)} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }} aria-label="Services per page">
+              {[10, 25, 50].map((n) => <option key={n} value={String(n)}>{n}</option>)}
+            </select>
+            <ChevronDown size={14} />
+          </span>
+        </div>
+      </div>
 
-        {row("Electricity", svc.electricity.enabled, (v) => major("Electricity", (d) => { d.electricity.enabled = v; }))}
-        {chips(DISCO_LIST, (d) => d.electricity.discos, (d, k, v) => { d.electricity.discos[k] = v; }, svc.electricity.enabled)}
+      <div ref={configRef} className="svc-config-anchor">
+        <div className="adm-card" style={{ marginBottom: 16, marginTop: 18 }}>
+          <h3 className="adm-card-h">Providers</h3>
+          {row("MZ Telecoms (primary)", svc.providers.mz, (v) => major("MZ Telecoms", (d) => { d.providers.mz = v; }))}
+          {row("SMEPlug (second supplier)", svc.providers.smeplug !== false, (v) => major("SMEPlug", (d) => { d.providers.smeplug = v; }))}
+          {suppliers && (
+            <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div className="adm-card-note">
+                MZ float: <b>{supplierLine(suppliers.mz)}</b>
+                {" · "}SMEPlug float: <b>{supplierLine(suppliers.smeplug)}</b>
 
-        {row("Exam PINs", svc.exam.enabled, (v) => major("Exam PINs", (d) => { d.exam.enabled = v; }))}
-        {chips(EXAM_LIST, (d) => d.exam.products, (d, k, v) => { d.exam.products[k] = v; }, svc.exam.enabled)}
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" className="btn ghost adm-btn-sm" disabled={busy || !suppliers.mz?.configured} onClick={() => testSupplier("mz")}>Test MZ connection</button>
+                <button type="button" className="btn ghost adm-btn-sm" disabled={busy || !suppliers.smeplug?.configured} onClick={() => testSupplier("smeplug")}>Test SMEPlug connection</button>
+              </div>
+            </div>
+          )}
+        </div>
 
-        {row("ID slips (NIN)", svc.id_slip.enabled, (v) => major("ID slips", (d) => { d.id_slip.enabled = v; }))}
+        <div className="adm-card">
+          <h3 className="adm-card-h">Services</h3>
+          {row("All VTU purchases", svc.enabled, (v) => major("All VTU purchases", (d) => { d.enabled = v; }))}
+
+          {row("Airtime", svc.airtime.enabled, (v) => major("Airtime", (d) => { d.airtime.enabled = v; }))}
+          {chips(NETWORKS_LIST, (d) => d.airtime.networks, (d, k, v) => { d.airtime.networks[k] = v; }, svc.airtime.enabled)}
+
+          {row("Data", svc.data.enabled, (v) => major("Data bundles", (d) => { d.data.enabled = v; }))}
+          {chips(NETWORKS_LIST, (d) => d.data.networks, (d, k, v) => { d.data.networks[k] = v; }, svc.data.enabled)}
+
+          {row("Cable TV", svc.cable.enabled, (v) => major("Cable TV", (d) => { d.cable.enabled = v; }))}
+          {chips(CABLE_LIST, (d) => d.cable.providers, (d, k, v) => { d.cable.providers[k] = v; }, svc.cable.enabled)}
+
+          {row("Electricity", svc.electricity.enabled, (v) => major("Electricity", (d) => { d.electricity.enabled = v; }))}
+          {chips(DISCO_LIST, (d) => d.electricity.discos, (d, k, v) => { d.electricity.discos[k] = v; }, svc.electricity.enabled)}
+
+          {row("Exam PINs", svc.exam.enabled, (v) => major("Exam PINs", (d) => { d.exam.enabled = v; }))}
+          {chips(EXAM_LIST, (d) => d.exam.products, (d, k, v) => { d.exam.products[k] = v; }, svc.exam.enabled)}
+
+          {row("ID slips (NIN)", svc.id_slip.enabled, (v) => major("ID slips", (d) => { d.id_slip.enabled = v; }))}
+        </div>
       </div>
 
       {confirm && (
