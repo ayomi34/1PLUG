@@ -12,7 +12,7 @@ import {
   MoreHorizontal, Check, ArrowLeftRight, CalendarRange, ChevronDown, Wallet,
   ChartColumn, Zap, Clock, TrendingUp, TrendingDown, CircleCheck, Pause,
   ShoppingCart, Settings2, Pencil, EllipsisVertical, LayoutGrid, Layers, ListFilter,
-  CreditCard, Server, Tag, Megaphone, SlidersHorizontal, FileText, AlertTriangle, Gauge, Play,
+  CreditCard, Server, Tag, Megaphone, SlidersHorizontal, FileText, AlertTriangle, Gauge, Play, Signal, Tv, GraduationCap, IdCard,
 } from "lucide-react";
 import { api, authHeaders, fmtDate, Pill, statusPill, LoadingBlock, EmptyRow, type SectionProps } from "@/components/admin/shared";
 import { supabaseBrowser } from "@/lib/supabase";
@@ -648,30 +648,51 @@ export function ServicesSection({ notify, fail }: SectionProps) {
 
   if (!svc) return <div className="adm-card"><LoadingBlock label="Loading services…" /></div>;
 
-  const row = (label: string, on: boolean, onChange: (v: boolean) => void, disabled = false) => (
-    <div className="adm-svc-row" key={label}>
-      <div className="grow"><b style={{ fontSize: 13 }}>{label}</b></div>
-      <Pill tone={on ? "ok" : "mut"}>{on ? "Active" : "Inactive"}</Pill>
-      <Toggle checked={on} disabled={disabled || busy} onChange={onChange} />
-    </div>
+  const svcPill = (on: boolean) => (
+    <span className={`svcfg-pill${on ? " on" : ""}`}>
+      {on && <Check size={11} strokeWidth={3.5} />}
+      {on ? "Active" : "Inactive"}
+    </span>
   );
 
-  const chips = (list: [string, string][], get: (d: any) => Record<string, boolean>, set: (d: any, k: string, v: boolean) => void, sectionOn: boolean) => (
-    <div className="adm-chip-row">
-      {list.map(([k, label]) => {
-        const on = get(svc)[k] !== false;
-        return (
-          <button
-            key={k} type="button" disabled={!sectionOn || busy}
-            className={`adm-chip-toggle${on ? " on" : ""}`}
-            onClick={() => sub((d) => set(d, k, !on))}
-          >
-            {on && <Check size={12} />} {label}
-          </button>
-        );
-      })}
-    </div>
-  );
+  const sgroup = (p: {
+    icon: any; bg: string; fg: string; label: string; on: boolean;
+    onChange: (v: boolean) => void;
+    list?: [string, string][];
+    get?: (d: any) => Record<string, boolean>;
+    set?: (d: any, k: string, v: boolean) => void;
+  }) => {
+    const subText = p.list && p.get ? p.list.filter(([k]) => p.get!(svc)[k] !== false).map(([, l]) => l).join(" \u00b7 ") : "";
+    return (
+      <div className="svcfg-group" key={p.label}>
+        <div className="svcfg-row">
+          <span className="svcfg-ico" style={{ background: p.bg, color: p.fg }}>{p.icon}</span>
+          <div className="svcfg-main">
+            <b>{p.label}</b>
+            {subText && <span className="svcfg-sub">{subText}</span>}
+          </div>
+          {svcPill(p.on)}
+          <Toggle checked={p.on} disabled={busy} onChange={p.onChange} />
+        </div>
+        {p.list && p.get && p.set && (
+          <div className="svcfg-chips">
+            {p.list.map(([k, label]) => {
+              const on = p.get!(svc)[k] !== false;
+              return (
+                <button
+                  key={k} type="button" disabled={!p.on || busy}
+                  className={`svcfg-chip${on ? " on" : ""}`}
+                  onClick={() => sub((d) => p.set!(d, k, !on))}
+                >
+                  {on && <Check size={12} strokeWidth={3} />} {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const timeAgo = (iso: string | null) => {
     if (!iso) return "Never";
@@ -891,45 +912,56 @@ export function ServicesSection({ notify, fail }: SectionProps) {
       </div>
 
       <div ref={configRef} className="svc-config-anchor">
-        <div className="adm-card cfg-card" style={{ marginBottom: 14, marginTop: 14 }}>
-          <h3 className="adm-card-h">Providers</h3>
-          {row("MZ Telecoms", svc.providers.mz, (v) => major("MZ Telecoms", (d) => { d.providers.mz = v; }))}
-          {row("SMEPlug", svc.providers.smeplug !== false, (v) => major("SMEPlug", (d) => { d.providers.smeplug = v; }))}
-          {suppliers && (
-            <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-              <div className="adm-card-note">
-                MZ float: <b>{supplierLine(suppliers.mz)}</b>
-                {" · "}SMEPlug float: <b>{supplierLine(suppliers.smeplug)}</b>
-
+        <div className="svcfg-card" style={{ marginTop: 14, marginBottom: 14 }}>
+          <div className="svcfg-phead"><h3>Providers</h3></div>
+          <div className="svcfg-ptiles">
+            <div className="svcfg-ptile">
+              <div className="svcfg-ptop">
+                <span className="svcfg-mzlogo" aria-hidden="true">
+                  <span className="svcfg-mztext">MZ</span>
+                  <svg className="svcfg-mzswoosh" viewBox="0 0 46 10" fill="none"><path d="M3 8.5C15 2 31 1.5 43 5.5" stroke="#f79009" strokeWidth="3.5" strokeLinecap="round" /></svg>
+                </span>
+                <span className="svcfg-pname">MZ Telecoms</span>
+                {svcPill(svc.providers.mz)}
+                <Toggle checked={svc.providers.mz} disabled={busy} onChange={(v) => major("MZ Telecoms", (d) => { d.providers.mz = v; })} />
               </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button type="button" className="cfg-btn-ghost" disabled={busy || !suppliers.mz?.configured} onClick={() => testSupplier("mz")}>Test connection</button>
-                <button type="button" className="cfg-btn-ghost" disabled={busy || !suppliers.smeplug?.configured} onClick={() => testSupplier("smeplug")}>Test connection</button>
+              <div className="svcfg-pfloat">
+                MZ float: <b className={suppliers?.mz?.lowBalance ? "warn" : undefined}>{suppliers ? supplierLine(suppliers.mz) : "\u2026"}</b>
               </div>
+              <button type="button" className="svcfg-testbtn" disabled={busy || !suppliers?.mz?.configured} onClick={() => testSupplier("mz")}>
+                <RefreshCw size={13} /> Test MZ Connection
+              </button>
             </div>
-          )}
+            <div className="svcfg-ptile">
+              <div className="svcfg-ptop">
+                <span className="svcfg-smlogo" aria-hidden="true">
+                  <svg width="30" height="30" viewBox="0 0 48 48"><polygon points="24,3 43,13.5 24,24 5,13.5" fill="#f79009" /><polygon points="5,13.5 24,24 24,45 5,34.5" fill="#dc6803" /><polygon points="43,13.5 24,24 24,45 43,34.5" fill="#b54708" /></svg>
+                </span>
+                <span className="svcfg-pname">SMEPlug</span>
+                {svcPill(svc.providers.smeplug !== false)}
+                <Toggle checked={svc.providers.smeplug !== false} disabled={busy} onChange={(v) => major("SMEPlug", (d) => { d.providers.smeplug = v; })} />
+              </div>
+              <div className="svcfg-pfloat">
+                SMEPlug float: <b className={suppliers?.smeplug?.lowBalance ? "warn" : undefined}>{suppliers ? supplierLine(suppliers.smeplug) : "\u2026"}</b>
+              </div>
+              <button type="button" className="svcfg-testbtn" disabled={busy || !suppliers?.smeplug?.configured} onClick={() => testSupplier("smeplug")}>
+                <RefreshCw size={13} /> Test SMEPlug Connection
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div className="adm-card cfg-card">
-          <h3 className="adm-card-h">Services</h3>
-          {row("All VTU purchases", svc.enabled, (v) => major("All VTU purchases", (d) => { d.enabled = v; }))}
-
-          {row("Airtime", svc.airtime.enabled, (v) => major("Airtime", (d) => { d.airtime.enabled = v; }))}
-          {chips(NETWORKS_LIST, (d) => d.airtime.networks, (d, k, v) => { d.airtime.networks[k] = v; }, svc.airtime.enabled)}
-
-          {row("Data", svc.data.enabled, (v) => major("Data bundles", (d) => { d.data.enabled = v; }))}
-          {chips(NETWORKS_LIST, (d) => d.data.networks, (d, k, v) => { d.data.networks[k] = v; }, svc.data.enabled)}
-
-          {row("Cable TV", svc.cable.enabled, (v) => major("Cable TV", (d) => { d.cable.enabled = v; }))}
-          {chips(CABLE_LIST, (d) => d.cable.providers, (d, k, v) => { d.cable.providers[k] = v; }, svc.cable.enabled)}
-
-          {row("Electricity", svc.electricity.enabled, (v) => major("Electricity", (d) => { d.electricity.enabled = v; }))}
-          {chips(DISCO_LIST, (d) => d.electricity.discos, (d, k, v) => { d.electricity.discos[k] = v; }, svc.electricity.enabled)}
-
-          {row("Exam PINs", svc.exam.enabled, (v) => major("Exam PINs", (d) => { d.exam.enabled = v; }))}
-          {chips(EXAM_LIST, (d) => d.exam.products, (d, k, v) => { d.exam.products[k] = v; }, svc.exam.enabled)}
-
-          {row("ID slips (NIN)", svc.id_slip.enabled, (v) => major("ID slips", (d) => { d.id_slip.enabled = v; }))}
+        <div className="svcfg-card">
+          <div className="svcfg-shead"><LayoutGrid size={15} /> Services</div>
+          <div className="svcfg-groups">
+            {sgroup({ icon: <ShoppingCart size={17} />, bg: "#e6f6ee", fg: "#067647", label: "All VTU purchases", on: svc.enabled, onChange: (v) => major("All VTU purchases", (d) => { d.enabled = v; }) })}
+            {sgroup({ icon: <Signal size={17} />, bg: "#fff1e5", fg: "#dc6803", label: "Airtime", on: svc.airtime.enabled, onChange: (v) => major("Airtime", (d) => { d.airtime.enabled = v; }), list: NETWORKS_LIST, get: (d) => d.airtime.networks, set: (d, k, v) => { d.airtime.networks[k] = v; } })}
+            {sgroup({ icon: <ChartColumn size={17} />, bg: "#eaf1fe", fg: "#175cd3", label: "Data", on: svc.data.enabled, onChange: (v) => major("Data bundles", (d) => { d.data.enabled = v; }), list: NETWORKS_LIST, get: (d) => d.data.networks, set: (d, k, v) => { d.data.networks[k] = v; } })}
+            {sgroup({ icon: <Tv size={17} />, bg: "#f4e9fd", fg: "#6941c6", label: "Cable TV", on: svc.cable.enabled, onChange: (v) => major("Cable TV", (d) => { d.cable.enabled = v; }), list: CABLE_LIST, get: (d) => d.cable.providers, set: (d, k, v) => { d.cable.providers[k] = v; } })}
+            {sgroup({ icon: <Zap size={17} />, bg: "#fff4e0", fg: "#b54708", label: "Electricity", on: svc.electricity.enabled, onChange: (v) => major("Electricity", (d) => { d.electricity.enabled = v; }), list: DISCO_LIST, get: (d) => d.electricity.discos, set: (d, k, v) => { d.electricity.discos[k] = v; } })}
+            {sgroup({ icon: <GraduationCap size={17} />, bg: "#e0f5f1", fg: "#0e9384", label: "Exam PINs", on: svc.exam.enabled, onChange: (v) => major("Exam PINs", (d) => { d.exam.enabled = v; }), list: EXAM_LIST, get: (d) => d.exam.products, set: (d, k, v) => { d.exam.products[k] = v; } })}
+            {sgroup({ icon: <IdCard size={17} />, bg: "#eaf4ff", fg: "#2e90fa", label: "ID slips (NIN)", on: svc.id_slip.enabled, onChange: (v) => major("ID slips", (d) => { d.id_slip.enabled = v; }) })}
+          </div>
         </div>
       </div>
 
