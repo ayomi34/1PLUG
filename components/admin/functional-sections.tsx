@@ -12,6 +12,7 @@ import {
   MoreHorizontal, Check, ArrowLeftRight, CalendarRange, ChevronDown, Wallet,
   ChartColumn, Zap, Clock, TrendingUp, TrendingDown, CircleCheck, Pause,
   ShoppingCart, Settings2, Pencil, EllipsisVertical, LayoutGrid, Layers, ListFilter,
+  CreditCard, Server, Tag, Megaphone, SlidersHorizontal, FileText, AlertTriangle, Gauge, Play,
 } from "lucide-react";
 import { api, authHeaders, fmtDate, Pill, statusPill, LoadingBlock, EmptyRow, type SectionProps } from "@/components/admin/shared";
 import { supabaseBrowser } from "@/lib/supabase";
@@ -1028,16 +1029,73 @@ export function GatewaysSection({ notify, fail }: SectionProps) {
 
   if (!list) return <div className="adm-card"><LoadingBlock label="Loading gateways…" /></div>;
 
+  const gwBrand: Record<string, { ini: string; color: string }> = {
+    paystack: { ini: "PS", color: "#0077b6" },
+    palmpay: { ini: "PP", color: "#6941c6" },
+  };
+  const gwInitials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const configuredCount = list.filter((g) => g.configured).length;
+  const enabledCount = list.filter((g) => g.configured && toggles[g.id]?.enabled).length;
+  const recentVolume = list.reduce((s, g) => s + (g.recent || []).reduce((a: number, t: any) => a + Number(t.amount || 0), 0), 0);
+  const gwStatCards = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <CreditCard size={19} />, wm: <CreditCard size={58} />, wmColor: "#067647",
+      value: String(list.length), label: "Total Gateways", note: "wallet funding methods",
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <CircleCheck size={19} />, wm: <CircleCheck size={58} />, wmColor: "#3538cd",
+      value: String(configuredCount), label: "Configured", note: "API keys present",
+    },
+    {
+      bg: "#e3f6f0", icoBg: "#067647", ico: <Play size={19} />, wm: <Play size={58} />, wmColor: "#067647",
+      value: String(enabledCount), label: "Accepting Payments", note: "enabled gateways",
+    },
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <Wallet size={19} />, wm: <Wallet size={58} />, wmColor: "#b54708",
+      value: formatNgn(recentVolume), label: "Recent Funding Volume", note: "latest deposits per gateway",
+    },
+  ];
+
   return (
     <>
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><CreditCard size={19} /></span>
+          <div>
+            <h2 className="txp-title">Payment Gateways</h2>
+            <p className="txp-sub">The funding gateways customers use to top up their wallets.</p>
+          </div>
+        </div>
+        <div className="tx-headactions">
+          <button type="button" className="usr-filterbtn" onClick={load}><RefreshCw size={14} /> Refresh</button>
+        </div>
+      </div>
+
+      <div className="tx-statgrid">
+        {gwStatCards.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              <div className="tx-trendnote">{c.note}</div>
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
+      </div>
+
       {list.map((g) => (
         <div className="adm-card" key={g.id} style={{ marginBottom: 16, opacity: g.configured ? 1 : 0.75 }}>
           <div className="adm-svc-row" style={{ borderBottom: 0, paddingTop: 0 }}>
-            <div className="grow">
-              <b style={{ fontSize: 14 }}>{g.name}</b>
-              {g.primary && <span style={{ marginLeft: 8 }}><Pill tone="ok">Primary</Pill></span>}
-            </div>
-            <Pill tone={g.configured ? "ok" : "mut"}>{g.configured ? "Configured" : "Not configured"}</Pill>
+            <span className="svc-cell">
+              <span className="svc-ava" style={{ background: gwBrand[g.id]?.color || "#067647" }}>{gwBrand[g.id]?.ini || gwInitials(g.name)}</span>
+              <span className="grow">
+                <b style={{ fontSize: 14 }}>{g.name}</b>
+                {g.primary && <span className="txp-status ok" style={{ marginLeft: 8 }}><span className="dot" />Primary</span>}
+              </span>
+            </span>
+            <span className={`txp-status ${g.configured ? "ok" : "mut"}`}><span className="dot" />{g.configured ? "Configured" : "Not configured"}</span>
             {g.configured && (
               <Toggle checked={!!toggles[g.id]?.enabled} disabled={busy !== null} onChange={(v) => onToggle(g, v)} />
             )}
@@ -1051,11 +1109,11 @@ export function GatewaysSection({ notify, fail }: SectionProps) {
                 <b>{toggles[g.id]?.enabled ? "Accepting payments" : "New payments blocked"}</b>
               </div>
               <div className="adm-actions" style={{ marginTop: 12 }}>
-                <button className="btn ghost adm-btn-sm" onClick={() => test(g)} disabled={busy === `test-${g.id}`}>
+                <button type="button" className="usr-filterbtn" onClick={() => test(g)} disabled={busy === `test-${g.id}`}>
                   <RefreshCw size={14} /> {busy === `test-${g.id}` ? "Testing…" : "Test connection"}
                 </button>
                 {!g.primary && toggles[g.id]?.enabled && (
-                  <button className="btn ghost adm-btn-sm" onClick={() => setPrimary(g)} disabled={busy === "save"}>Set as primary</button>
+                  <button type="button" className="usr-filterbtn" onClick={() => setPrimary(g)} disabled={busy === "save"}>Set as primary</button>
                 )}
               </div>
               {testMsg[g.id] && <p className="adm-inline-ok">{testMsg[g.id]}</p>}
@@ -1168,7 +1226,58 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
     ["legal", "Legal"], ["faqs", "FAQs"], ["preview", "Preview"],
   ];
 
+  const sectionsLive = HOME_SECTION_LABELS.filter(([k]) => draft.homeSections?.[k]).length;
+  const webStatCards = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <LayoutGrid size={19} />, wm: <LayoutGrid size={58} />, wmColor: "#067647",
+      value: `${sectionsLive}/${HOME_SECTION_LABELS.length}`, label: "Sections Live", note: "visible on the homepage",
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#3538cd",
+      value: String(faqs.length), label: "FAQs", note: "questions in the current draft",
+    },
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <Megaphone size={19} />, wm: <Megaphone size={58} />, wmColor: "#b54708",
+      value: draft.announcement?.enabled ? "On" : "Off", label: "Announcement Bar", note: draft.announcement?.enabled ? "shown in current draft" : "hidden in current draft",
+    },
+    {
+      bg: "#f4e9fd", icoBg: "#6941c6", ico: <Tag size={19} />, wm: <Tag size={58} />, wmColor: "#6941c6",
+      value: draft.promo?.enabled ? "On" : "Off", label: "Promo Banner",
+      note: draft.promo?.enabled ? (draft.promo?.imageUrl ? "image set" : "no image set") : "hidden in current draft",
+    },
+  ];
+
   return (
+    <>
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><Globe size={19} /></span>
+          <div>
+            <h2 className="txp-title">Website Management</h2>
+            <p className="txp-sub">Homepage content, sections, contact details, legal pages and FAQs.</p>
+          </div>
+        </div>
+        <div className="tx-headactions">
+          {dirty && <span className="txp-status warn"><span className="dot" />Unpublished changes</span>}
+          <button type="button" className="usr-filterbtn" onClick={() => save(false)} disabled={busy}>Save draft</button>
+          <button type="button" className="usr-addbtn" onClick={() => setConfirmPublish(true)} disabled={busy}>Publish</button>
+        </div>
+      </div>
+
+      <div className="tx-statgrid">
+        {webStatCards.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              <div className="tx-trendnote">{c.note}</div>
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
+      </div>
+
     <div className="adm-card">
       <div className="adm-tabs">
         {tabs.map(([id, label]) => (
@@ -1283,12 +1392,6 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
         </div>
       )}
 
-      <div className="adm-actions" style={{ marginTop: 18 }}>
-        {dirty && <Pill tone="warn">Unpublished changes</Pill>}
-        <button className="btn ghost adm-btn-sm" onClick={() => save(false)} disabled={busy}>Save draft</button>
-        <button className="btn adm-btn-sm" onClick={() => setConfirmPublish(true)} disabled={busy}>Publish</button>
-      </div>
-
       {confirmPublish && (
         <ConfirmModal
           title="Publish website changes?"
@@ -1300,6 +1403,7 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
         />
       )}
     </div>
+    </>
   );
 }
 
@@ -1318,7 +1422,7 @@ function BlockedSignupsCard() {
   }, []);
   return (
     <div className="adm-card" style={{ marginBottom: 16 }}>
-      <h3 className="adm-card-h">Blocked temp-email signups</h3>
+      <h3 className="adm-card-h pg-cardtitle"><Ban size={15} /> Blocked temp-email signups</h3>
       <p className="adm-card-note">
         Disposable addresses blocked when someone tried to sign up in the app. Total: <b>{data ? data.total : "…"}</b> · Last 24h: <b>{data ? data.last24h : "…"}</b>
         {data && (data.topDomains || []).length > 0 && (
@@ -1529,8 +1633,55 @@ export function SecuritySection({ notify, fail }: SectionProps) {
     downloadBlob(new Blob([[head, ...lines].join("\r\n")], { type: "text/csv" }), "1plug-audit-log.csv");
   }
 
+  const secStatCards = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <ShieldCheck size={19} />, wm: <ShieldCheck size={58} />, wmColor: "#067647",
+      value: String(admins.length), label: "Admin Accounts", note: "with panel access",
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <Smartphone size={19} />, wm: <Smartphone size={58} />, wmColor: "#3538cd",
+      value: String(admins.filter((a: any) => a.twoFactor).length), label: "2FA Enabled",
+      note: `of ${admins.length} admins`,
+    },
+    {
+      bg: "#fdecea", icoBg: "#f04438", ico: <Ban size={19} />, wm: <Ban size={58} />, wmColor: "#b42318",
+      value: String(admins.filter((a: any) => a.disabled).length), label: "Disabled Admins", note: "panel access revoked",
+    },
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <AlertTriangle size={19} />, wm: <AlertTriangle size={58} />, wmColor: "#b54708",
+      value: String(data.failed24h ?? 0), label: "Failed Logins · 24h", note: "failed sign-in attempts",
+    },
+  ];
+
   return (
     <>
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><ShieldCheck size={19} /></span>
+          <div>
+            <h2 className="txp-title">Security &amp; Admins</h2>
+            <p className="txp-sub">Admin accounts, two-factor authentication, sessions and the full activity log.</p>
+          </div>
+        </div>
+        <div className="tx-headactions">
+          <button type="button" className="usr-filterbtn" onClick={loadAll}><RefreshCw size={14} /> Refresh</button>
+        </div>
+      </div>
+
+      <div className="tx-statgrid">
+        {secStatCards.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              <div className="tx-trendnote">{c.note}</div>
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
+      </div>
+
       {data.alerts?.length > 0 && (
         <div className="adm-card" style={{ marginBottom: 16 }}>
           <h3 className="adm-card-h"><ShieldCheck size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Security alerts</h3>
@@ -1544,7 +1695,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
       )}
 
       <div className="adm-card" style={{ marginBottom: 16 }}>
-        <h3 className="adm-card-h">Admin accounts</h3>
+        <h3 className="adm-card-h pg-cardtitle"><ShieldCheck size={15} /> Admin accounts</h3>
         <p className="adm-card-note">You: <b>{myEmail}</b> · {ROLE_LABELS[data.me?.role] || data.me?.role}</p>
         <div className="adm-tablewrap">
           <table className="adm-table">
@@ -1562,8 +1713,8 @@ export function SecuritySection({ notify, fail }: SectionProps) {
                       ROLE_LABELS[a.role] || a.role
                     )}
                   </td>
-                  <td><Pill tone={a.twoFactor ? "ok" : "warn"}>{a.twoFactor ? "On" : "Off"}</Pill></td>
-                  <td><Pill tone={a.disabled ? "bad" : "ok"}>{a.disabled ? "Disabled" : "Active"}</Pill></td>
+                  <td><span className={`txp-status ${a.twoFactor ? "ok" : "warn"}`}><span className="dot" />{a.twoFactor ? "On" : "Off"}</span></td>
+                  <td><span className={`txp-status ${a.disabled ? "bad" : "ok"}`}><span className="dot" />{a.disabled ? "Disabled" : "Active"}</span></td>
                   <td>{a.lastSignIn ? fmtDate(a.lastSignIn) : "—"}</td>
                   <td>
                     <div className="adm-actions">
@@ -1607,7 +1758,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
         <h3 className="adm-card-h"><Smartphone size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Two-factor authentication</h3>
         {myAdmin?.twoFactor && !enroll ? (
           <>
-            <div className="adm-kvrow"><span>Your 2FA</span><b><Pill tone="ok">On</Pill></b></div>
+            <div className="adm-kvrow"><span>Your 2FA</span><span className="txp-status ok"><span className="dot" />On</span></div>
             <div className="adm-actions" style={{ marginTop: 10 }}>
               <button className="btn ghost adm-btn-sm" onClick={unenroll} disabled={busy}>Turn off</button>
             </div>
@@ -1627,7 +1778,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
           </>
         ) : (
           <>
-            <div className="adm-kvrow"><span>Your 2FA</span><b><Pill tone="warn">Off</Pill></b></div>
+            <div className="adm-kvrow"><span>Your 2FA</span><span className="txp-status warn"><span className="dot" />Off</span></div>
             <div className="adm-actions" style={{ marginTop: 10 }}>
               <button className="btn adm-btn-sm" onClick={enrollStart} disabled={enrollBusy || busy}>
                 <Smartphone size={14} /> {enrollBusy ? "Starting…" : "Enable with authenticator app"}
@@ -1654,7 +1805,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
                 <tr key={i}>
                   <td>{fmtDate(a.created_at)}</td>
                   <td>{a.email}</td>
-                  <td><Pill tone={a.success ? "ok" : "bad"}>{a.success ? "Success" : "Failed"}</Pill></td>
+                  <td><span className={`txp-status ${a.success ? "ok" : "bad"}`}><span className="dot" />{a.success ? "Success" : "Failed"}</span></td>
                   <td className="mono">{a.ip}</td>
                 </tr>
               ))}
@@ -1664,7 +1815,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
       </div>
 
       <div className="adm-card" style={{ marginBottom: 16 }}>
-        <h3 className="adm-card-h">IP restrictions</h3>
+        <h3 className="adm-card-h pg-cardtitle"><Globe size={15} /> IP restrictions</h3>
         <p className="adm-card-note">One IP per line. Your current IP: <b className="mono">{data.myIp}</b></p>
         <textarea className="input" rows={4} value={ipText} disabled={!isSuper} placeholder="203.0.113.10"
           onChange={(e) => setIpText(e.target.value)} />
@@ -1678,7 +1829,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
       <BlockedSignupsCard />
 
       <div className="adm-card">
-        <h3 className="adm-card-h">Activity log</h3>
+        <h3 className="adm-card-h pg-cardtitle"><FileText size={15} /> Activity log</h3>
         <div className="adm-toolbar">
           <input className="input adm-grow" placeholder="Filter by admin, action…" value={auditFilter} onChange={(e) => setAuditFilter(e.target.value)} />
           <button className="btn ghost adm-btn-sm" onClick={exportAudit}><Download size={14} /> Export CSV</button>
@@ -1808,10 +1959,54 @@ export function SettingsSection({ notify, fail }: SectionProps) {
     ["tickets", "Support tickets"], ["topups", "Top-up results"],
   ];
 
+  const setStatCards = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <Globe size={19} />, wm: <Globe size={58} />, wmColor: "#067647",
+      value: platform.siteName || "—", label: "Site", note: `${platform.currency} · ${platform.timezone}`,
+    },
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <AlertTriangle size={19} />, wm: <AlertTriangle size={58} />, wmColor: "#b54708",
+      value: platform.maintenanceMode ? "On" : "Off", label: "Maintenance Mode",
+      note: platform.maintenanceMode ? "purchases & funding blocked" : "fully operational",
+    },
+    {
+      bg: "#e3f6f0", icoBg: "#067647", ico: <Wallet size={19} />, wm: <Wallet size={58} />, wmColor: "#067647",
+      value: formatNgn(Number(platform.minPurchaseNgn || 0)), label: "Min Purchase", note: "hard minimum ₦50 applies",
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <Server size={19} />, wm: <Server size={58} />, wmColor: "#3538cd",
+      value: health ? `${apiRows.filter(([, ok]) => ok).length}/${apiRows.length}` : "—", label: "Services Configured", note: "integrations connected",
+    },
+  ];
+
   return (
     <>
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><Settings2 size={19} /></span>
+          <div>
+            <h2 className="txp-title">System Settings</h2>
+            <p className="txp-sub">Platform defaults, transaction limits, automation and service health.</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="tx-statgrid">
+        {setStatCards.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              <div className="tx-trendnote">{c.note}</div>
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
+      </div>
+
       <div className="adm-card" style={{ marginBottom: 16 }}>
-        <h3 className="adm-card-h">General</h3>
+        <h3 className="adm-card-h pg-cardtitle"><Globe size={15} /> General</h3>
         <div className="adm-field">
           <label>Site name</label>
           <input className="input" value={platform.siteName} onChange={(e) => setP((d) => { d.siteName = e.target.value; })} />
@@ -1858,7 +2053,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
       </div>
 
       <div className="adm-card" style={{ marginBottom: 16 }}>
-        <h3 className="adm-card-h">Limits</h3>
+        <h3 className="adm-card-h pg-cardtitle"><Gauge size={15} /> Limits</h3>
         <div className="adm-two">
           {numField("Min funding (₦)", () => platform.minFundingNgn, (v) => setP((d) => { d.minFundingNgn = v; }), "Paystack minimum of ₦100 still applies")}
           {numField("Max funding (₦)", () => platform.maxFundingNgn, (v) => setP((d) => { d.maxFundingNgn = v; }), "0 = no limit")}
@@ -1873,7 +2068,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
       </div>
 
       <div className="adm-card" style={{ marginBottom: 16 }}>
-        <h3 className="adm-card-h">Automation &amp; notifications</h3>
+        <h3 className="adm-card-h pg-cardtitle"><Zap size={15} /> Automation &amp; notifications</h3>
         <div className="adm-svc-row">
           <div className="grow"><b style={{ fontSize: 13 }}>Auto-recheck pending transactions</b></div>
           <Toggle small checked={platform.autoRecheck} onChange={(v) => setP((d) => { d.autoRecheck = v; })} />
@@ -1892,23 +2087,23 @@ export function SettingsSection({ notify, fail }: SectionProps) {
       </div>
 
       <div className="adm-card" style={{ marginBottom: 16 }}>
-        <h3 className="adm-card-h">API configuration</h3>
+        <h3 className="adm-card-h pg-cardtitle"><Server size={15} /> API configuration</h3>
         {apiRows.map(([name, ok]) => (
           <div className="adm-kvrow" key={name}>
             <span>{name}</span>
-            <b><Pill tone={ok === undefined ? "mut" : ok ? "ok" : "bad"}>{ok === undefined ? "…" : ok ? "Configured" : "Not configured"}</Pill></b>
+            <span className={`txp-status ${ok === undefined ? "mut" : ok ? "ok" : "bad"}`}><span className="dot" />{ok === undefined ? "…" : ok ? "Configured" : "Not configured"}</span>
           </div>
         ))}
         {health?.mzConfigured && (
           <div className="adm-kvrow">
             <span>MZ balance</span>
-            <b>{health.mzLowBalance ? <Pill tone="warn">Low</Pill> : <Pill tone="ok">OK</Pill>}</b>
+            <span className={`txp-status ${health.mzLowBalance ? "warn" : "ok"}`}><span className="dot" />{health.mzLowBalance ? "Low" : "OK"}</span>
           </div>
         )}
       </div>
 
       <div className="adm-card">
-        <h3 className="adm-card-h">Backup &amp; recovery</h3>
+        <h3 className="adm-card-h pg-cardtitle"><Download size={15} /> Backup &amp; recovery</h3>
         <div className="adm-actions">
           <button className="btn ghost adm-btn-sm" onClick={exportTx}><Download size={14} /> Transactions CSV</button>
           <button className="btn ghost adm-btn-sm" onClick={exportAudit}><Download size={14} /> Audit log CSV</button>

@@ -10,7 +10,7 @@ import {
   PieChart, UserPlus, FileBarChart2, Check, Bell, Headphones, ScrollText,
   ArrowRight, ArrowUpRight, ChevronDown, TrendingUp, Activity, Layers,
   Eye, Pencil, EllipsisVertical, Download, Plus, UserCheck, BadgeCheck, ListFilter,
-  Settings2, Play, Star, FileText, ChartColumn, Pause,
+  Settings2, Play, Star, FileText, ChartColumn, Pause, Clock, Inbox,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase";
 import { formatNgn } from "@/lib/site";
@@ -1791,8 +1791,62 @@ function SupportSection({ notify, fail }: { notify: (m: string) => void; fail: (
     }
   }
 
+  const openCount = tickets.filter((t) => t.status !== "closed").length;
+  const closedCount = tickets.filter((t) => t.status === "closed").length;
+  const awaitingReply = tickets.filter((t) => t.status !== "closed" && !t.admin_reply).length;
+  const supStats = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <Inbox size={19} />, wm: <Inbox size={58} />, wmColor: "#067647",
+      value: loading ? "—" : String(tickets.length), label: "Total Tickets", note: "in the support inbox",
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <LifeBuoy size={19} />, wm: <LifeBuoy size={58} />, wmColor: "#3538cd",
+      value: String(openCount), label: "Open Tickets", note: "being handled",
+    },
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <Clock size={19} />, wm: <Clock size={58} />, wmColor: "#b54708",
+      value: String(awaitingReply), label: "Awaiting First Reply", note: "no admin reply yet",
+    },
+    {
+      bg: "#f4e9fd", icoBg: "#6941c6", ico: <CircleCheck size={19} />, wm: <CircleCheck size={58} />, wmColor: "#6941c6",
+      value: String(closedCount), label: "Closed Tickets", note: "resolved conversations",
+    },
+  ];
+
   return (
-    <div className="adm-card">
+    <>
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><Headphones size={19} /></span>
+          <div>
+            <h2 className="txp-title">Customer Support</h2>
+            <p className="txp-sub">Support tickets from your customers — reply, close and reopen any conversation.</p>
+          </div>
+        </div>
+        <div className="tx-headactions">
+          <button type="button" className="usr-filterbtn" onClick={load}><RefreshCw size={14} /> Refresh</button>
+        </div>
+      </div>
+
+      <div className="tx-statgrid">
+        {supStats.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              <div className="tx-trendnote">{c.note}</div>
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="adm-panel tx-tablepanel">
+        <div className="prov-listhead">
+          <div className="prov-listtitle"><Inbox size={18} style={{ color: "#067647" }} /> Support Tickets</div>
+          <span className="muted" style={{ fontSize: 12 }}>{tickets.length} total</span>
+        </div>
             {loading ? (
         <div className="adm-empty"><Spinner size={24} /></div>
       ) : tickets.length === 0 ? (
@@ -1812,7 +1866,7 @@ function SupportSection({ notify, fail }: { notify: (m: string) => void; fail: (
                   <td>{statusPill(t.status)}</td>
                   <td>{fmtDate(t.updated_at)}</td>
                   <td>
-                    <button type="button" className="btn ghost adm-btn-sm" onClick={() => setSelectedId(t.id)}>
+                    <button type="button" className="usr-filterbtn" onClick={() => setSelectedId(t.id)}>
                       {selectedId === t.id ? "Open" : "Open"}
                     </button>
                   </td>
@@ -1824,8 +1878,8 @@ function SupportSection({ notify, fail }: { notify: (m: string) => void; fail: (
       )}
 
       {selected && (
-        <div style={{ marginTop: 18 }}>
-          <h3>{selected.subject}</h3>
+        <div className="sup-detail">
+          <h3 style={{ marginTop: 0 }}>{selected.subject}</h3>
           <p style={{ whiteSpace: "pre-wrap" }}>{selected.message}</p>
           {selected.admin_reply && (
             <div className="adm-notice" style={{ background: "#eef6ff", color: "#175cd3" }}>
@@ -1840,7 +1894,7 @@ function SupportSection({ notify, fail }: { notify: (m: string) => void; fail: (
             onChange={(e) => setReply(e.target.value)}
           />
           <div className="adm-actions" style={{ marginTop: 10 }}>
-            <button type="button" className="btn adm-btn-sm" disabled={busy || !reply.trim()} onClick={() => send()}>
+            <button type="button" className="usr-addbtn" disabled={busy || !reply.trim()} onClick={() => send()}>
               {busy ? <Spinner size={14} /> : null} Send reply
             </button>
             {selected.status !== "closed" ? (
@@ -1851,7 +1905,8 @@ function SupportSection({ notify, fail }: { notify: (m: string) => void; fail: (
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -1894,8 +1949,53 @@ function KycSection({ notify, fail }: { notify: (m: string) => void; fail: (e: a
     }
   }
 
+  const oldestIso = apps.length ? apps.map((a) => a.created_at).sort()[0] : null;
+  const oldestDays = oldestIso ? Math.floor((Date.now() - new Date(oldestIso).getTime()) / 86400000) : null;
+  const kycStats = [
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <Clock size={19} />, wm: <Clock size={58} />, wmColor: "#b54708",
+      value: loading ? "—" : String(apps.length), label: "Pending Applications", note: "waiting for a decision",
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <BadgeCheck size={19} />, wm: <BadgeCheck size={58} />, wmColor: "#3538cd",
+      value: oldestDays == null ? "—" : oldestDays === 0 ? "Today" : `${oldestDays}d`, label: "Oldest Waiting", note: "time since the oldest application",
+    },
+  ];
+
   return (
-    <div className="adm-card">
+    <>
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><BadgeCheck size={19} /></span>
+          <div>
+            <h2 className="txp-title">KYC Reviews</h2>
+            <p className="txp-sub">Identity applications awaiting a decision — MZ runs the document check.</p>
+          </div>
+        </div>
+        <div className="tx-headactions">
+          <button type="button" className="usr-filterbtn" onClick={load}><RefreshCw size={14} /> Refresh</button>
+        </div>
+      </div>
+
+      <div className="pg-statgrid2">
+        {kycStats.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              <div className="tx-trendnote">{c.note}</div>
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="adm-panel tx-tablepanel">
+        <div className="prov-listhead">
+          <div className="prov-listtitle"><BadgeCheck size={18} style={{ color: "#067647" }} /> Pending Applications</div>
+          <span className="muted" style={{ fontSize: 12 }}>{apps.length} waiting</span>
+        </div>
       {loading ? (
         <div className="adm-empty"><Spinner size={24} /></div>
       ) : apps.length === 0 ? (
@@ -1931,7 +2031,7 @@ function KycSection({ notify, fail }: { notify: (m: string) => void; fail: (e: a
                   </td>
                   <td>
                     <div className="adm-actions">
-                      <button type="button" className="btn adm-btn-sm" disabled={busyId === a.user_id} onClick={() => decide(a.user_id, "verified")}>
+                      <button type="button" className="usr-addbtn" disabled={busyId === a.user_id} onClick={() => decide(a.user_id, "verified")}>
                         {busyId === a.user_id ? <Spinner size={13} /> : null} Verify
                       </button>
                       <button type="button" className="btn ghost adm-btn-sm" disabled={busyId === a.user_id} onClick={() => decide(a.user_id, "rejected")}>
@@ -1945,6 +2045,7 @@ function KycSection({ notify, fail }: { notify: (m: string) => void; fail: (e: a
           </table>
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }

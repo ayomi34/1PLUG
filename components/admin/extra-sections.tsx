@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Percent, Network, KeyRound, Eye, Coins } from "lucide-react";
+import { Percent, Network, KeyRound, Eye, Coins, Tag, FileText, Activity } from "lucide-react";
 import { formatNgn } from "@/lib/site";
-import { api, fmtDate, LoadingBlock, Kpi, EmptyRow, type SectionProps } from "./shared";
+import { api, fmtDate, LoadingBlock, EmptyRow, type SectionProps } from "./shared";
 
 export function PricingSection({ notify, fail }: SectionProps) {
   const [summary, setSummary] = useState<any>(null);
@@ -63,18 +63,64 @@ export function PricingSection({ notify, fail }: SectionProps) {
 
   const sourceLabel = (src: string) => (src === "panel" ? "Panel" : src === "env" ? "Env" : "Default");
 
+  const avgSlip = slips.length ? slips.reduce((s, x) => s + Number(x.sellPriceNgn || 0), 0) / slips.length : null;
+  const statCards = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <Percent size={19} />, wm: <Percent size={58} />, wmColor: "#067647",
+      value: `${summary.markupPercent}%`, label: "Platform Markup", note: `${sourceLabel(summary.markupSource)} · all VTU sales`,
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <Coins size={19} />, wm: <Coins size={58} />, wmColor: "#3538cd",
+      value: reports ? formatNgn(reports.totals.purchaseVolumeNgn) : "—", label: "Purchase Volume · 7d",
+      note: reports ? `${reports.totals.purchaseCount} completed purchases` : "last 7 days",
+    },
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#b54708",
+      value: String(slips.length), label: "Slip Products", note: "NIN slip types priced",
+    },
+    {
+      bg: "#f4e9fd", icoBg: "#6941c6", ico: <Tag size={19} />, wm: <Tag size={58} />, wmColor: "#6941c6",
+      value: avgSlip == null ? "—" : formatNgn(Math.round(avgSlip)), label: "Avg Slip Sell Price", note: "across slip types",
+    },
+  ];
+
   return (
     <>
-      <div className="adm-grid">
-        <Kpi icon={<Percent size={16} />} label="VTpass markup" value={`${summary.markupPercent}%`} />
-        <Kpi icon={<Coins size={16} />} label="Purchase volume · 7d" value={reports ? formatNgn(reports.totals.purchaseVolumeNgn) : "—"} sub={reports ? `${reports.totals.purchaseCount} completed purchases` : undefined} />
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><Tag size={19} /></span>
+          <div>
+            <h2 className="txp-title">Pricing &amp; Profit</h2>
+            <p className="txp-sub">Platform markup and sell prices — saves apply to every purchase instantly.</p>
+          </div>
+        </div>
+        <div className="tx-headactions">
+          {dirty && canEdit && <span className="muted" style={{ fontSize: 12 }}>Unsaved changes</span>}
+          <button type="button" className="usr-addbtn" disabled={!canEdit || busy || !dirty} onClick={save}>
+            {busy ? "Saving…" : "Save prices"}
+          </button>
+        </div>
+      </div>
+
+      <div className="tx-statgrid">
+        {statCards.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              <div className="tx-trendnote">{c.note}</div>
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
       </div>
 
       <div className="adm-card">
-        <h2>Price regulation</h2>
+        <h2 className="pg-cardtitle"><Tag size={16} /> Price regulation</h2>
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "end", marginTop: 6 }}>
           <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
-            VTpass markup (%)
+            Platform markup (%)
             <input
               className="input"
               type="number"
@@ -122,11 +168,8 @@ export function PricingSection({ notify, fail }: SectionProps) {
         </div>
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 14 }}>
-          <button type="button" className="btn adm-btn-sm" disabled={!canEdit || busy || !dirty} onClick={save}>
-            {busy ? "Saving…" : "Save prices"}
-          </button>
-          {dirty && canEdit && <span className="muted" style={{ fontSize: 11 }}>Unsaved changes</span>}
           {!canEdit && <span className="muted" style={{ fontSize: 11 }}>Only Super Admin, Admin or Finance can change prices.</span>}
+          {canEdit && <span className="muted" style={{ fontSize: 11 }}>Use “Save prices” above to apply markup and slip price changes.</span>}
         </div>
       </div>
     </>
@@ -154,19 +197,59 @@ export function ResellersSection({ fail, go }: SectionProps) {
   if (loading || !data) return <LoadingBlock label="Loading resellers…" />;
   const t = data.totals;
 
+  const activeThisMonth = (data.resellers || []).filter((r: any) => Number(r.txCount30d || 0) > 0).length;
+  const statCards = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <Network size={19} />, wm: <Network size={58} />, wmColor: "#067647",
+      value: String(t.apiUsers), label: "API Resellers", note: "key holders on the platform",
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <KeyRound size={19} />, wm: <KeyRound size={58} />, wmColor: "#3538cd",
+      value: String(t.activeKeys), label: "Active API Keys", note: `${t.totalKeys} issued in total`,
+    },
+    {
+      bg: "#e3f6f0", icoBg: "#067647", ico: <Coins size={19} />, wm: <Coins size={58} />, wmColor: "#067647",
+      value: formatNgn(Number(t.purchaseVolume30dNgn || 0)), label: "Reseller Purchases · 30d", note: "completed purchase volume",
+    },
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <Activity size={19} />, wm: <Activity size={58} />, wmColor: "#b54708",
+      value: String(activeThisMonth), label: "Active This Month", note: "resellers with purchases in 30d",
+    },
+  ];
+
   return (
     <>
-      <div className="adm-grid">
-        <Kpi icon={<Network size={16} />} label="API resellers" value={t.apiUsers} />
-        <Kpi icon={<KeyRound size={16} />} label="Active API keys" value={t.activeKeys} sub={`${t.totalKeys} issued in total`} />
-        <Kpi icon={<Coins size={16} />} label="Reseller purchases · 30d" value={formatNgn(Number(t.purchaseVolume30dNgn || 0))} sub="completed purchase volume" />
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><Network size={19} /></span>
+          <div>
+            <h2 className="txp-title">Resellers &amp; Agents</h2>
+            <p className="txp-sub">API key holders reselling VTU services — wallets, keys and activity.</p>
+          </div>
+        </div>
       </div>
 
-      <div className="adm-card">
-        <h2>Resellers &amp; agents (API key holders)</h2>
+      <div className="tx-statgrid">
+        {statCards.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              <div className="tx-trendnote">{c.note}</div>
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="adm-panel tx-tablepanel">
+        <div className="prov-listhead">
+          <div className="prov-listtitle"><Network size={18} style={{ color: "#067647" }} /> Resellers &amp; agents (API key holders)</div>
+        </div>
         <div className="adm-tablewrap">
           <table className="adm-table">
-            <thead><tr><th>Reseller</th><th>Wallet</th><th>API keys</th><th>Scopes</th><th>Last used</th><th>Activity · 30d</th><th></th></tr></thead>
+            <thead><tr><th>Reseller</th><th>Wallet</th><th>API keys</th><th>Scopes</th><th>Last used</th><th>Activity · 30d</th><th>Action</th></tr></thead>
             <tbody>
               {(data.resellers || []).map((r: any) => (
                 <tr key={r.userId}>
@@ -176,7 +259,7 @@ export function ResellersSection({ fail, go }: SectionProps) {
                   <td>{(r.scopes || []).length ? (r.scopes as string[]).join(", ") : "—"}</td>
                   <td>{fmtDate(r.lastUsedAt)}</td>
                   <td>{r.txCount30d} txs<div className="muted" style={{ fontSize: 11 }}>{formatNgn(Number(r.purchaseVolume30dNgn || 0))} purchases</div></td>
-                  <td><button type="button" className="btn ghost adm-btn-sm" onClick={() => go("users", { userId: r.userId })}><Eye size={13} /> View</button></td>
+                  <td><button type="button" className="usr-filterbtn" onClick={() => go("users", { userId: r.userId })}><Eye size={13} /> View</button></td>
                 </tr>
               ))}
               {(data.resellers || []).length === 0 && <EmptyRow colSpan={7}>No API resellers yet.</EmptyRow>}

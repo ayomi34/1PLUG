@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Mail, RefreshCw, Send } from "lucide-react";
-import { api, fmtDate, Pill, LoadingBlock, EmptyRow, type SectionProps } from "@/components/admin/shared";
+import { Mail, RefreshCw, Send, CircleCheck, AlertTriangle, FileText } from "lucide-react";
+import { api, fmtDate, LoadingBlock, EmptyRow, type SectionProps } from "@/components/admin/shared";
 import { formatNgn } from "@/lib/site";
 import { Spinner } from "@/components/Loading";
 
@@ -56,7 +56,7 @@ function ComposerCard({ notify, fail }: { notify: SectionProps["notify"]; fail: 
           <textarea className="input" rows={6} placeholder={"Hello,\n\nWrite your message here."} value={message} onChange={(e) => setMessage(e.target.value)} />
         </label>
         <div>
-          <button type="button" className="btn adm-btn-sm" disabled={busy || !to.trim() || !subject.trim() || !message.trim()} onClick={send}>
+          <button type="button" className="usr-addbtn" disabled={busy || !to.trim() || !subject.trim() || !message.trim()} onClick={send}>
             {busy ? <Spinner size={14} /> : <Send size={14} />} Send email
           </button>
         </div>
@@ -231,19 +231,63 @@ export function EmailSection({ notify, fail }: SectionProps) {
   if (loading) return <div className="adm-card"><LoadingBlock label="Loading email…" /></div>;
 
   const smtpOk = !!status?.ok;
-  const smtpPill = !status?.configured
-    ? <Pill tone="warn">Not configured</Pill>
-    : smtpOk
-      ? <Pill tone="ok">Connected</Pill>
-      : <Pill tone="bad">Connection failed</Pill>;
+  const smtpCls = !status?.configured ? "warn" : smtpOk ? "ok" : "bad";
+  const smtpText = !status?.configured ? "Not configured" : smtpOk ? "Connected" : "Connection failed";
+
+  const sentCount = logs.filter((l) => l.status === "sent").length;
+  const emStats = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <Mail size={19} />, wm: <Mail size={58} />, wmColor: "#067647",
+      value: smtpText, label: "SMTP Status", note: status?.from || status?.host || "Brevo SMTP",
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <FileText size={19} />, wm: <FileText size={58} />, wmColor: "#3538cd",
+      value: String(logs.length), label: "Receipts Logged", note: "recent deposit receipts",
+    },
+    {
+      bg: "#e3f6f0", icoBg: "#067647", ico: <CircleCheck size={19} />, wm: <CircleCheck size={58} />, wmColor: "#067647",
+      value: String(sentCount), label: "Sent Successfully", note: `of ${logs.length} logged`,
+    },
+    {
+      bg: "#fdecea", icoBg: "#f04438", ico: <AlertTriangle size={19} />, wm: <AlertTriangle size={58} />, wmColor: "#b42318",
+      value: String(failedCount), label: "Failed Receipts", note: failedCount > 0 ? "resend them below" : "none failing",
+    },
+  ];
 
   return (
     <>
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><Mail size={19} /></span>
+          <div>
+            <h2 className="txp-title">Email</h2>
+            <p className="txp-sub">Brevo SMTP delivery, test sends, custom emails and deposit-receipt logs.</p>
+          </div>
+        </div>
+        <div className="tx-headactions">
+          <button type="button" className="usr-filterbtn" onClick={load}><RefreshCw size={14} /> Refresh</button>
+        </div>
+      </div>
+
+      <div className="tx-statgrid">
+        {emStats.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              <div className="tx-trendnote">{c.note}</div>
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
+      </div>
+
       <div className="adm-card">
-        <h2><Mail size={16} style={{ verticalAlign: -2 }} /> Brevo SMTP</h2>
+        <h2 className="pg-cardtitle"><Mail size={16} /> Brevo SMTP</h2>
         <dl className="adm-kv">
           <dt>Status</dt>
-          <dd>{smtpPill}</dd>
+          <dd><span className={`txp-status ${smtpCls}`}><span className="dot" />{smtpText}</span></dd>
           <dt>From</dt>
           <dd>{status?.from || "—"}</dd>
           <dt>Server</dt>
@@ -275,8 +319,10 @@ export function EmailSection({ notify, fail }: SectionProps) {
 
       <ComposerCard notify={notify} fail={fail} />
 
-      <div className="adm-card">
-        <h2>Deposit receipts</h2>
+      <div className="adm-panel tx-tablepanel">
+        <div className="prov-listhead">
+          <div className="prov-listtitle"><FileText size={18} style={{ color: "#067647" }} /> Deposit receipts</div>
+        </div>
         <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
           {failedCount > 0 ? <b style={{ color: "#b42318" }}>{failedCount} of the last {logs.length} failed — resend them below.</b> : "No failures in the recent log."}
         </p>
@@ -296,7 +342,7 @@ export function EmailSection({ notify, fail }: SectionProps) {
                   </td>
                   <td>{formatNgn(Number(l.amount || 0))}<div className="muted" style={{ fontSize: 11 }}>{l.source}</div></td>
                   <td style={{ fontFamily: "monospace", fontSize: 11 }}>{l.reference}</td>
-                  <td>{l.status === "sent" ? <Pill tone="ok">Sent</Pill> : <Pill tone="bad">Failed</Pill>}</td>
+                  <td><span className={`txp-status ${l.status === "sent" ? "ok" : "bad"}`}><span className="dot" />{l.status === "sent" ? "Sent" : "Failed"}</span></td>
                   <td>
                     <button
                       type="button"
