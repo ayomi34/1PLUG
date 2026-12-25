@@ -100,7 +100,11 @@ export async function POST(req: Request) {
       const override = variation_code ? EXAM_SELL_PRICE_OVERRIDES[variation_code] : undefined;
       chargedAmount = override ? Math.max(override, marked) : marked;
       resolvedPlanName = fb.name;
-    } else if (!chargedAmount) {
+    } else if (category === "exam" || !chargedAmount) {
+      // Exam PINs have fixed catalogue prices: an unmatched variation
+      // code must NEVER fall through with the client-supplied amount
+      // (that would debit e.g. ₦50 for a ₦5,000 WAEC PIN). Cable is
+      // additionally guarded pre-debit by mzMatchCablePlan below.
       return NextResponse.json({ error: "Unknown plan — please refresh plans and try again" }, { status: 400 });
     }
   }

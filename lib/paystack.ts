@@ -61,7 +61,7 @@ export async function paystackVerify(reference: string): Promise<{
   const data = await res.json().catch(() => ({}));
   const d = data?.data || {};
   return {
-    success: !!data?.status && d.status === "success",
+    success: !!data?.status && d.status === "success" && d.currency === "NGN",
     amountNaira: Number(d.amount || 0) / 100,
     email: d.customer?.email,
     metadata: d.metadata || {},

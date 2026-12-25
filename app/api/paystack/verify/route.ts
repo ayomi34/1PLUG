@@ -23,13 +23,30 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Paystack is not configured on the server (PAYSTACK_SECRET_KEY)" }, { status: 503 });
   }
 
+  // Session-bound: only the account that paid may trigger the credit.
+  // (The signed webhook credits independently, so a logged-out browser
+  // return can never strand a paid customer.)
+  const sessionUser = await getUserFromRequest(req).catch(() => null);
+  if (!sessionUser) return NextResponse.json({ error: "You must be logged in to confirm this payment" }, { status: 401 });
+
   try {
     const v = await paystackVerify(reference);
     if (!v.success) return NextResponse.json({ success: false, error: "Payment not successful" }, { status: 422 });
+    if (!(v.amountNaira > 0)) return NextResponse.json({ success: false, error: "Payment amount invalid" }, { status: 422 });
+    // Only our own wallet-funding charges may credit a wallet, and only
+    // the account named in the signed metadata (set server-side at
+    // initialize from the payer's session) — never a caller-supplied id.
+    const channel = v.metadata?.channel ? String(v.metadata.channel) : "";
+    if (channel && channel !== "wallet_funding") {
+      return NextResponse.json({ success: false, error: "Payment is not a wallet funding" }, { status: 422 });
+    }
+    const metaUserId = String(v.metadata?.user_id || "");
+    if (metaUserId && metaUserId !== sessionUser.id) {
+      return NextResponse.json({ success: false, error: "This payment belongs to a different account" }, { status: 403 });
+    }
     // Fall back to the logged-in session if the transaction metadata has
     // no user_id (e.g. created before initialize enforced login).
-    const sessionUser = await getUserFromRequest(req).catch(() => null);
-    const userId = String(v.metadata?.user_id || sessionUser?.id || "");
+    const userId = metaUserId || sessionUser.id;
     const credited = userId
       ? await creditWallet(userId, v.amountNaira, reference, "Paystack wallet funding", {
           notifyDeposit: true,

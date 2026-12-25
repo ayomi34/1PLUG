@@ -117,10 +117,13 @@ async function passesTwoFactor(req: Request, user: User): Promise<boolean> {
   const email = (user.email || "").toLowerCase();
   if (twoFactorBypassEmails().includes(email)) return true;
   const admin = supabaseAdmin();
-  if (!admin) return true;
+  // Fail CLOSED: if the MFA state cannot be checked, an enrolled admin
+  // must not silently pass with a password-only (aal1) token. Break-glass:
+  // TWO_FACTOR_BYPASS_EMAILS env (owner-controlled, server-side only).
+  if (!admin) { console.error("[admin] 2FA check unavailable (no admin client) — denying"); return false; }
   try {
     const { data, error } = await admin.auth.admin.mfa.listFactors({ userId: user.id });
-    if (error) return true; // API unavailable — don't brick the panel
+    if (error) { console.error("[admin] 2FA factor lookup failed — denying:", error.message); return false; }
     const factors = data?.factors ?? [];
     if (!factors.length) return true;
     const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -128,8 +131,9 @@ async function passesTwoFactor(req: Request, user: User): Promise<boolean> {
     if (parts.length !== 3) return false;
     const payload = JSON.parse(Buffer.from(parts[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
     return payload?.aal === "aal2";
-  } catch {
-    return true;
+  } catch (e) {
+    console.error("[admin] 2FA check threw — denying:", e);
+    return false;
   }
 }
 

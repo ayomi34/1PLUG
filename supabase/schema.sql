@@ -113,6 +113,10 @@ as $$
 declare
   v_balance numeric;
 begin
+  if p_amount is null or p_amount <= 0 then
+    return jsonb_build_object('ok', false, 'error', 'invalid_amount');
+  end if;
+
   if exists (select 1 from public.wallet_transactions where reference = p_reference) then
     return jsonb_build_object('ok', true, 'already_credited', true);
   end if;
@@ -148,6 +152,10 @@ as $$
 declare
   v_balance numeric;
 begin
+  if p_amount is null or p_amount <= 0 then
+    return jsonb_build_object('ok', false, 'error', 'invalid_amount');
+  end if;
+
   if exists (select 1 from public.wallet_transactions where reference = p_reference) then
     return jsonb_build_object('ok', true, 'duplicate', true);
   end if;
@@ -190,7 +198,7 @@ language plpgsql security definer set search_path = public
 as $$
 begin
   update public.wallet_transactions
-     set status            = case when status = 'failed' then status else p_status end,
+     set status            = case when status in ('failed', 'completed') then status else p_status end,
          description       = coalesce(p_description, description),
          token             = coalesce(p_token, token),
          provider_status   = coalesce(p_provider_status, provider_status),
@@ -221,6 +229,12 @@ begin
     return jsonb_build_object('ok', true, 'already_refunded', true);
   end if;
 
+  -- Completed purchases are never refunded here (delivered goods); admin
+  -- refunds of completed rows use the separate audited credit flow.
+  if v_status = 'completed' then
+    return jsonb_build_object('ok', true, 'already_completed', true);
+  end if;
+
   update public.wallet_transactions
      set status            = 'failed',
          description       = coalesce(p_description, description),
@@ -236,11 +250,16 @@ begin
 end;
 $$;
 
--- Service-role only (the Next.js API routes). Never grant these to anon/authenticated.
-revoke all on function public.vtu_credit_wallet(uuid, numeric, text, text) from public;
-revoke all on function public.vtu_debit_wallet(uuid, numeric, text, text, text, text, text, text, jsonb) from public;
-revoke all on function public.vtu_complete_transaction(text, text, text, text, text, jsonb) from public;
-revoke all on function public.vtu_fail_and_refund(text, text, text, jsonb) from public;
+-- Service-role ONLY (the Next.js API routes). Supabase default privileges
+-- auto-grant EXECUTE to anon/authenticated on new public functions, so
+-- revoking PUBLIC alone is not enough — revoke all three roles explicitly
+-- (migration 20261224000006 also locks vtu_payme_transfer,
+-- vtu_admin_adjust_wallet, rate_limit_hit and the trigger functions, and
+-- removes the default-privilege auto-grant).
+revoke all on function public.vtu_credit_wallet(uuid, numeric, text, text) from public, anon, authenticated;
+revoke all on function public.vtu_debit_wallet(uuid, numeric, text, text, text, text, text, text, jsonb) from public, anon, authenticated;
+revoke all on function public.vtu_complete_transaction(text, text, text, text, text, jsonb) from public, anon, authenticated;
+revoke all on function public.vtu_fail_and_refund(text, text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.vtu_credit_wallet(uuid, numeric, text, text) to service_role;
 grant execute on function public.vtu_debit_wallet(uuid, numeric, text, text, text, text, text, text, jsonb) to service_role;
 grant execute on function public.vtu_complete_transaction(text, text, text, text, text, jsonb) to service_role;

@@ -37,7 +37,10 @@ export async function POST(req: Request) {
   // Never create a payment without a known wallet owner: an orphan payment
   // (user_id null) cannot be credited automatically afterwards.
   if (!user) return NextResponse.json({ error: "You must be logged in to fund your wallet — please log in again and retry" }, { status: 401 });
-  const email = String(body.email || user.email || "customer@example.com");
+  // The payee email on the Paystack charge is always the logged-in
+  // account's own email — a body-supplied address could spoof receipts
+  // or misdirect payment notifications.
+  const email = String(user.email || "customer@example.com");
   const reference = newFundingReference();
 
   // Callback must return the browser to the SAME host it is using right now

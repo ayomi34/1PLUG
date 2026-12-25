@@ -32,6 +32,9 @@ export async function POST(req: Request) {
     if (d.currency && String(d.currency).toUpperCase() !== "NGN") {
       return NextResponse.json({ received: true, ignored: "non-NGN" });
     }
+    if (d.metadata?.channel && String(d.metadata.channel) !== "wallet_funding") {
+      return NextResponse.json({ received: true, ignored: "non-wallet-funding" });
+    }
     const userId = String(d.metadata?.user_id || "");
     const reference = String(d.reference || "");
     const amountNaira = Number(d.amount || 0) / 100;
