@@ -12,7 +12,7 @@ import {
   MoreHorizontal, Check, ArrowLeftRight, CalendarRange, ChevronDown, Wallet,
   ChartColumn, Zap, Clock, TrendingUp, TrendingDown, CircleCheck, Pause,
   ShoppingCart, Settings2, Pencil, EllipsisVertical, LayoutGrid, Layers, ListFilter,
-  CreditCard, Server, Tag, Megaphone, SlidersHorizontal, FileText, AlertTriangle, Gauge, Play, Signal, Tv, GraduationCap, IdCard,
+  CreditCard, Server, Tag, Megaphone, SlidersHorizontal, FileText, AlertTriangle, Gauge, Play, Signal, Tv, GraduationCap, IdCard, Bell,
 } from "lucide-react";
 import { api, authHeaders, fmtDate, Pill, statusPill, LoadingBlock, EmptyRow, type SectionProps } from "@/components/admin/shared";
 import { supabaseBrowser } from "@/lib/supabase";
@@ -2018,6 +2018,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
         ))}
       </div>
 
+      <div className="pg2-setgrid">
       <div className="pg2-card">
         <div className="pg2-chead"><span className="pg2-ico"><Globe size={15} /></span><h3>General</h3></div>
         <div className="adm-field">
@@ -2058,7 +2059,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
             <input className="input" value={platform.maintenanceMessage} onChange={(e) => setP((d) => { d.maintenanceMessage = e.target.value; })} />
           </div>
         )}
-        <div className="adm-actions" style={{ marginTop: 12 }}>
+        <div className="pg2-cardfoot">
           <button className="cfg-btn" onClick={() => saveCard("general")} disabled={busyCard !== null}>
             {busyCard === "general" ? "Saving…" : "Save general"}
           </button>
@@ -2073,26 +2074,30 @@ export function SettingsSection({ notify, fail }: SectionProps) {
           {numField("Min purchase (₦)", () => platform.minPurchaseNgn, (v) => setP((d) => { d.minPurchaseNgn = v; }), "Hard minimum ₦50")}
           {numField("Max purchase (₦)", () => platform.maxPurchaseNgn, (v) => setP((d) => { d.maxPurchaseNgn = v; }), "0 = server env default")}
         </div>
-        <div className="adm-actions">
+        <div className="pg2-cardfoot">
           <button className="cfg-btn" onClick={() => saveCard("limits")} disabled={busyCard !== null}>
             {busyCard === "limits" ? "Saving…" : "Save limits"}
           </button>
         </div>
       </div>
 
+      </div>
+      <div className="pg2-setgrid">
       <div className="pg2-card">
-        <div className="pg2-chead"><span className="pg2-ico"><Zap size={15} /></span><h3>Automation</h3></div>
+        <div className="pg2-chead"><span className="pg2-ico"><Zap size={15} /></span><h3>Automation &amp; notifications</h3></div>
         <div className="pg2-svcrow">
+          <span className="pg2-ico"><RefreshCw size={15} /></span>
           <div className="grow"><span className="pg2-rowlabel">Auto-recheck pending transactions</span></div>
           <Toggle small checked={platform.autoRecheck} onChange={(v) => setP((d) => { d.autoRecheck = v; })} />
         </div>
         {notifRows.map(([k, label]) => (
           <div className="pg2-svcrow" key={k}>
+            <span className="pg2-ico"><Bell size={15} /></span>
             <div className="grow"><span className="pg2-rowlabel">{label} alerts</span></div>
             <Toggle small checked={platform.notifications?.[k] !== false} onChange={(v) => setP((d) => { d.notifications[k] = v; })} />
           </div>
         ))}
-        <div className="adm-actions" style={{ marginTop: 12 }}>
+        <div className="pg2-cardfoot">
           <button className="cfg-btn" onClick={() => saveCard("automation")} disabled={busyCard !== null}>
             {busyCard === "automation" ? "Saving…" : "Save automation"}
           </button>
@@ -2103,7 +2108,7 @@ export function SettingsSection({ notify, fail }: SectionProps) {
         <div className="pg2-chead"><span className="pg2-ico"><Server size={15} /></span><h3>API configuration</h3></div>
         {apiRows.map(([name, ok]) => (
           <div className="pg2-kvrow" key={name}>
-            <span>{name}</span>
+            <span className="pg2-apirow"><span className={`pg2-sdot ${ok === undefined ? "mut" : ok ? "ok" : "bad"}`} />{name}</span>
             <span className={`txp-status ${ok === undefined ? "mut" : ok ? "ok" : "bad"}`}><span className="dot" />{ok === undefined ? "…" : ok ? "Configured" : "Not configured"}</span>
           </div>
         ))}
@@ -2115,9 +2120,11 @@ export function SettingsSection({ notify, fail }: SectionProps) {
         )}
       </div>
 
+      </div>
+
       <div className="pg2-card">
         <div className="pg2-chead"><span className="pg2-ico"><Download size={15} /></span><h3>Backup &amp; recovery</h3></div>
-        <div className="adm-actions">
+        <div className="pg2-cardfoot">
           <button className="cfg-btn-ghost" onClick={exportTx}><Download size={14} /> Transactions CSV</button>
           <button className="cfg-btn-ghost" onClick={exportAudit}><Download size={14} /> Audit log CSV</button>
         </div>

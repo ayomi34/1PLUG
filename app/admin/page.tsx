@@ -9,7 +9,7 @@ import {
   Crown, CalendarRange, ArrowDownUp, TrendingDown, CircleCheck,
   PieChart, UserPlus, FileBarChart2, Check, Bell, Headphones, ScrollText,
   ArrowRight, ArrowUpRight, ChevronDown, TrendingUp, Activity, Layers,
-  Eye, Pencil, EllipsisVertical, Download, Plus, UserCheck, BadgeCheck, ListFilter,
+  Eye, Pencil, EllipsisVertical, Download, Plus, UserCheck, BadgeCheck, ListFilter, Trash2,
   Settings2, Play, Star, FileText, ChartColumn, Pause, Clock, Inbox, Copy, Info,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase";
@@ -774,6 +774,23 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
     }
   }
 
+  async function deleteUserFor(u: any) {
+    setMenuId(null);
+    if (!window.confirm(`Delete ${u.email}? The account, wallet and profile will be permanently removed. This cannot be undone.`))
+      return;
+    setBusy(true);
+    try {
+      await api(`/api/admin/users/${u.id}`, { method: "DELETE" });
+      notify(`User deleted — ${u.email}`);
+      if (selectedId === u.id) { setSelectedId(null); setDetail(null); }
+      await load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function exportUsers() {
     setExporting(true);
     try {
@@ -1029,6 +1046,9 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
                               <button onClick={() => sendEmailFor(u.id, "resend_confirmation")}>
                                 <Mail size={14} /> Resend confirmation
                               </button>
+                              <button onClick={() => deleteUserFor(u)} style={{ color: "#b42318" }}>
+                                <Trash2 size={14} /> Delete user
+                              </button>
                             </div>
                           )}
                         </div>
@@ -1125,6 +1145,9 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
                     <Ban size={14} /> Ban user
                   </button>
                 )}
+                <button type="button" className="btn ghost adm-btn-sm" style={{ color: "#b42318", borderColor: "#f5c6c0" }} disabled={busy} onClick={() => deleteUserFor({ id: selectedId, email: detail.auth?.email || detail.profile?.email || "this user" })}>
+                  <Trash2 size={14} /> Delete user
+                </button>
               </div>
 
               <h3>Recent transactions</h3>

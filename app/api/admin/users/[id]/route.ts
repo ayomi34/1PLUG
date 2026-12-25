@@ -2,7 +2,7 @@
 // POST /api/admin/users/[id] — actions: {action:"adjust",amount,note}
 //                               {action:"ban"} | {action:"unban"}
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/admin";
+import { requireAdmin, resolveAdmin } from "@/lib/admin";
 import { writeAudit } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase";
 
@@ -176,4 +176,54 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
 
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+}
+
+export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!["super_admin", "admin"].includes(auth.role)) {
+    return NextResponse.json({ error: "Insufficient permissions to delete users" }, { status: 403 });
+  }
+  const admin = supabaseAdmin();
+  if (!admin) return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
+  const { id } = await ctx.params;
+  if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid user id" }, { status: 400 });
+  if (id === auth.user.id) {
+    return NextResponse.json({ error: "You can't delete your own admin account" }, { status: 400 });
+  }
+
+  const { data: prof } = await admin.from("profiles").select("id,email").eq("id", id).maybeSingle();
+  if (!prof) return NextResponse.json({ error: "User not found" }, { status: 404 });
+  const targetEmail = String((prof as any).email || "").toLowerCase();
+
+  // Never delete another admin's account from the users page.
+  if (targetEmail && (await resolveAdmin(targetEmail))) {
+    return NextResponse.json({ error: "Admin accounts can't be deleted from here" }, { status: 400 });
+  }
+
+  const [{ count: txCount }, { data: wallet }] = await Promise.all([
+    admin.from("wallet_transactions").select("id", { count: "exact", head: true }).eq("user_id", id),
+    admin.from("wallets").select("balance").eq("user_id", id).maybeSingle(),
+  ]);
+  if ((txCount || 0) > 0) {
+    return NextResponse.json({ error: "This user has transaction history and can't be deleted" }, { status: 422 });
+  }
+  const balance = Number((wallet as any)?.balance || 0);
+  if (balance !== 0) {
+    return NextResponse.json({ error: `Wallet balance is ₦${balance.toLocaleString()} — adjust it to zero first` }, { status: 422 });
+  }
+
+  // Detach referrals so deleting this account doesn't affect referred users.
+  await admin.from("profiles").update({ referred_by: null }).eq("referred_by", id);
+  // Explicit child cleanup (best-effort; auth cascades handle the rest).
+  for (const t of ["api_keys", "kyc_verifications", "palmpay_virtual_accounts", "payout_accounts", "transaction_pins", "support_tickets"]) {
+    await admin.from(t).delete().eq("user_id", id);
+  }
+  await admin.from("wallets").delete().eq("user_id", id);
+  await admin.from("profiles").delete().eq("id", id);
+
+  const { error } = await admin.auth.admin.deleteUser(id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  await writeAudit(auth.email, auth.role, "user.delete", id, { email: targetEmail });
+  return NextResponse.json({ ok: true });
 }

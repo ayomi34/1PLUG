@@ -1637,3 +1637,12 @@ img, svg, video { max-width: 100%; }
 .pg2-gwhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
 .pg2-gwhead .adm-switch{margin-left:auto}
 .pg2-note{font-size:12px;color:#667085;margin:0 0 10px;line-height:1.5}
+.pg2-setgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;margin-bottom:14px}
+.pg2-setgrid .pg2-card{margin-bottom:0}
+@media (max-width:900px){.pg2-setgrid{grid-template-columns:1fr}}
+.pg2-cardfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}
+.pg2-ico{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:#e6f6ee;color:#067647;flex:none}
+.pg2-apirow{display:inline-flex;align-items:center;gap:8px;font-weight:500;color:#344054}
+.pg2-sdot{width:8px;height:8px;border-radius:50%;background:#98a2b3;flex:none}
+.pg2-sdot.ok{background:#12b76a}
+.pg2-sdot.bad{background:#f04438}
