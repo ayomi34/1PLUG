@@ -26,6 +26,12 @@ export async function GET(req: Request) {
   const kind = url.searchParams.get("kind") || "";
   const category = url.searchParams.get("category") || "";
   const q = (url.searchParams.get("q") || "").trim();
+  const daysParam = Number(url.searchParams.get("days") || 0);
+  const rangeDays = [0, 1, 7, 30].includes(daysParam) ? daysParam : 0;
+  const gateway = url.searchParams.get("gateway") || "";
+  const startDate = new Date();
+  startDate.setHours(0, 0, 0, 0);
+  if (rangeDays > 0) startDate.setDate(startDate.getDate() - (rangeDays - 1));
 
   let query = admin
     .from("wallet_transactions")
@@ -35,6 +41,12 @@ export async function GET(req: Request) {
   if (status) query = query.eq("status", status);
   if (kind) query = query.eq("kind", kind);
   if (category) query = query.eq("category", category);
+  if (rangeDays > 0) query = query.gte("created_at", startDate.toISOString());
+  if (gateway === "paystack") query = query.eq("kind", "deposit").ilike("description", "%paystack%");
+  else if (gateway === "palmpay") query = query.eq("kind", "deposit").ilike("description", "%palmpay%");
+  else if (gateway === "smeplug") query = query.eq("kind", "purchase").in("category", ["airtime", "data"]);
+  else if (gateway === "mz") query = query.eq("kind", "purchase").in("category", ["cable", "electricity", "exam", "nin-slip"]);
+  else if (gateway === "wallet") query = query.in("kind", ["payme_in", "payme_out", "refund"]);
   if (q) {
     const { data: profs } = await admin.from("profiles").select("id").ilike("email", `%${q}%`).limit(50);
     const ids = (profs || []).map((p) => p.id);

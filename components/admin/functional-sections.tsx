@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   X, Download, Search, RefreshCw, Eye, RotateCcw, ShieldCheck, KeyRound,
   Smartphone, LogOut, Plus, Trash2, ChevronLeft, ChevronRight, Globe, Ban,
-  MoreHorizontal, Check,
+  MoreHorizontal, Check, ArrowLeftRight, CalendarRange, ChevronDown, Wallet,
+  ChartColumn, Zap, Clock, TrendingUp, TrendingDown, CircleCheck,
 } from "lucide-react";
 import { api, authHeaders, fmtDate, Pill, statusPill, LoadingBlock, EmptyRow, type SectionProps } from "@/components/admin/shared";
 import { supabaseBrowser } from "@/lib/supabase";
@@ -82,42 +83,79 @@ export function TransactionsSection({ notify, fail }: SectionProps) {
   const [rows, setRows] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
+  const [perPage, setPerPage] = useState(10);
   const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");
+  const [gateway, setGateway] = useState("");
+  const [rangeDays, setRangeDays] = useState(7);
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [stats, setStats] = useState<any>(null);
+  const [deltas, setDeltas] = useState<any>(null);
   const [q, setQ] = useState("");
   const [qApplied, setQApplied] = useState("");
   const [loading, setLoading] = useState(true);
-  const [menuRef, setMenuRef] = useState<string | null>(null);
   const [detail, setDetail] = useState<any>(null);
   const [confirm, setConfirm] = useState<{ action: string; tx: any } | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [rechecking, setRechecking] = useState(false);
 
+  const rangeLabel = rangeDays === 0 ? "All Time" : rangeDays === 1 ? "Today" : rangeDays === 7 ? "Last 7 Days" : "Last 30 Days";
+  const rangeOptions = [
+    { d: 0, label: "All Time" },
+    { d: 1, label: "Today" },
+    { d: 7, label: "Last 7 Days" },
+    { d: 30, label: "Last 30 Days" },
+  ];
+
+  const buildParams = useCallback((forExport = false) => {
+    const params = new URLSearchParams();
+    if (status) params.set("status", status);
+    if (category) params.set("category", category);
+    if (gateway) params.set("gateway", gateway);
+    if (qApplied) params.set("q", qApplied);
+    if (rangeDays > 0) params.set("days", String(rangeDays));
+    if (!forExport) {
+      params.set("page", String(page));
+      params.set("perPage", String(perPage));
+    }
+    return params;
+  }, [status, category, gateway, qApplied, rangeDays, page, perPage]);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (status) params.set("status", status);
-      if (category) params.set("category", category);
-      if (qApplied) params.set("q", qApplied);
-      params.set("page", String(page));
-      const d = await api(`/api/admin/transactions?${params}`);
+      const d = await api(`/api/admin/transactions?${buildParams()}`);
       setRows(d.transactions || []);
       setTotal(d.total || 0);
-      setPerPage(d.perPage || 25);
+      setPerPage(d.perPage || 10);
+      setStats(d.stats || null);
+      setDeltas(d.deltas || null);
     } catch (e) {
       fail(e);
     } finally {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, category, qApplied, page]);
+  }, [buildParams]);
 
   useEffect(() => { load(); }, [load]);
 
   const pages = Math.max(1, Math.ceil(total / perPage));
+  const showFrom = total === 0 ? 0 : (page - 1) * perPage + 1;
+  const showTo = Math.min(total, page * perPage);
+  const pageWindow = (): (number | "…")[] => {
+    if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+    const nums = [1, page - 1, page, page + 1, pages]
+      .filter((n, i, a) => n >= 1 && n <= pages && a.indexOf(n) === i)
+      .sort((a, b) => a - b);
+    const out: (number | "…")[] = [];
+    nums.forEach((n, i) => {
+      if (i > 0 && n - nums[i - 1] > 1) out.push("…");
+      out.push(n);
+    });
+    return out;
+  };
 
   async function openDetail(reference: string) {
     try {
@@ -150,7 +188,6 @@ export function TransactionsSection({ notify, fail }: SectionProps) {
   }
 
   async function verify(tx: any) {
-    setMenuRef(null);
     try {
       const r = await api(`/api/admin/transactions/${encodeURIComponent(tx.reference)}`, {
         method: "POST",
@@ -181,11 +218,7 @@ export function TransactionsSection({ notify, fail }: SectionProps) {
   async function exportCsv() {
     setExporting(true);
     try {
-      const params = new URLSearchParams();
-      if (status) params.set("status", status);
-      if (category) params.set("category", category);
-      if (qApplied) params.set("q", qApplied);
-      await downloadAuthed(`/api/admin/transactions/export?${params}`, "1plug-transactions.csv");
+      await downloadAuthed(`/api/admin/transactions/export?${buildParams(true)}`, "1plug-transactions.csv");
       notify("Export downloaded");
     } catch (e) {
       fail(e);
@@ -197,95 +230,228 @@ export function TransactionsSection({ notify, fail }: SectionProps) {
   const canRetry = (tx: any) => tx.kind === "purchase" && tx.status === "failed";
   const canRefund = (tx: any) => tx.kind === "purchase" && (tx.status === "pending" || tx.status === "completed");
 
-  function menuItems(tx: any) {
+  const fmtDateTimeSec = (iso: string) => {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "—";
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  };
+
+  const prettyService = (tx: any) => {
+    let base = "";
+    if (tx.kind === "deposit") base = "Wallet Funding";
+    else if (tx.kind === "purchase") base = SERVICE_LABELS[tx.category] || tx.category || "Purchase";
+    else if (tx.kind === "refund") base = "Refund";
+    else if (tx.kind === "payme_out" || tx.kind === "payme_in") base = "Transfer";
+    else base = SERVICE_LABELS[tx.category] || tx.category || tx.kind || "—";
+    const hay = `${tx.service_id || ""} ${tx.description || ""}`.toLowerCase();
+    const keys = ["mtn", "airtel", "9mobile", "glo", "dstv", "gotv", "startimes", "ikedc", "ekedc", "ibedc", "kaedco", "kedco", "eedc", "jedc", "phed", "aedc", "bedc", "aba", "waec", "neco", "jamb", "nabteb"];
+    const found = keys.find((k) => hay.includes(k));
+    const pretty: Record<string, string> = {
+      mtn: "MTN", airtel: "Airtel", glo: "Glo", "9mobile": "9mobile",
+      dstv: "DSTV", gotv: "GOtv", startimes: "StarTimes",
+      waec: "WAEC", neco: "NECO", jamb: "JAMB", nabteb: "NABTEB",
+    };
+    const det = found ? pretty[found] || found.toUpperCase() : "";
+    return det && det !== base ? `${base} (${det})` : base;
+  };
+
+  const gatewayLabel = (tx: any) => {
+    const desc = String(tx.description || "");
+    if (tx.kind === "deposit") return /palmpay/i.test(desc) ? "PalmPay" : "Paystack";
+    if (tx.kind === "purchase") {
+      if (tx.category === "airtime" || tx.category === "data") return "SMEPlug";
+      if (["cable", "electricity", "exam", "nin-slip"].includes(tx.category)) return "MZ Telecoms";
+      return "1PLUG";
+    }
+    return "1PLUG Wallet";
+  };
+
+  const statusDot = (s: string) => {
+    if (s === "completed") return <span className="txp-status ok"><span className="dot" />Successful</span>;
+    if (s === "failed") return <span className="txp-status bad"><span className="dot" />Failed</span>;
+    if (s === "pending") return <span className="txp-status warn"><span className="dot" />Pending</span>;
+    return <span className="txp-status mut"><span className="dot" />{s}</span>;
+  };
+
+  const trend = (pct: number | null | undefined, invert = false) => {
+    if (pct == null) return <span className="tx-trendnote">vs previous period</span>;
+    const good = invert ? pct < 0 : pct > 0;
+    const bad = invert ? pct > 0 : pct < 0;
+    const cls = good ? " up" : bad ? " down" : "";
     return (
-      <>
-        <button onClick={() => { setMenuRef(null); openDetail(tx.reference); }}><Eye size={14} /> Details</button>
-        {tx.kind === "purchase" && (
-          <button onClick={() => verify(tx)}><RefreshCw size={14} /> Verify status</button>
-        )}
-        {canRetry(tx) && (
-          <button onClick={() => { setMenuRef(null); setConfirm({ action: "retry", tx }); }}><RotateCcw size={14} /> Retry</button>
-        )}
-        {canRefund(tx) && (
-          <button className="danger" onClick={() => { setMenuRef(null); setConfirm({ action: "refund", tx }); }}><Ban size={14} /> Refund</button>
-        )}
-      </>
+      <span className={"tx-trend" + cls}>
+        {pct > 0 ? <TrendingUp size={12} /> : pct < 0 ? <TrendingDown size={12} /> : null}
+        {pct > 0 ? "+" : ""}{pct}%
+      </span>
     );
-  }
+  };
 
   const detailTx = detail?.transaction;
   const kv = (k: string, v: React.ReactNode) => (
     <div className="adm-kvrow" key={k}><span>{k}</span><b>{v}</b></div>
   );
 
+  const statCards = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: "₦", wm: <Wallet size={58} />, wmColor: "#067647",
+      value: stats ? formatNgn(Number(stats.totalAmountNgn || 0)) : "—",
+      label: "Total Amount", trendNode: trend(deltas?.amountPct),
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <ArrowLeftRight size={19} />, wm: <ChartColumn size={58} />, wmColor: "#3538cd",
+      value: stats ? Number(stats.txCount || 0).toLocaleString() : "—",
+      label: "Total Transactions", trendNode: trend(deltas?.txPct),
+    },
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <CircleCheck size={19} />, wm: <ShieldCheck size={58} />, wmColor: "#b54708",
+      value: stats?.successRate == null ? "—" : stats.successRate + "%",
+      label: "Success Rate", trendNode: trend(deltas?.successPct),
+    },
+    {
+      bg: "#e3f6f0", icoBg: "#067647", ico: <Clock size={19} />, wm: <Zap size={58} />, wmColor: "#067647",
+      value: stats ? Number(stats.pendingCount || 0).toLocaleString() : "—",
+      label: "Pending", trendNode: trend(deltas?.pendingPct, true),
+    },
+  ];
+
   return (
-    <div className="adm-card">
-      <div className="adm-toolbar">
-        <select className="input adm-sel" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-          <option value="">All statuses</option>
-          <option value="completed">Completed</option>
-          <option value="pending">Pending</option>
-          <option value="failed">Failed</option>
-        </select>
-        <select className="input adm-sel" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
-          <option value="">All services</option>
-          {Object.entries(SERVICE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
+    <div>
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><ArrowLeftRight size={19} /></span>
+          <div>
+            <h2 className="txp-title">Transactions</h2>
+            <p className="txp-sub">Monitor and manage all transactions on your platform.</p>
+          </div>
+        </div>
+        <div className="tx-headactions">
+          <button type="button" className="btn ghost adm-btn-sm" onClick={recheckAll} disabled={rechecking}>
+            <RefreshCw size={14} /> {rechecking ? "Checking…" : "Recheck pending"}
+          </button>
+          <button type="button" className="tx-exportbtn" onClick={exportCsv} disabled={exporting}>
+            <Download size={15} /> {exporting ? "Exporting…" : "Export Report"}
+          </button>
+          <div className="adm-rangewrap">
+            <button type="button" className="adm-rangebtn" onClick={() => setRangeOpen((o) => !o)} aria-haspopup="menu" aria-expanded={rangeOpen}>
+              <CalendarRange size={15} /> {rangeLabel} <ChevronDown size={14} />
+            </button>
+            {rangeOpen && (
+              <div className="adm-rangemenu" role="menu">
+                {rangeOptions.map((o) => (
+                  <button key={o.d} type="button" role="menuitem" className={rangeDays === o.d ? "sel" : ""} onClick={() => { setRangeDays(o.d); setPage(1); setRangeOpen(false); }}>
+                    {o.label} {rangeDays === o.d ? <Check size={14} /> : null}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="tx-statgrid">
+        {statCards.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              {c.trendNode}
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="tx-filters">
+        <div className="tx-selwrap">
+          <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} aria-label="Filter by service">
+            <option value="">All Services</option>
+            {Object.entries(SERVICE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <ChevronDown size={15} />
+        </div>
+        <div className="tx-selwrap">
+          <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Filter by status">
+            <option value="">All Status</option>
+            <option value="completed">Successful</option>
+            <option value="pending">Pending</option>
+            <option value="failed">Failed</option>
+          </select>
+          <ChevronDown size={15} />
+        </div>
+        <div className="tx-selwrap">
+          <select value={gateway} onChange={(e) => { setGateway(e.target.value); setPage(1); }} aria-label="Filter by gateway">
+            <option value="">All Payment Gateways</option>
+            <option value="paystack">Paystack</option>
+            <option value="smeplug">SMEPlug</option>
+            <option value="mz">MZ Telecoms</option>
+            <option value="wallet">Internal Wallet</option>
+          </select>
+          <ChevronDown size={15} />
+        </div>
+        <div className="tx-selwrap">
+          <select value={String(rangeDays)} onChange={(e) => { setRangeDays(Number(e.target.value)); setPage(1); }} aria-label="Filter by date range">
+            {rangeOptions.map((o) => <option key={o.d} value={String(o.d)}>{o.label === "All Time" ? "All Time" : o.label}</option>)}
+          </select>
+          <ChevronDown size={15} />
+        </div>
         <form
-          className="adm-grow adm-searchform"
+          className="tx-searchbox"
           onSubmit={(e) => { e.preventDefault(); setQApplied(q.trim()); setPage(1); }}
         >
-          <input className="input" placeholder="Reference, email, phone…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Search size={15} />
+          <input placeholder="Search by reference, user…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search transactions" />
           <button type="submit" className="btn ghost adm-btn-sm"><Search size={14} /> Search</button>
         </form>
-        <button className="btn ghost adm-btn-sm" onClick={recheckAll} disabled={rechecking}>
-          <RefreshCw size={14} /> {rechecking ? "Checking…" : "Recheck pending"}
-        </button>
-        <button className="btn adm-btn-sm" onClick={exportCsv} disabled={exporting}>
-          <Download size={14} /> {exporting ? "Exporting…" : "Export CSV"}
-        </button>
       </div>
 
-      <div className="adm-tablewrap">
-        <table className="adm-table">
-          <thead>
-            <tr><th>Reference</th><th>Date</th><th>Customer</th><th>Service</th><th>Amount</th><th>Status</th><th></th></tr>
-          </thead>
-          <tbody>
-            {loading && <EmptyRow colSpan={7}>Loading…</EmptyRow>}
-            {!loading && rows.length === 0 && <EmptyRow colSpan={7}>No transactions found</EmptyRow>}
-            {!loading && rows.map((tx) => (
-              <tr key={tx.reference}>
-                <td><span className="mono">{tx.reference}</span></td>
-                <td>{fmtDate(tx.created_at)}</td>
-                <td>{tx.email || "—"}</td>
-                <td>
-                  {SERVICE_LABELS[tx.category] || tx.category || tx.kind}
-                  {tx.service_id ? <div className="adm-cellsub">{tx.service_id}</div> : null}
-                </td>
-                <td>{formatNgn(Number(tx.amount))}</td>
-                <td>{statusPill(tx.status)}</td>
-                <td>
-                  <div className="adm-menu-wrap">
-                    <button className="adm-icon-btn" onClick={() => setMenuRef(menuRef === tx.reference ? null : tx.reference)} aria-label="Transaction actions">
-                      <MoreHorizontal size={17} />
-                    </button>
-                    {menuRef === tx.reference && <div className="adm-menu">{menuItems(tx)}</div>}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="adm-panel tx-tablepanel">
+        <div className="adm-tablewrap">
+          <table className="adm-table">
+            <thead>
+              <tr><th>#</th><th>Date &amp; Time</th><th>Reference</th><th>User</th><th>Service</th><th>Amount</th><th>Status</th><th>Gateway</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              {loading && <EmptyRow colSpan={9}>Loading…</EmptyRow>}
+              {!loading && rows.length === 0 && <EmptyRow colSpan={9}>No transactions found</EmptyRow>}
+              {!loading && rows.map((tx, i) => (
+                <tr key={tx.reference}>
+                  <td>{(page - 1) * perPage + i + 1}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>{fmtDateTimeSec(tx.created_at)}</td>
+                  <td><span className="mono">{tx.reference}</span></td>
+                  <td title={tx.email || ""} style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis" }}>{tx.email || "—"}</td>
+                  <td title={tx.service_id || ""}>{prettyService(tx)}</td>
+                  <td>{formatNgn(Math.abs(Number(tx.amount || 0)))}</td>
+                  <td>{statusDot(tx.status)}</td>
+                  <td>{gatewayLabel(tx)}</td>
+                  <td><button type="button" className="tx-viewbtn" onClick={() => openDetail(tx.reference)}>View</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <div className="adm-pager">
-        <span>{total} transaction(s)</span>
-        <div className="adm-actions">
-          <button className="btn ghost adm-btn-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={14} /></button>
-          <span className="adm-pagerspan">Page {page} of {pages}</span>
-          <button className="btn ghost adm-btn-sm" disabled={page >= pages} onClick={() => setPage(page + 1)}><ChevronRight size={14} /></button>
+      <div className="tx-pager">
+        <span>Showing {showFrom} – {showTo} of {total.toLocaleString()} transactions</span>
+        <div className="tx-pagebtns">
+          <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page"><ChevronLeft size={15} /></button>
+          {pageWindow().map((p, i) =>
+            p === "…" ? (
+              <span key={"dots" + i} className="tx-pagedots">…</span>
+            ) : (
+              <button key={p} type="button" className={"tx-pagenum" + (p === page ? " active" : "")} onClick={() => setPage(p)}>{p}</button>
+            )
+          )}
+          <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label="Next page"><ChevronRight size={15} /></button>
+          <span className="tx-selwrap tx-perpage">
+            <select value={String(perPage)} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }} aria-label="Transactions per page">
+              {[10, 25, 50].map((n) => <option key={n} value={String(n)}>{n}</option>)}
+            </select>
+            <ChevronDown size={14} />
+          </span>
         </div>
       </div>
 
@@ -294,7 +460,7 @@ export function TransactionsSection({ notify, fail }: SectionProps) {
           <aside className="adm-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="adm-drawer-head">
               <div>
-                <div className="mono" style={{ fontWeight: 700, fontSize: 13 }}>{detailTx.reference}</div>
+                <div className="mono" style={{ fontWeight: 500, fontSize: 13 }}>{detailTx.reference}</div>
                 <div className="adm-cellsub">{fmtDate(detailTx.created_at)}</div>
               </div>
               <button className="adm-icon-btn" onClick={() => setDetail(null)} aria-label="Close"><X size={17} /></button>

@@ -9,7 +9,6 @@ import { completeTransaction, failAndRefund } from "@/lib/wallet-server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const PER_PAGE = 25;
 
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
@@ -23,6 +22,17 @@ export async function GET(req: Request) {
   const category = url.searchParams.get("category") || "";
   const q = (url.searchParams.get("q") || "").trim();
   const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
+  const daysParam = Number(url.searchParams.get("days") || 0);
+  const rangeDays = [0, 1, 7, 30].includes(daysParam) ? daysParam : 0;
+  const perPageParam = Number(url.searchParams.get("perPage") || 25);
+  const perPage = [10, 25, 50, 100].includes(perPageParam) ? perPageParam : 25;
+  const gateway = url.searchParams.get("gateway") || "";
+  const startDate = new Date();
+  startDate.setHours(0, 0, 0, 0);
+  if (rangeDays > 0) startDate.setDate(startDate.getDate() - (rangeDays - 1));
+  const rangeStart = rangeDays > 0 ? startDate.toISOString() : null;
+  const prevStartDate = new Date(startDate);
+  prevStartDate.setDate(prevStartDate.getDate() - rangeDays);
 
   let query = admin
     .from("wallet_transactions")
@@ -31,6 +41,15 @@ export async function GET(req: Request) {
   if (status) query = query.eq("status", status);
   if (kind) query = query.eq("kind", kind);
   if (category) query = query.eq("category", category);
+  if (rangeStart) query = query.gte("created_at", rangeStart);
+  // Gateway = the provider that actually processed the transaction (derived
+  // from kind/category, matching current routing: SMEPlug airtime+data,
+  // MZ cable/electricity/exam, Paystack deposits, internal wallet transfers).
+  if (gateway === "paystack") query = query.eq("kind", "deposit").ilike("description", "%paystack%");
+  else if (gateway === "palmpay") query = query.eq("kind", "deposit").ilike("description", "%palmpay%");
+  else if (gateway === "smeplug") query = query.eq("kind", "purchase").in("category", ["airtime", "data"]);
+  else if (gateway === "mz") query = query.eq("kind", "purchase").in("category", ["cable", "electricity", "exam", "nin-slip"]);
+  else if (gateway === "wallet") query = query.in("kind", ["payme_in", "payme_out", "refund"]);
   if (q) {
     const { data: profs } = await admin.from("profiles").select("id").ilike("email", `%${q}%`).limit(50);
     const ids = (profs || []).map((p) => p.id);
@@ -40,7 +59,7 @@ export async function GET(req: Request) {
     query = query.or(parts.join(","));
   }
 
-  const { data, count, error } = await query.range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
+  const { data, count, error } = await query.range((page - 1) * perPage, page * perPage - 1);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   const rows = data || [];
@@ -51,11 +70,46 @@ export async function GET(req: Request) {
     for (const p of profs || []) emailById.set(p.id, p.email || "");
   }
 
+  // Summary-card stats for the selected range (ignores list filters).
+  const statStart = rangeStart || "1970-01-01T00:00:00.000Z";
+  const [{ data: periodRows }, { data: prevRows }] = await Promise.all([
+    admin.from("wallet_transactions").select("kind,amount,status").gte("created_at", statStart).limit(20000),
+    rangeDays > 0
+      ? admin.from("wallet_transactions").select("kind,amount,status").gte("created_at", prevStartDate.toISOString()).lt("created_at", statStart).limit(20000)
+      : Promise.resolve({ data: [] as any[] }),
+  ]);
+  const isRevenue = (r: any) => r.status === "completed" && (r.kind === "purchase" || r.kind === "payme_out");
+  const sumRev = (list: any[]) => Math.round(list.filter(isRevenue).reduce((s: number, r: any) => s + Math.abs(Number(r.amount || 0)), 0) * 100) / 100;
+  const rateOf = (list: any[]) => {
+    const c = list.filter((r) => r.status === "completed").length;
+    const f = list.filter((r) => r.status === "failed").length;
+    return c + f > 0 ? Math.round((c / (c + f)) * 1000) / 10 : null;
+  };
+  const pctChange = (cur: number, prev: number) => (prev > 0 ? Math.round(((cur - prev) / prev) * 1000) / 10 : null);
+  const pRows: any[] = periodRows || [];
+  const pvRows: any[] = (prevRows as any[]) || [];
+  const stats = {
+    totalAmountNgn: sumRev(pRows),
+    txCount: pRows.length,
+    successRate: rateOf(pRows),
+    pendingCount: pRows.filter((r) => r.status === "pending").length,
+  };
+  const prevRate = rateOf(pvRows);
+  const deltas = {
+    amountPct: pctChange(stats.totalAmountNgn, sumRev(pvRows)),
+    txPct: rangeDays > 0 ? pctChange(stats.txCount, pvRows.length) : null,
+    successPct: stats.successRate != null && prevRate != null ? Math.round((stats.successRate - prevRate) * 10) / 10 : null,
+    pendingPct: rangeDays > 0 ? pctChange(stats.pendingCount, pvRows.filter((r) => r.status === "pending").length) : null,
+  };
+
   return NextResponse.json({
     transactions: rows.map((t) => ({ ...t, email: emailById.get(t.user_id) || "" })),
     total: count || 0,
     page,
-    perPage: PER_PAGE,
+    perPage,
+    rangeDays,
+    stats,
+    deltas,
   });
 }
 
