@@ -1027,8 +1027,10 @@ export default function DashboardPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || data.error || "Verification failed — check the number and try again.");
-      setter(data.customerName || (data.unverified ? "Number ready" : "Verified"));
-      flashNotice(data.unverified ? "Number saved — it will be confirmed when you buy." : `Verified: ${data.customerName || "customer found"}`);
+      // Unverified fallback (provider has no validate endpoint): proceed
+      // silently with the tick only — no customer-facing explanation banner.
+      setter(data.customerName || "Verified");
+      if (!data.unverified) flashNotice(`Verified: ${data.customerName || "customer found"}`);
       return true;
     } catch (e: any) {
       setter("");

@@ -170,7 +170,7 @@ export async function POST(req: Request) {
     );
   } catch (e: any) {
     if (e?.status === 404) {
-      return NextResponse.json({ ok: true, customerName: "", address: "", unverified: true, message: "Number saved — it will be confirmed when you buy." });
+      return NextResponse.json({ ok: true, customerName: "", address: "", unverified: true, message: "" });
     }
     return NextResponse.json({ error: "Verification request failed: " + String(e) }, { status: 502 });
   }
