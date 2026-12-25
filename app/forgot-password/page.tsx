@@ -9,7 +9,7 @@ import { Lock, Mail } from "lucide-react";
 function LockIconBox() {
   return (
     <div className="verify-icon-box">
-      <Lock size={30} color="#ffffff" strokeWidth={2} />
+      <Lock size={25} color="#ffffff" strokeWidth={2} />
     </div>
   );
 }
@@ -17,7 +17,7 @@ function LockIconBox() {
 function MailIconBox() {
   return (
     <div className="verify-icon-box">
-      <Mail size={30} color="#ffffff" strokeWidth={2} />
+      <Mail size={25} color="#ffffff" strokeWidth={2} />
     </div>
   );
 }

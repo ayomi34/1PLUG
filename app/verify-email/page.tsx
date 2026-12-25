@@ -11,7 +11,7 @@ const RESEND_SECONDS = 300;
 function VerifyMailIcon() {
   return (
     <div className="verify-icon-box">
-      <Mail size={30} color="#ffffff" strokeWidth={2} />
+      <Mail size={25} color="#ffffff" strokeWidth={2} />
     </div>
   );
 }

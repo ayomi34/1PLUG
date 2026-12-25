@@ -9,7 +9,7 @@ import { Lock } from "lucide-react";
 function LockIconBox() {
   return (
     <div className="verify-icon-box">
-      <Lock size={30} color="#ffffff" strokeWidth={2} />
+      <Lock size={25} color="#ffffff" strokeWidth={2} />
     </div>
   );
 }
