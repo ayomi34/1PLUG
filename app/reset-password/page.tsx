@@ -139,15 +139,13 @@ export default function ResetPasswordPage() {
           <BackArrowIcon />
         </button>
 
-        <h1 className="verify-title">{stage === "code" ? "Reset password" : "Set new password"}</h1>
-
         <div className="verify-icon" aria-hidden="true">
           <LockIconBox />
         </div>
 
         {stage === "code" ? (
           <>
-            <h2 className="verify-heading">Reset password</h2>
+            <h1 className="verify-heading">Reset password</h1>
 
             {email && !editingEmail ? (
               <p className="verify-sub">
@@ -192,7 +190,7 @@ export default function ResetPasswordPage() {
           </>
         ) : (
           <>
-            <h2 className="verify-heading">Set new password</h2>
+            <h1 className="verify-heading">Set new password</h1>
             <p className="verify-sub">Enter a new password for your account.</p>
 
             {error && <div className="verify-alert verify-alert-error" role="alert">{error}</div>}

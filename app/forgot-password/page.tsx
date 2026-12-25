@@ -76,14 +76,12 @@ export default function ForgotPasswordPage() {
           <BackArrowIcon />
         </button>
 
-        <h1 className="verify-title">Forgot password</h1>
-
         {sentTo ? (
           <>
             <div className="verify-icon" aria-hidden="true">
               <MailIconBox />
             </div>
-            <h2 className="verify-heading">Check your email</h2>
+            <h1 className="verify-heading">Check your email</h1>
             <p className="verify-sub">
               We sent a password reset link to
               <br />
@@ -111,7 +109,7 @@ export default function ForgotPasswordPage() {
             <div className="verify-icon" aria-hidden="true">
               <LockIconBox />
             </div>
-            <h2 className="verify-heading">Forgot password</h2>
+            <h1 className="verify-heading">Forgot password</h1>
             <p className="verify-sub">Enter your email and we&apos;ll send you a reset link.</p>
 
             {error && <div className="verify-alert verify-alert-error" role="alert">{error}</div>}
