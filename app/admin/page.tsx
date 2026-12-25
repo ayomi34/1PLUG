@@ -1,17 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Users, Receipt, Server, LifeBuoy, ShieldCheck,
   RefreshCw, Ban, Search, ChevronLeft, ChevronRight, Wallet, LogOut,
   Menu, Globe, Zap, Tag, CreditCard, Network, Settings, Mail,
   ArrowLeftRight, AlertTriangle, ArrowDownCircle, Landmark, X,
+  Crown, CalendarRange, ArrowDownUp, TrendingDown, CircleCheck,
+  PieChart, UserPlus, FileBarChart2, Check, Bell, Headphones, ScrollText,
+  ArrowRight, ArrowUpRight, ChevronDown, TrendingUp, Activity, Layers,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase";
 import { formatNgn } from "@/lib/site";
 import { Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
-import { api, fmtDate, Pill, statusPill, Kpi, type SectionId, type SectionProps } from "@/components/admin/shared";
+import { api, fmtDate, Pill, statusPill, Kpi, LoadingBlock, type SectionId, type SectionProps } from "@/components/admin/shared";
 import { PricingSection, ResellersSection } from "@/components/admin/extra-sections";
 import {
   TransactionsSection, ServicesSection, GatewaysSection,
@@ -51,6 +54,7 @@ export default function AdminPage() {
   const [focusUserId, setFocusUserId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [badges, setBadges] = useState({ kycPending: 0, ticketsOpen: 0, stuckPending: 0, emailFailed24h: 0 });
+  const [topSearch, setTopSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -153,6 +157,15 @@ export default function AdminPage() {
 
   const secProps: SectionProps = { notify, fail, go };
 
+  const goTopSearch = () => {
+    const term = topSearch.trim();
+    if (!term) return;
+    if (/^[0-9a-fA-F-]{36}$/.test(term) || /^\d{4,}$/.test(term)) { setFocusUserId(term); go("users"); return; }
+    if (/^TXN\d+/i.test(term) || /^[0-9a-fA-F-]{8,}$/.test(term)) { go("transactions"); return; }
+    if (/^[+]?[\d\s.-]{10,}$/.test(term)) { setFocusUserId(term); go("users"); return; }
+    go("users");
+  };
+
   const navMain: { id: SectionId; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={17} /> },
     { id: "users", label: "User Management", icon: <Users size={17} />, badge: badges.kycPending || undefined },
@@ -192,7 +205,7 @@ export default function AdminPage() {
           <span className="logo-mark">1</span>
           <span className="adm-brand-text">
             <b>1PLUG</b>
-            <small>Admin Panel</small>
+            <small>Admin</small>
           </span>
           <button type="button" className="adm-hamb adm-brand-close" aria-label="Close menu" onClick={() => setSidebarOpen(false)}><X size={18} /></button>
         </div>
@@ -203,6 +216,13 @@ export default function AdminPage() {
           <div className="adm-nav-group">MANAGEMENT</div>
           {navMgmt.map(navItem)}
         </nav>
+
+        <div className="adm-premium">
+          <span className="adm-premium-ico"><Crown size={17} /></span>
+          <h4>1PLUG Premium</h4>
+          <p>Advanced analytics, priority support and custom reporting for your business.</p>
+          <button type="button" onClick={() => setTab("settings")}>Upgrade Now <ArrowRight size={13} /></button>
+        </div>
 
         <div className="adm-side-foot">
           <div className="adm-admin-chip">
@@ -226,14 +246,27 @@ export default function AdminPage() {
       <div className="adm-main">
         <header className="adm-topbar">
           <button type="button" className="adm-hamb" aria-label="Open menu" onClick={() => setSidebarOpen(true)}><Menu size={20} /></button>
-          <div className="adm-topbar-title">
-            <h1>{PAGE_META[tab].title}</h1>
-            {PAGE_META[tab].sub ? <p>{PAGE_META[tab].sub}</p> : null}
-          </div>
-          <div className="adm-topbar-actions">
+          <label className="adm-searchbox">
+            <Search size={16} />
+            <input
+              type="search"
+              placeholder="Search users, transactions, services…"
+              value={topSearch}
+              onChange={(e) => setTopSearch(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); goTopSearch(); } }}
+              aria-label="Search admin panel"
+            />
+          </label>
+          <div className="adm-top-actions adm-topbar-actions">
+            <span className="adm-status-pill"><span className="adm-status-dot" /><span className="lbl">System Online</span></span>
+            <button type="button" className="adm-icon-btn" aria-label="Notifications" onClick={() => go(badges.ticketsOpen > 0 ? "support" : "dashboard")}>
+              <Bell size={18} />
+              {(badges.ticketsOpen + badges.kycPending + badges.stuckPending) > 0 && <span className="adm-icon-dot">{badges.ticketsOpen + badges.kycPending + badges.stuckPending}</span>}
+            </button>
             <span className="adm-top-admin">
               <span className="adm-avatar">{(adminEmail[0] || "?").toUpperCase()}</span>
-              <span className="adm-top-admin-name">{adminEmail || "Admin"}</span>
+              <span className="adm-top-admin-name">Admin</span>
+              <ChevronDown size={14} style={{ color: "#98a2b3" }} />
             </span>
           </div>
         </header>
@@ -242,7 +275,7 @@ export default function AdminPage() {
           {error && <ErrorPopup message={error} onClose={() => setError(null)} />}
           {notice && <div className="adm-notice">{notice}</div>}
 
-          {tab === "dashboard" && <Overview {...secProps} />}
+          {tab === "dashboard" && <Overview {...secProps} setTab={setTab} />}
           {tab === "users" && (
             <>
               <div className="adm-subtabs">
@@ -280,148 +313,322 @@ export default function AdminPage() {
 
 /* -------------------------------------------------------------- overview */
 
-function Overview({ notify, fail, go }: SectionProps) {
+function Overview({ go, setTab }: SectionProps & { setTab: (t: SectionId) => void }) {
   const [data, setData] = useState<any>(null);
-  const [busy, setBusy] = useState(false);
+  const [rangeDays, setRangeDays] = useState(7);
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [hoverDay, setHoverDay] = useState<number | null>(null);
 
   const load = useCallback(async () => {
-    try {
-      setData(await api("/api/admin/overview"));
-    } catch (e) {
-      fail(e);
-    }
-  }, [fail]);
+    try { setData(await api(`/api/admin/overview?days=${rangeDays}`)); } catch { /* keep last */ }
+  }, [rangeDays]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const id = setInterval(load, 60000);
+    return () => clearInterval(id);
+  }, [load]);
 
-  async function quick(action: "topups" | "recheck") {
-    setBusy(true);
-    try {
-      if (action === "topups") {
-        const r = await api("/api/admin/providers", { method: "POST", body: JSON.stringify({ action: "process_topups" }) });
-        notify(`MZ top-up run complete: transferred ${formatNgn(r.run?.transferredAmount || 0)} (${r.run?.transferredCount || 0} transfers)`);
-      } else {
-        const r = await api("/api/admin/transactions", { method: "POST", body: JSON.stringify({ action: "recheck_all" }) });
-        notify(`Recheck done: ${r.stats.checked} checked, ${r.stats.completed} completed, ${r.stats.failed} refunded`);
-      }
-      await load();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
-  }
+  if (!data) return <LoadingBlock label="Loading dashboard…" />;
+  const { stats, totals, deltas, daily, services, recent } = data;
+  const rangeLabel = rangeDays === 1 ? "Today" : rangeDays === 7 ? "Last 7 Days" : "Last 30 Days";
 
-  if (!data)
+  const trend = (pct: number | null | undefined, invert = false) => {
+    if (pct == null) return <span className="adm-trendnote">vs previous period</span>;
+    const good = invert ? pct < 0 : pct > 0;
+    const bad = invert ? pct > 0 : pct < 0;
+    const cls = good ? " up" : bad ? " down" : "";
     return (
-      <div className="adm-empty">
-        <Spinner size={26} /> <span style={{ marginLeft: 8 }}>Loading overview…</span>
-      </div>
+      <span>
+        <span className={"adm-trend" + cls}>
+          {pct > 0 ? <TrendingUp size={12} /> : pct < 0 ? <TrendingDown size={12} /> : null}
+          {pct > 0 ? "+" : ""}{pct}%
+        </span>
+        <span className="adm-trendnote">vs previous period</span>
+      </span>
     );
+  };
 
-  const s = data.stats;
-  const p = data.providers;
-  const psBal = p.paystackBalanceNgn ? p.paystackBalanceNgn["NGN"] : null;
-  const alerts: { tone: "bad" | "warn"; title: string; tab: SectionId; action: string; opts?: { kyc?: boolean } }[] = [];
-  if (p.mzLowBalance) alerts.push({ tone: "bad", title: "MZ float is low", tab: "providers", action: "Open Providers" });
-  if (s.stuckPending > 0) alerts.push({ tone: "bad", title: `${s.stuckPending} stuck transaction(s)`, tab: "transactions", action: "Review" });
-  if ((s.emailReceiptsFailed24h || 0) > 0) alerts.push({ tone: "bad", title: `${s.emailReceiptsFailed24h} deposit receipt email(s) failed (24h)`, tab: "email", action: "Open Email" });
-  if (!p.paystackLive) alerts.push({ tone: "bad", title: "Paystack is not configured", tab: "gateways", action: "Open Gateways" });
-  if ((s.kycPending || 0) > 0) alerts.push({ tone: "warn", title: `${s.kycPending} KYC application(s) waiting`, tab: "users", action: "Review", opts: { kyc: true } });
-  if ((s.ticketsOpen || 0) > 0) alerts.push({ tone: "warn", title: `${s.ticketsOpen} open support ticket(s)`, tab: "support", action: "Open Support" });
-  if ((s.mzTopupPendingCount || 0) > 0) alerts.push({ tone: "warn", title: `${s.mzTopupPendingCount} MZ top-up(s) queued`, tab: "providers", action: "Process" });
-  if (!p.vtpassLive) alerts.push({ tone: "warn", title: "VTpass is not live", tab: "providers", action: "Open Providers" });
+  const sparkPoints = (vals: number[], color: string) => {
+    const w = 260, h = 44, pad = 3;
+    const max = Math.max(...vals, 1), min = Math.min(...vals, 0);
+    const x = (i: number) => pad + (i * (w - pad * 2)) / Math.max(vals.length - 1, 1);
+    const y = (v: number) => h - pad - ((v - min) / Math.max(max - min, 1)) * (h - pad * 2);
+    const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    const last = vals.length - 1;
+    return (
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} preserveAspectRatio="none" aria-hidden="true">
+        <polygon points={`${x(0)},${h} ${pts} ${x(last)},${h}`} fill={color} opacity="0.12" stroke="none" />
+        <polyline points={pts} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={x(last)} cy={y(vals[last])} r="3.2" fill={color} />
+      </svg>
+    );
+  };
+
+  const revSeries = daily.map((d: any) => Number(d.revenueNgn || 0));
+  const txSeries = daily.map((d: any) => Number(d.txCount || 0));
+  const usersSeries = daily.map((_: any, i: number) => {
+    const endOfDay = new Date(daily[Math.min(i, daily.length - 1)].date + "T23:59:59");
+    // cumulative signups up to that day
+    return (data.userDates || []).filter((t: string) => new Date(t) <= endOfDay).length;
+  });
+
+  const statCards = [
+    {
+      label: "Total Transaction Value",
+      sub: rangeDays === 1 ? "Today's completed purchases" : `Completed purchases · ${rangeLabel.toLowerCase()}`,
+      value: formatNgn(Number(totals?.valueNgn || 0)),
+      pct: deltas?.valuePct, chipBg: "#e7f6ee", chipFg: "#067647", icon: <Wallet size={17} />,
+      spark: sparkPoints(revSeries, "#12b76a"),
+    },
+    {
+      label: "Total Transactions",
+      sub: "Completed + failed + pending",
+      value: Number(totals?.txCount || 0).toLocaleString(),
+      pct: deltas?.txPct, chipBg: "#e8eefc", chipFg: "#3538cd", icon: <ArrowDownUp size={17} />,
+      spark: sparkPoints(txSeries, "#6172f3"),
+    },
+    {
+      label: "Total Users",
+      sub: "Registered accounts",
+      value: Number(totals?.userCount || 0).toLocaleString(),
+      pct: deltas?.usersPct, chipBg: "#fdeef4", chipFg: "#c01048", icon: <Users size={17} />,
+      spark: sparkPoints(usersSeries, "#f0447c"),
+    },
+    {
+      label: "Success Rate",
+      sub: "Completed vs failed",
+      value: totals?.successRate == null ? "—" : totals.successRate + "%",
+      pct: deltas?.successPct, chipBg: "#fff4e0", chipFg: "#b54708", icon: <CircleCheck size={17} />,
+      spark: sparkPoints(daily.map((d: any) => d.successRate == null ? 0 : Number(d.successRate)), "#f79009"),
+    },
+  ];
+
+  // ---- revenue chart geometry ----
+  const CW = 720, CH = 280, padL = 44, padR = 10, padT = 14, padB = 30;
+  const plotW = CW - padL - padR, plotH = CH - padT - padB;
+  const revMax = Math.max(...revSeries, 1);
+  const txMax = Math.max(...txSeries, 1);
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => revMax * f);
+  const fmtAxis = (v: number) => (v >= 1000000 ? "₦" + (v / 1000000).toFixed(v % 1000000 === 0 ? 0 : 1) + "M" : v >= 1000 ? "₦" + Math.round(v / 1000) + "k" : "₦" + Math.round(v));
+  const bx = (i: number) => padL + (plotW / Math.max(daily.length, 1)) * (i + 0.5);
+  const barW = Math.min(44, (plotW / Math.max(daily.length, 1)) * 0.52);
+  const by = (v: number) => padT + plotH - (v / revMax) * plotH;
+  const ty = (v: number) => padT + plotH - (v / txMax) * plotH;
+  const linePts = daily.map((d: any, i: number) => `${bx(i).toFixed(1)},${ty(Number(d.txCount)).toFixed(1)}`).join(" ");
+  const hovered = hoverDay != null ? daily[hoverDay] : null;
+  const tipLeft = hoverDay != null ? `${(bx(hoverDay) / CW) * 100}%` : "0%";
+  const tipTop = hoverDay != null ? `${(by(Number(hovered.revenueNgn)) / CH) * 100}%` : "0%";
+
+  // ---- donut geometry ----
+  const svcColors: Record<string, string> = { airtime: "#12b76a", data: "#6172f3", tv: "#f0447c", electricity: "#f79009", others: "#98a2b3" };
+  const donutR = 70, donutC = 2 * Math.PI * donutR;
+  const donutTotal = services.reduce((s: number, x: any) => s + Number(x.total || 0), 0);
+  let donutAcc = 0;
+  const donutSegs = services.map((s: any) => {
+    const share = donutTotal > 0 ? (Number(s.total || 0) / donutTotal) * donutC : 0;
+    const seg = { ...s, dash: `${Math.max(share - 3, 0)} ${donutC}`, offset: -donutAcc };
+    donutAcc += share;
+    return seg;
+  });
+  const overallRate = totals?.successRate;
+
+  const recentRows = (recent || []).slice(0, 6);
+  const quickActions: { label: string; desc: string; icon: ReactNode; bg: string; fg: string; tab: SectionId }[] = [
+    { label: "Add User", desc: "Create a new customer account", icon: <UserPlus size={16} />, bg: "#e7f6ee", fg: "#067647", tab: "users" },
+    { label: "Create Wallet", desc: "Top up a user wallet balance", icon: <Wallet size={16} />, bg: "#e8eefc", fg: "#3538cd", tab: "users" },
+    { label: "Manage Services", desc: "Configure VTU services & prices", icon: <Layers size={16} />, bg: "#fdeef4", fg: "#c01048", tab: "services" },
+    { label: "Check API", desc: "View provider status & health", icon: <Activity size={16} />, bg: "#fff4e0", fg: "#b54708", tab: "providers" },
+    { label: "View Reports", desc: "Download platform reports", icon: <FileBarChart2 size={16} />, bg: "#e7f6ee", fg: "#067647", tab: "providers" },
+    { label: "System Settings", desc: "Platform & security settings", icon: <Settings size={16} />, bg: "#eef1f4", fg: "#44524b", tab: "settings" },
+  ];
 
   return (
-    <>
-      {alerts.map((a, i) => (
-        <div className={`adm-alert ${a.tone}`} key={i} style={{ marginBottom: 8 }}>
-          <AlertTriangle size={18} />
-          <div style={{ flex: 1 }}><b>{a.title}</b></div>
-          <button type="button" className="btn ghost adm-btn-sm" onClick={() => go(a.tab, a.opts)}>{a.action}</button>
+    <div>
+      <div className="adm-ov-head">
+        <div>
+          <h2 className="adm-ov-title">Welcome back, Admin</h2>
+          <p className="adm-ov-sub">Here&apos;s what&apos;s happening on 1PLUG today.</p>
         </div>
-      ))}
-
-      <div className="adm-grid">
-        <Kpi icon={<Wallet size={16} />} label="Wallet liabilities" value={formatNgn(s.walletLiabilitiesNgn)} sub={`across ${s.userCount} wallets`} />
-        <Kpi icon={<Receipt size={16} />} label="Purchases today" value={formatNgn(s.purchaseVolumeTodayNgn)} sub={`${s.completedToday} completed · ${s.failedToday} failed · ${s.txToday} total txs`} />
-        <Kpi icon={<ArrowDownCircle size={16} />} label="Deposits today" value={formatNgn(s.depositVolumeTodayNgn)} sub="credited via Paystack + admin" />
-        <Kpi icon={<AlertTriangle size={16} />} label="Stuck pending (>10 min)" value={s.stuckPending} sub={`MZ top-up queue: ${s.mzTopupPendingCount} · ${formatNgn(s.mzTopupPendingAmountNgn)}`} tone={s.stuckPending > 0 ? "bad" : undefined} />
-        <Kpi icon={<Server size={16} />} label="MZ float balance" value={p.mzBalanceNgn == null ? "—" : formatNgn(p.mzBalanceNgn)} sub={p.mzLowBalance ? <Pill tone="bad">LOW — below {formatNgn(p.mzLowBalanceThresholdNgn)}</Pill> : <Pill tone="ok">healthy</Pill>} tone={p.mzLowBalance ? "bad" : undefined} />
-        <Kpi icon={<Landmark size={16} />} label="Paystack settled balance" value={psBal == null ? "—" : formatNgn(psBal)} sub={p.paystackLive ? "live keys" : "not configured"} />
+        <div className="adm-rangewrap">
+          <button type="button" className="adm-rangebtn" onClick={() => setRangeOpen((o) => !o)} aria-haspopup="menu" aria-expanded={rangeOpen}>
+            <CalendarRange size={15} /> {rangeLabel} <ChevronDown size={14} />
+          </button>
+          {rangeOpen && (
+            <div className="adm-rangemenu" role="menu">
+              {[{ d: 1, label: "Today" }, { d: 7, label: "Last 7 Days" }, { d: 30, label: "Last 30 Days" }].map((o) => (
+                <button key={o.d} type="button" role="menuitem" className={rangeDays === o.d ? "sel" : ""} onClick={() => { setRangeDays(o.d); setHoverDay(null); setRangeOpen(false); }}>
+                  {o.label} {rangeDays === o.d ? <Check size={14} /> : null}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="adm-two">
-        <div className="adm-card" style={{ marginBottom: 0 }}>
-          <h2>Provider health</h2>
-          <dl className="adm-kv">
-            <dt>VTpass</dt>
-            <dd>{p.vtpassLive ? <Pill tone="ok">live</Pill> : <Pill tone="bad">not configured</Pill>}</dd>
-            <dt>MZ Telecoms</dt>
-            <dd>{p.mzConfigured ? <Pill tone="ok">live</Pill> : <Pill tone="mut">not configured</Pill>} · auto top-up {p.mzAutoTopup ? <Pill tone="ok">on</Pill> : <Pill tone="warn">off</Pill>} · min batch {formatNgn(p.mzTopupMinNgn || 0)}</dd>
-            <dt>Paystack</dt>
-            <dd>{p.paystackLive ? <><img src="/logos/paystack.png" alt="Paystack" style={{ width: 20, height: 20, objectFit: "contain", verticalAlign: -5, marginRight: 4 }} /><Pill tone="ok">live</Pill></> : <Pill tone="bad">not configured</Pill>}</dd>
-            <dt>Price markup</dt>
-            <dd>{p.markupPercent}%</dd>
-          </dl>
+      <div className="adm-statgrid">
+        {statCards.map((c) => (
+          <div key={c.label} className="adm-statcard">
+            <div className="adm-statcard-top">
+              <p className="adm-statlabel">{c.label}</p>
+              <span className="adm-statchip" style={{ background: c.chipBg, color: c.chipFg }}>{c.icon}</span>
+            </div>
+            <div className="adm-statval">{c.value}</div>
+            <div style={{ marginTop: 4 }}>{trend(c.pct)}</div>
+            <div className="adm-spark">{c.spark}</div>
+            <p style={{ fontSize: 11, color: "#9aa8a0", marginTop: 6 }}>{c.sub}</p>
+          </div>
+        ))}
+      </div>
+
+      {stats?.kycPending > 0 || stats?.ticketsOpen > 0 || stats?.stuckPending > 0 || stats?.emailReceiptsFailed24h > 0 || stats?.mzLowBalance ? (
+        <div className="adm-alert warn">
+          <AlertTriangle size={16} />
+          <span>
+            {[
+              stats?.kycPending > 0 ? `${stats.kycPending} KYC application(s) awaiting review` : null,
+              stats?.ticketsOpen > 0 ? `${stats.ticketsOpen} open support ticket(s)` : null,
+              stats?.stuckPending > 0 ? `${stats.stuckPending} transaction(s) stuck pending >10m` : null,
+              stats?.emailReceiptsFailed24h > 0 ? `${stats.emailReceiptsFailed24h} email receipt(s) failed in 24h` : null,
+              stats?.mzLowBalance ? "MZ Telecoms balance is low" : null,
+            ].filter(Boolean).join(" · ")}
+          </span>
+          <button type="button" className="adm-btn adm-btn-sm" style={{ marginLeft: "auto" }} onClick={() => go("support")}>Review</button>
+        </div>
+      ) : null}
+
+      <div className="adm-charts">
+        <div className="adm-panel">
+          <div className="adm-panel-head">
+            <div>
+              <h3 className="adm-panel-title">Platform Overview</h3>
+              <p className="adm-panel-sub">{rangeDays === 1 ? "Today" : `Last ${rangeDays} days`} · revenue vs transactions</p>
+            </div>
+            <div className="adm-legend">
+              <span><span className="swatch" style={{ background: "#12b76a" }} /> Revenue (₦)</span>
+              <span><span className="line-sw" /> Transactions</span>
+            </div>
+          </div>
+          <div className="adm-chartwrap" onMouseLeave={() => setHoverDay(null)}>
+            {hovered && (
+              <div className="adm-chart-tip" style={{ left: tipLeft, top: tipTop }}>
+                <b>{hovered.label}</b><br />
+                Revenue: {formatNgn(Number(hovered.revenueNgn))}<br />
+                Transactions: {Number(hovered.txCount).toLocaleString()}
+              </div>
+            )}
+            <svg className="adm-chart" viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label="Revenue and transactions chart">
+              {yTicks.map((v, i) => (
+                <g key={i}>
+                  <line x1={padL} x2={CW - padR} y1={by(v)} y2={by(v)} stroke="#eef2ef" strokeWidth="1" />
+                  <text x={padL - 8} y={by(v) + 3.5} textAnchor="end" fontSize="10" fill="#98a2b3">{fmtAxis(v)}</text>
+                </g>
+              ))}
+              {daily.map((d: any, i: number) => {
+                const h = Math.max(((Number(d.revenueNgn) / revMax) * plotH) || 0, Number(d.revenueNgn) > 0 ? 4 : 0);
+                return (
+                  <g key={d.date} onMouseEnter={() => setHoverDay(i)} style={{ cursor: "pointer" }}>
+                    <rect x={bx(i) - barW / 2} y={padT + plotH - h} width={barW} height={h} rx="5" fill={hoverDay === i ? "#0a9d5c" : "#12b76a"} opacity={hoverDay == null || hoverDay === i ? 1 : 0.55} />
+                    <rect x={bx(i) - plotW / Math.max(daily.length, 1) / 2} y={padT} width={plotW / Math.max(daily.length, 1)} height={plotH} fill="transparent" />
+                    <text x={bx(i)} y={CH - 8} textAnchor="middle" fontSize="10.5" fill="#66756d">{d.label}</text>
+                  </g>
+                );
+              })}
+              <polyline points={linePts} fill="none" stroke="#12b76a" strokeWidth="2" strokeDasharray="5 4" strokeLinejoin="round" pointerEvents="none" />
+              {daily.map((d: any, i: number) => (
+                <circle key={"p" + d.date} cx={bx(i)} cy={ty(Number(d.txCount))} r={hoverDay === i ? 4 : 2.6} fill="#fff" stroke="#12b76a" strokeWidth="2" pointerEvents="none" />
+              ))}
+            </svg>
+          </div>
         </div>
 
-        <div className="adm-card" style={{ marginBottom: 0 }}>
-          <h2>Quick actions</h2>
-          <div className="adm-quickgrid">
-            <button type="button" className="adm-quick" disabled={busy} onClick={() => quick("topups")}>
-              {busy ? <Spinner size={16} /> : <RefreshCw size={16} />}
-              <span><b>Process MZ top-ups</b></span>
-            </button>
-            <button type="button" className="adm-quick" disabled={busy} onClick={() => quick("recheck")}>
-              <RefreshCw size={16} />
-              <span><b>Recheck stuck transactions</b></span>
-            </button>
-            <button type="button" className="adm-quick" onClick={() => go("users", { kyc: true })}>
-              <ShieldCheck size={16} />
-              <span><b>Review KYC queue</b><small>{(s.kycPending || 0) > 0 ? `${s.kycPending} waiting` : "Nothing waiting"}</small></span>
-            </button>
-            <button type="button" className="adm-quick" onClick={() => go("support")}>
-              <LifeBuoy size={16} />
-              <span><b>Support inbox</b><small>{(s.ticketsOpen || 0) > 0 ? `${s.ticketsOpen} open ticket(s)` : "No open tickets"}</small></span>
-            </button>
+        <div className="adm-panel">
+          <div className="adm-panel-head">
+            <div>
+              <h3 className="adm-panel-title">Service Performance</h3>
+              <p className="adm-panel-sub">Success rate by service</p>
+            </div>
+            <span style={{ color: "#98a2b3" }}><PieChart size={16} /></span>
+          </div>
+          <div className="adm-donutwrap">
+            <div className="adm-donut">
+              <svg width="168" height="168" viewBox="0 0 168 168">
+                <circle cx="84" cy="84" r={donutR} fill="none" stroke="#eef2ef" strokeWidth="16" />
+                {donutSegs.map((s: any) => (
+                  <circle key={s.key} cx="84" cy="84" r={donutR} fill="none" stroke={svcColors[s.key]} strokeWidth="16"
+                    strokeDasharray={s.dash} strokeDashoffset={s.offset} transform="rotate(-90 84 84)" strokeLinecap="butt" />
+                ))}
+              </svg>
+              <div className="adm-donut-center">
+                <b>{overallRate == null ? "—" : overallRate + "%"}</b>
+                <span>Overall Success</span>
+              </div>
+            </div>
+          </div>
+          <div>
+            {services.map((s: any) => (
+              <div key={s.key} className="adm-svcrow">
+                <span className="dot" style={{ background: svcColors[s.key] }} />
+                <span>{s.label}</span>
+                <span className="rate">{s.successRate == null ? "—" : s.successRate + "%"}</span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
 
-      <div className="adm-card" style={{ marginTop: 18 }}>
-        <div className="adm-row" style={{ justifyContent: "space-between" }}>
-          <h2 style={{ margin: 0 }}>Recent transactions</h2>
-          <button type="button" className="btn ghost adm-btn-sm" onClick={() => go("transactions")}>View all</button>
+      <div className="adm-panel" style={{ marginBottom: 14 }}>
+        <div className="adm-panel-head">
+          <div>
+            <h3 className="adm-panel-title">Recent Transactions</h3>
+            <p className="adm-panel-sub">Latest activity across the platform</p>
+          </div>
+          <button type="button" className="adm-chip" onClick={() => go("transactions")}>View all <ArrowRight size={13} /></button>
         </div>
-        <div className="adm-tablewrap" style={{ marginTop: 12 }}>
+        <div className="adm-tablewrap">
           <table className="adm-table">
             <thead>
-              <tr><th>Reference</th><th>User</th><th>Type</th><th>Amount</th><th>Status</th><th>When</th></tr>
+              <tr><th>Date &amp; Time</th><th>User</th><th>Service</th><th>Amount</th><th>Status</th><th>Action</th></tr>
             </thead>
             <tbody>
-              {(data.recent || []).map((t: any) => (
-                <tr key={t.reference}>
-                  <td style={{ fontFamily: "monospace", fontSize: 11 }}>{t.reference}</td>
-                  <td>{t.email || t.user_id.slice(0, 8) + "…"}</td>
-                  <td>{t.category || t.kind}</td>
-                  <td>{t.kind === "deposit" || t.kind === "refund" ? "+" : "−"}{formatNgn(Number(t.amount))}</td>
+              {recentRows.length === 0 ? (
+                <tr><td colSpan={6} className="adm-empty">No transactions yet.</td></tr>
+              ) : recentRows.map((t: any, i: number) => (
+                <tr key={t.id || t.reference || i}>
+                  <td style={{ whiteSpace: "nowrap" }}>{fmtDate(t.created_at)}</td>
+                  <td>{t.email || t.profiles?.email || t.profiles?.full_name || "—"}</td>
+                  <td>{[t.category, t.provider, t.plan_name].filter(Boolean).join(" · ") || t.kind || "—"}</td>
+                  <td>{formatNgn(Math.abs(Number(t.amount || 0)))}</td>
                   <td>{statusPill(t.status)}</td>
-                  <td>{fmtDate(t.created_at)}</td>
+                  <td><button type="button" className="adm-chip" onClick={() => go("transactions")}>View</button></td>
                 </tr>
               ))}
-              {(!data.recent || data.recent.length === 0) && (
-                <tr><td colSpan={6} className="adm-empty">No transactions yet</td></tr>
-              )}
             </tbody>
           </table>
         </div>
       </div>
-    </>
+
+      <div className="adm-panel">
+        <div className="adm-panel-head">
+          <div>
+            <h3 className="adm-panel-title">Quick Actions</h3>
+            <p className="adm-panel-sub">Jump straight to common tasks</p>
+          </div>
+        </div>
+        <div className="adm-qa-grid">
+          {quickActions.map((a) => (
+            <button key={a.label} type="button" className="adm-qa-tile" onClick={() => { if (typeof a.tab === "string") setTab(a.tab); }}>
+              <span className="ic" style={{ background: a.bg, color: a.fg }}>{a.icon}</span>
+              <span>{a.label}</span>
+              <span className="desc">{a.desc}</span>
+              <span className="arr"><ArrowUpRight size={14} /></span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
-
-/* ----------------------------------------------------------------- users */
 
 function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserId?: string | null }) {
   const [users, setUsers] = useState<any[]>([]);

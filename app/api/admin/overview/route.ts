@@ -1,5 +1,5 @@
 // GET /api/admin/overview — dashboard aggregates + provider health.
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { supabaseAdmin } from "@/lib/supabase";
 import { vtpassConfig } from "@/lib/vtpass";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   const auth = await requireAdmin(req);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const admin = supabaseAdmin();
@@ -24,6 +24,16 @@ export async function GET(req: Request) {
   const dayIso = dayStart.toISOString();
   const stuckCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   const emailFailCutoff = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+
+  // Dashboard range aggregates (today / last 7 / last 30 days) + previous-period deltas.
+  const daysParam = Number(req.nextUrl.searchParams.get("days") || 7);
+  const rangeDays = [1, 7, 30].includes(daysParam) ? daysParam : 7;
+  const periodStartDate = new Date(dayStart);
+  periodStartDate.setDate(periodStartDate.getDate() - (rangeDays - 1));
+  const periodStart = periodStartDate.toISOString();
+  const prevStartDate = new Date(periodStartDate);
+  prevStartDate.setDate(prevStartDate.getDate() - rangeDays);
+  const prevStart = prevStartDate.toISOString();
 
   const countTx = async (apply: (q: any) => any) => {
     const { count } = await apply(
@@ -53,7 +63,7 @@ export async function GET(req: Request) {
     admin.from("mz_topups").select("amount_naira").eq("status", "pending"),
     admin
       .from("wallet_transactions")
-      .select("reference,user_id,kind,category,amount,status,description,created_at")
+      .select("id,reference,user_id,kind,category,amount,status,description,created_at")
       .order("created_at", { ascending: false })
       .limit(8),
     mzBalance().catch(() => null),
@@ -102,7 +112,82 @@ export async function GET(req: Request) {
     for (const p of profs || []) emailById.set(p.id, p.email || "");
   }
 
+  // ---- range aggregates for the redesigned dashboard -------------------------
+  const [{ data: periodRows }, { data: prevRows }, { data: profDates }] = await Promise.all([
+    admin.from("wallet_transactions").select("kind,category,amount,status,created_at").gte("created_at", periodStart).order("created_at", { ascending: true }).limit(20000),
+    admin.from("wallet_transactions").select("kind,amount,status").gte("created_at", prevStart).lt("created_at", periodStart).limit(20000),
+    admin.from("profiles").select("created_at").limit(50000),
+  ]);
+  const isRevenue = (r: any) => r.status === "completed" && (r.kind === "purchase" || r.kind === "payme_out");
+  const sumRev = (rows: any[]) => r2(rows.filter(isRevenue).reduce((s, r) => s + Math.abs(Number(r.amount || 0)), 0));
+  const rateOf = (rows: any[]) => {
+    const c = rows.filter((r) => r.status === "completed").length;
+    const f = rows.filter((r) => r.status === "failed").length;
+    return c + f > 0 ? Math.round((c / (c + f)) * 1000) / 10 : null;
+  };
+  const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const dailyMap = new Map<string, { revenueNgn: number; txCount: number; completed: number; failed: number }>();
+  for (let i = 0; i < rangeDays; i++) {
+    const d = new Date(periodStartDate);
+    d.setDate(d.getDate() + i);
+    dailyMap.set(dayKey(d), { revenueNgn: 0, txCount: 0, completed: 0, failed: 0 });
+  }
+  for (const r of periodRows || []) {
+    const b = dailyMap.get(dayKey(new Date(r.created_at)));
+    if (!b) continue;
+    b.txCount++;
+    if (r.status === "completed") b.completed++;
+    if (r.status === "failed") b.failed++;
+    if (isRevenue(r)) b.revenueNgn += Math.abs(Number(r.amount || 0));
+  }
+  const daily = [...dailyMap.entries()].map(([k, b]) => ({
+    date: k,
+    label: new Date(k + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+    revenueNgn: r2(b.revenueNgn),
+    txCount: b.txCount,
+    successRate: b.completed + b.failed > 0 ? Math.round((b.completed / (b.completed + b.failed)) * 1000) / 10 : null,
+  }));
+  const svcKey = (r: any) => {
+    const c = String(r.category || "");
+    if (c === "airtime") return "airtime";
+    if (c === "data") return "data";
+    if (c === "cable") return "tv";
+    if (c === "electricity") return "electricity";
+    return "others";
+  };
+  const services = [
+    { key: "airtime", label: "Airtime" },
+    { key: "data", label: "Data" },
+    { key: "tv", label: "TV" },
+    { key: "electricity", label: "Electricity" },
+    { key: "others", label: "Others" },
+  ].map((d) => {
+    const rows = (periodRows || []).filter((r) => svcKey(r) === d.key);
+    return { ...d, successRate: rateOf(rows), total: rows.length };
+  });
+  const totals = {
+    valueNgn: sumRev(periodRows || []),
+    txCount: (periodRows || []).length,
+    successRate: rateOf(periodRows || []),
+    userCount: (profDates || []).length,
+  };
+  const pctChange = (cur: number, prev: number) => (prev > 0 ? Math.round(((cur - prev) / prev) * 1000) / 10 : null);
+  const prevRate = rateOf(prevRows || []);
+  const prevUsers = (profDates || []).filter((p) => new Date(p.created_at) < periodStartDate).length;
+  const deltas = {
+    valuePct: pctChange(totals.valueNgn, sumRev(prevRows || [])),
+    txPct: pctChange(totals.txCount, (prevRows || []).length),
+    successPct: totals.successRate != null && prevRate != null ? Math.round((totals.successRate - prevRate) * 10) / 10 : null,
+    usersPct: pctChange(totals.userCount, prevUsers),
+  };
+
   return NextResponse.json({
+    rangeDays,
+    totals,
+    deltas,
+    daily,
+    services,
+    userDates: (profDates || []).map((p) => p.created_at),
     stats: {
       walletLiabilitiesNgn: liabilities,
       userCount: (walletsRes.data || []).length,
