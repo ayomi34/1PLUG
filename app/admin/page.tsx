@@ -689,6 +689,10 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
   const [busy, setBusy] = useState(false);
   const [iswBusy, setIswBusy] = useState(false);
   const [iswMsg, setIswMsg] = useState<string | null>(null);
+  const [valCode, setValCode] = useState("");
+  const [valCustomer, setValCustomer] = useState("");
+  const [valBusy, setValBusy] = useState(false);
+  const [valMsg, setValMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -725,6 +729,24 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
       setIswMsg(`Connection failed: ${e?.message || "unknown error"}`);
     } finally {
       setIswBusy(false);
+    }
+  }
+
+  async function validateCustomer() {
+    setValBusy(true);
+    setValMsg(null);
+    try {
+      const v = await api("/api/admin/interswitch", {
+        method: "POST",
+        body: JSON.stringify({ action: "validate", paymentCode: valCode.trim(), customerId: valCustomer.trim() }),
+      });
+      setValMsg(v.success
+        ? `Valid customer${v.fullName?.trim() ? ` — ${v.fullName.trim()}` : ""}${Number(v.amountKobo) > 0 ? ` · amount due ₦${(Number(v.amountKobo) / 100).toLocaleString()}` : ""} (code ${v.responseCode})`
+        : `Not valid — code ${v.responseCode}${v.responseDescription ? ` · ${v.responseDescription}` : ""}`);
+    } catch (e: any) {
+      setValMsg(`Validation failed: ${e?.message || "unknown error"}`);
+    } finally {
+      setValBusy(false);
     }
   }
 
@@ -798,6 +820,18 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
           Switch-over happens after Interswitch go-live approval, a rate-card comparison, and wiring the vending routes.
         </p>
         {iswMsg && <p style={{ fontSize: 12, margin: "10px 0 0", color: iswMsg.startsWith("Connected") ? "#0e7a45" : "#b91c1c" }}>{iswMsg}</p>}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+          <input className="input" style={{ maxWidth: 190 }} placeholder="Payment code (e.g. 11310)" value={valCode} onChange={(e) => setValCode(e.target.value)} />
+          <input className="input" style={{ maxWidth: 240 }} placeholder="Customer ID / IUC / meter no." value={valCustomer} onChange={(e) => setValCustomer(e.target.value)} />
+          <button type="button" className="btn ghost adm-btn-sm" disabled={valBusy || !p.interswitch?.configured || !valCode.trim() || !valCustomer.trim()} onClick={validateCustomer}>
+            {valBusy ? <Spinner size={14} /> : <RefreshCw size={14} />} Validate customer
+          </button>
+        </div>
+        <p className="muted" style={{ fontSize: 11, margin: "8px 0 0" }}>
+          Sandbox examples: DAARSAT cable — code <span style={{ fontFamily: "monospace" }}>11310</span>, IUC <span style={{ fontFamily: "monospace" }}>01890003338</span> ·
+          Abuja electricity — code <span style={{ fontFamily: "monospace" }}>051758901</span>, meter <span style={{ fontFamily: "monospace" }}>12345678910</span>
+        </p>
+        {valMsg && <p style={{ fontSize: 12, margin: "8px 0 0", color: valMsg.startsWith("Valid") ? "#0e7a45" : "#b91c1c" }}>{valMsg}</p>}
       </div>
 
       <div className="adm-card">
