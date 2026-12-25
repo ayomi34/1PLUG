@@ -3,18 +3,40 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser, setRememberMe } from "@/lib/supabase";
-import { IconArrowRight } from "@/components/icons";
-import { Spinner } from "@/components/Loading";
 
 const CODE_LEN = 6;
+const RESEND_SECONDS = 300;
 
-function MailIcon({ size = 30 }: { size?: number }) {
+function VerifyMailIcon() {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="5" width="18" height="14" rx="2.5" />
-      <path d="m3.5 7 8.5 6 8.5-6" />
+    <svg width="88" height="88" viewBox="0 0 96 96" fill="none" aria-hidden="true">
+      <rect x="15" y="18" width="64" height="60" rx="15" fill="#55a24b" />
+      <path d="M26 35.5 47 53.5 68 33.5" stroke="#ffffff" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M27 65h40" stroke="#ffffff" strokeWidth="5" strokeLinecap="round" opacity="0.55" />
+      <polygon
+        points="78,6 81.5,14.2 90.4,14.7 83.5,20.4 85.7,29 78,24.3 70.3,29 72.5,20.4 65.6,14.7 74.5,14.2"
+        fill="#ffffff"
+        stroke="#55a24b"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
     </svg>
   );
+}
+
+function BackArrowIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19 12H5" />
+      <path d="m11 18-6-6 6-6" />
+    </svg>
+  );
+}
+
+function formatCountdown(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 export default function VerifyEmailPage() {
@@ -26,12 +48,17 @@ export default function VerifyEmailPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(60);
+  const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
 
   function focusInput(i: number) {
     const el = inputsRef.current[i];
     if (el) { el.focus(); el.select(); }
+  }
+
+  function goBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) router.back();
+    else router.push("/login");
   }
 
   useEffect(() => {
@@ -165,7 +192,7 @@ export default function VerifyEmailPage() {
       if (error) throw error;
       try { sessionStorage.setItem("1plug_pending_email", email.trim()); } catch {}
       setNotice("New code sent.");
-      setSecondsLeft(60);
+      setSecondsLeft(RESEND_SECONDS);
       setDigits(Array(CODE_LEN).fill(""));
       setTimeout(() => focusInput(0), 50);
     } catch (err: any) {
@@ -179,37 +206,42 @@ export default function VerifyEmailPage() {
 
   return (
     <main className="verify-shell">
-      <div className="verify-blob verify-blob-a" aria-hidden="true" />
-      <div className="verify-blob verify-blob-b" aria-hidden="true" />
+      <div className="verify-wrap">
+        <button type="button" className="verify-back-arrow" onClick={goBack} aria-label="Go back">
+          <BackArrowIcon />
+        </button>
 
-      <section className="verify-card">
-        <img src="/branding/logo-green.png" alt="1PLUG" className="verify-logo" />
+        <h1 className="verify-title">Verify Email</h1>
 
         <div className="verify-icon" aria-hidden="true">
-          <MailIcon />
+          <VerifyMailIcon />
         </div>
 
-        <h1 className="verify-title">Verify your email</h1>
-        <p className="verify-sub">Enter the 6-digit code we sent you.</p>
+        <h2 className="verify-heading">Verify Email</h2>
 
         {email && !editingEmail ? (
-          <div className="verify-chip">
-            <MailIcon size={15} />
-            <span>{email}</span>
-            <button type="button" className="verify-chip-btn" onClick={() => setEditingEmail(true)}>
-              Change
+          <p className="verify-sub">
+            6-digit One-Time-Password (OTP) is sent to
+            <br />
+            <button
+              type="button"
+              className="verify-email-text"
+              onClick={() => setEditingEmail(true)}
+              title="Tap to change email"
+            >
+              {email}
             </button>
-          </div>
+          </p>
         ) : (
-          <input
-            className="verify-email-input" type="email" value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email address" aria-label="Email address" autoComplete="email"
-          />
+          <>
+            <p className="verify-sub">6-digit One-Time-Password (OTP) is sent to</p>
+            <input
+              className="verify-email-input" type="email" value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email address" aria-label="Email address" autoComplete="email"
+            />
+          </>
         )}
-
-        {error && <div className="verify-alert verify-alert-error" role="alert">{error}</div>}
-        {notice && <div className="verify-alert verify-alert-success" role="status">{notice}</div>}
 
         <form onSubmit={(e) => { e.preventDefault(); void verifyCode(digits.join("")); }}>
           <div className="verify-otp" role="group" aria-label="Verification code">
@@ -229,26 +261,21 @@ export default function VerifyEmailPage() {
               />
             ))}
           </div>
-          <p className="verify-expiry">Code expires in 1 hour</p>
 
-          <button className="verify-btn" type="submit" disabled={busy || digits.join("").length < CODE_LEN}>
-            {busy ? <><Spinner size={17} /> Verifying…</> : <>Verify <IconArrowRight size={18} /></>}
-          </button>
+          {error && <div className="verify-alert verify-alert-error" role="alert">{error}</div>}
+          {notice && <div className="verify-alert verify-alert-success" role="status">{notice}</div>}
         </form>
 
         <p className="verify-resend">
           {secondsLeft > 0 ? (
-            <span>Resend code in {secondsLeft}s</span>
+            <span>Resend code in <strong>{formatCountdown(secondsLeft)}</strong></span>
           ) : (
             <button type="button" className="verify-resend-btn" onClick={() => void resendCode()} disabled={resendBusy}>
               {resendBusy ? "Sending…" : "Resend code"}
             </button>
           )}
         </p>
-        <p className="verify-back">
-          <a href="/login">Back to sign in</a>
-        </p>
-      </section>
+      </div>
     </main>
   );
 }
