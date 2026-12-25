@@ -956,11 +956,11 @@ export function ServicesSection({ notify, fail }: SectionProps) {
           <div className="svcfg-groups">
             {sgroup({ icon: <ShoppingCart size={17} />, bg: "#e6f6ee", fg: "#067647", label: "All VTU purchases", on: svc.enabled, onChange: (v) => major("All VTU purchases", (d) => { d.enabled = v; }) })}
             {sgroup({ icon: <Signal size={17} />, bg: "#fff1e5", fg: "#dc6803", label: "Airtime", on: svc.airtime.enabled, onChange: (v) => major("Airtime", (d) => { d.airtime.enabled = v; }), list: NETWORKS_LIST, get: (d) => d.airtime.networks, set: (d, k, v) => { d.airtime.networks[k] = v; } })}
-            {sgroup({ icon: <ChartColumn size={17} />, bg: "#eaf1fe", fg: "#175cd3", label: "Data", on: svc.data.enabled, onChange: (v) => major("Data bundles", (d) => { d.data.enabled = v; }), list: NETWORKS_LIST, get: (d) => d.data.networks, set: (d, k, v) => { d.data.networks[k] = v; } })}
+            {sgroup({ icon: <ChartColumn size={17} />, bg: "#dcf5e5", fg: "#027a48", label: "Data", on: svc.data.enabled, onChange: (v) => major("Data bundles", (d) => { d.data.enabled = v; }), list: NETWORKS_LIST, get: (d) => d.data.networks, set: (d, k, v) => { d.data.networks[k] = v; } })}
             {sgroup({ icon: <Tv size={17} />, bg: "#f4e9fd", fg: "#6941c6", label: "Cable TV", on: svc.cable.enabled, onChange: (v) => major("Cable TV", (d) => { d.cable.enabled = v; }), list: CABLE_LIST, get: (d) => d.cable.providers, set: (d, k, v) => { d.cable.providers[k] = v; } })}
             {sgroup({ icon: <Zap size={17} />, bg: "#fff4e0", fg: "#b54708", label: "Electricity", on: svc.electricity.enabled, onChange: (v) => major("Electricity", (d) => { d.electricity.enabled = v; }), list: DISCO_LIST, get: (d) => d.electricity.discos, set: (d, k, v) => { d.electricity.discos[k] = v; } })}
             {sgroup({ icon: <GraduationCap size={17} />, bg: "#e0f5f1", fg: "#0e9384", label: "Exam PINs", on: svc.exam.enabled, onChange: (v) => major("Exam PINs", (d) => { d.exam.enabled = v; }), list: EXAM_LIST, get: (d) => d.exam.products, set: (d, k, v) => { d.exam.products[k] = v; } })}
-            {sgroup({ icon: <IdCard size={17} />, bg: "#eaf4ff", fg: "#2e90fa", label: "ID slips (NIN)", on: svc.id_slip.enabled, onChange: (v) => major("ID slips", (d) => { d.id_slip.enabled = v; }) })}
+            {sgroup({ icon: <IdCard size={17} />, bg: "#e0f5f1", fg: "#0e9384", label: "ID slips (NIN)", on: svc.id_slip.enabled, onChange: (v) => major("ID slips", (d) => { d.id_slip.enabled = v; }) })}
           </div>
         </div>
       </div>
