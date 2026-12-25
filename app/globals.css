@@ -1403,3 +1403,19 @@ img, svg, video { max-width: 100%; }
   .tx-tablepanel { padding: 6px 12px 10px; }
 }
 .txp-titlebox > div { min-width: 0; }
+
+/* ---------- admin users page redesign ---------- */
+.usr-addbtn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--green-600); background: var(--green-600); color: #fff; font-size: 12.5px; font-weight: 500; cursor: pointer; font-family: inherit; }
+.usr-addbtn:hover { background: var(--green-700); }
+.usr-addbtn:disabled { opacity: .55; cursor: not-allowed; }
+.usr-filterbtn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--green-600); background: var(--green-600); color: #fff; font-size: 12.5px; font-weight: 500; cursor: pointer; font-family: inherit; flex: none; }
+.usr-filterbtn:hover { background: var(--green-700); }
+.usr-avatar { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--green-600); color: #fff; font-size: 11px; font-weight: 500; flex: none; }
+.usr-plan { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--line); background: #fbfdfc; color: #55655c; font-size: 11px; font-weight: 500; }
+.usr-iconbtn { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #cfe3d6; background: #fff; color: var(--green-700); cursor: pointer; }
+.usr-iconbtn:hover { background: #e9f8ef; }
+.usr-actions { display: flex; align-items: center; gap: 6px; }
+.usr-createfields { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.usr-createfields label { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.usr-pwrow { display: flex; gap: 8px; }
+.usr-pwrow .input { flex: 1; min-width: 0; }

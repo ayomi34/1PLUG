@@ -9,12 +9,13 @@ import {
   Crown, CalendarRange, ArrowDownUp, TrendingDown, CircleCheck,
   PieChart, UserPlus, FileBarChart2, Check, Bell, Headphones, ScrollText,
   ArrowRight, ArrowUpRight, ChevronDown, TrendingUp, Activity, Layers,
+  Eye, Pencil, EllipsisVertical, Download, Plus, UserCheck, BadgeCheck, ListFilter,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase";
 import { formatNgn } from "@/lib/site";
 import { Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
-import { api, fmtDate, Pill, statusPill, Kpi, LoadingBlock, type SectionId, type SectionProps } from "@/components/admin/shared";
+import { api, authHeaders, fmtDate, Pill, statusPill, Kpi, LoadingBlock, type SectionId, type SectionProps } from "@/components/admin/shared";
 import { PricingSection, ResellersSection } from "@/components/admin/extra-sections";
 import {
   TransactionsSection, ServicesSection, GatewaysSection,
@@ -634,6 +635,13 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
   const [users, setUsers] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
+  const [statusF, setStatusF] = useState("");
+  const [walletF, setWalletF] = useState("");
+  const [kycF, setKycF] = useState("");
+  const [joinedDays, setJoinedDays] = useState(0);
+  const [stats, setStats] = useState<any>(null);
+  const [deltas, setDeltas] = useState<any>(null);
   const [q, setQ] = useState("");
   const [appliedQ, setAppliedQ] = useState("");
   const [loading, setLoading] = useState(true);
@@ -643,19 +651,45 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
   const [adjAmount, setAdjAmount] = useState("");
   const [adjNote, setAdjNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [cName, setCName] = useState("");
+  const [cEmail, setCEmail] = useState("");
+  const [cPhone, setCPhone] = useState("");
+  const [cPassword, setCPassword] = useState("");
+  const detailRef = useRef<HTMLDivElement>(null);
+
+  const buildParams = useCallback((forExport = false) => {
+    const params = new URLSearchParams();
+    if (appliedQ) params.set("q", appliedQ);
+    if (statusF) params.set("status", statusF);
+    if (walletF) params.set("wallet", walletF);
+    if (kycF) params.set("kyc", kycF);
+    if (joinedDays > 0) params.set("joinedDays", String(joinedDays));
+    if (!forExport) {
+      params.set("page", String(page));
+      params.set("perPage", String(perPage));
+    }
+    return params;
+  }, [appliedQ, statusF, walletF, kycF, joinedDays, page, perPage]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await api(`/api/admin/users?q=${encodeURIComponent(appliedQ)}&page=${page}`);
+      const r = await api(`/api/admin/users?${buildParams()}`);
       setUsers(r.users || []);
       setTotal(r.total || 0);
+      setPerPage(r.perPage || 10);
+      setStats(r.stats || null);
+      setDeltas(r.deltas || null);
     } catch (e) {
       fail(e);
     } finally {
       setLoading(false);
     }
-  }, [appliedQ, page, fail]);
+  }, [buildParams, fail]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -678,6 +712,10 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
   useEffect(() => {
     if (focusUserId) setSelectedId(focusUserId);
   }, [focusUserId]);
+
+  useEffect(() => {
+    if (selectedId) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [selectedId]);
 
   async function adjust() {
     const amt = Number(adjAmount);
@@ -702,11 +740,11 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
     }
   }
 
-  async function sendUserEmail(action: "send_recovery" | "resend_confirmation") {
-    if (!selectedId) return;
+  async function sendEmailFor(id: string, action: "send_recovery" | "resend_confirmation") {
+    setMenuId(null);
     setBusy(true);
     try {
-      const r = await api(`/api/admin/users/${selectedId}`, {
+      const r = await api(`/api/admin/users/${id}`, {
         method: "POST",
         body: JSON.stringify({ action }),
       });
@@ -718,15 +756,16 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
     }
   }
 
-  async function toggleBan(banned: boolean) {
-    if (!selectedId) return;
+  async function toggleBanFor(id: string, banned: boolean) {
+    setMenuId(null);
     if (!window.confirm(banned ? "Ban this user? They will be signed out everywhere." : "Unban this user?"))
       return;
     setBusy(true);
     try {
-      await api(`/api/admin/users/${selectedId}`, { method: "POST", body: JSON.stringify({ action: banned ? "ban" : "unban" }) });
+      await api(`/api/admin/users/${id}`, { method: "POST", body: JSON.stringify({ action: banned ? "ban" : "unban" }) });
       notify(banned ? "User banned" : "User unbanned");
-      await loadDetail(selectedId);
+      await load();
+      if (selectedId === id) await loadDetail(id);
     } catch (e) {
       fail(e);
     } finally {
@@ -734,72 +773,300 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
     }
   }
 
-  const pages = Math.max(1, Math.ceil(total / 25));
+  async function exportUsers() {
+    setExporting(true);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch(`/api/admin/users/export?${buildParams(true)}`, { headers });
+      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "1plug-users.csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      notify("Export downloaded");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function generatePassword() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    const buf = new Uint32Array(12);
+    crypto.getRandomValues(buf);
+    setCPassword([...buf].map((n) => chars[n % chars.length]).join(""));
+  }
+
+  async function createUser(e: React.FormEvent) {
+    e.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cEmail.trim())) return fail(new Error("Enter a valid email address"));
+    if (cPassword.length < 8) return fail(new Error("Password must be at least 8 characters"));
+    setCreating(true);
+    try {
+      const r = await api("/api/admin/users", {
+        method: "POST",
+        body: JSON.stringify({ action: "create", email: cEmail.trim(), password: cPassword, fullName: cName.trim(), phone: cPhone.trim() }),
+      });
+      notify(`User created — ${r.email}`);
+      setShowCreate(false);
+      setCName(""); setCEmail(""); setCPhone(""); setCPassword("");
+      setPage(1);
+      await load();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  const showFrom = total === 0 ? 0 : (page - 1) * perPage + 1;
+  const showTo = Math.min(total, page * perPage);
+  const pageWindow = (): (number | "…")[] => {
+    if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+    const nums = [1, page - 1, page, page + 1, pages]
+      .filter((n, i, a) => n >= 1 && n <= pages && a.indexOf(n) === i)
+      .sort((a, b) => a - b);
+    const out: (number | "…")[] = [];
+    nums.forEach((n, i) => {
+      if (i > 0 && n - nums[i - 1] > 1) out.push("…");
+      out.push(n);
+    });
+    return out;
+  };
+
+  const initialsOf = (u: any) => {
+    const name = (u.fullName || "").trim();
+    if (name) {
+      const parts = name.split(/\s+/);
+      return (parts[0][0] + (parts[1]?.[0] || "")).toUpperCase();
+    }
+    const local = (u.email || "?").split("@")[0].replace(/[^a-zA-Z0-9]/g, "");
+    return (local.slice(0, 2) || "?").toUpperCase();
+  };
+
+  const fmtJoined = (iso: string) => {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "—";
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  };
+
+  const trend = (pct: number | null | undefined) => {
+    if (pct == null) return <span className="tx-trendnote">vs previous period</span>;
+    const cls = pct > 0 ? " up" : pct < 0 ? " down" : "";
+    return (
+      <span className={"tx-trend" + cls}>
+        {pct > 0 ? <TrendingUp size={12} /> : pct < 0 ? <TrendingDown size={12} /> : null}
+        {pct > 0 ? "+" : ""}{pct}%
+      </span>
+    );
+  };
+
+  const statusPill2 = (u: any) =>
+    u.suspended ? (
+      <span className="txp-status bad"><span className="dot" />Suspended</span>
+    ) : (
+      <span className="txp-status ok"><span className="dot" />Active</span>
+    );
+
+  const kycPill = (s: string | null) => {
+    if (s === "verified") return <span className="txp-status ok"><Check size={12} />Verified</span>;
+    if (s === "pending") return <span className="txp-status warn"><span className="dot" />Pending</span>;
+    if (s === "rejected") return <span className="txp-status bad"><span className="dot" />Rejected</span>;
+    return <span className="muted">—</span>;
+  };
+
+  const statCards = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <Users size={19} />, wm: <Users size={58} />, wmColor: "#067647",
+      value: stats ? Number(stats.totalUsers || 0).toLocaleString() : "—",
+      label: "Total Users", trendNode: trend(deltas?.totalPct),
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <UserCheck size={19} />, wm: <UserCheck size={58} />, wmColor: "#3538cd",
+      value: stats ? Number(stats.activeUsers || 0).toLocaleString() : "—",
+      label: "Active Users", trendNode: trend(null),
+    },
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <Ban size={19} />, wm: <Ban size={58} />, wmColor: "#b54708",
+      value: stats ? Number(stats.suspendedUsers || 0).toLocaleString() : "—",
+      label: "Suspended Users", trendNode: trend(null),
+    },
+    {
+      bg: "#e3f6f0", icoBg: "#067647", ico: <BadgeCheck size={19} />, wm: <ShieldCheck size={58} />, wmColor: "#067647",
+      value: stats ? Number(stats.kycVerified || 0).toLocaleString() : "—",
+      label: "KYC Verified", trendNode: trend(deltas?.kycPct),
+    },
+  ];
+
   const isBanned = !!detail?.auth?.bannedUntil && new Date(detail.auth.bannedUntil).getTime() > Date.now();
 
   return (
     <>
-      <div className="adm-card">
-                <form
-          className="adm-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setPage(1);
-            setAppliedQ(q.trim());
-          }}
-        >
-          <input
-            className="input adm-grow"
-            placeholder="Search users…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <button type="submit" className="btn adm-btn-sm"><Search size={14} /> Search</button>
-        </form>
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><Users size={19} /></span>
+          <div>
+            <h2 className="txp-title">Users</h2>
+            <p className="txp-sub">Manage your platform users, view details and control access.</p>
+          </div>
+        </div>
+        <div className="tx-headactions">
+          <button type="button" className="tx-exportbtn" onClick={exportUsers} disabled={exporting}>
+            <Download size={15} /> {exporting ? "Exporting…" : "Export Users"}
+          </button>
+          <button type="button" className="usr-addbtn" onClick={() => setShowCreate(true)}>
+            <Plus size={15} /> Add User
+          </button>
+        </div>
+      </div>
 
+      <div className="tx-statgrid">
+        {statCards.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              {c.trendNode}
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="tx-filters">
+        <div className="tx-selwrap">
+          <select value={statusF} onChange={(e) => { setStatusF(e.target.value); setPage(1); }} aria-label="Filter by status">
+            <option value="">All Status</option>
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+          </select>
+          <ChevronDown size={15} />
+        </div>
+        <div className="tx-selwrap">
+          <select value={walletF} onChange={(e) => { setWalletF(e.target.value); setPage(1); }} aria-label="Filter by wallet">
+            <option value="">All Wallets</option>
+            <option value="funded">With balance</option>
+            <option value="zero">Zero balance</option>
+          </select>
+          <ChevronDown size={15} />
+        </div>
+        <div className="tx-selwrap">
+          <select value={kycF} onChange={(e) => { setKycF(e.target.value); setPage(1); }} aria-label="Filter by KYC status">
+            <option value="">All KYC Status</option>
+            <option value="verified">Verified</option>
+            <option value="pending">Pending</option>
+            <option value="rejected">Rejected</option>
+            <option value="none">Not submitted</option>
+          </select>
+          <ChevronDown size={15} />
+        </div>
+        <div className="tx-selwrap">
+          <select value={String(joinedDays)} onChange={(e) => { setJoinedDays(Number(e.target.value)); setPage(1); }} aria-label="Filter by registration date">
+            <option value="0">All Time</option>
+            <option value="1">Today</option>
+            <option value="7">Last 7 Days</option>
+            <option value="30">Last 30 Days</option>
+          </select>
+          <ChevronDown size={15} />
+        </div>
+        <form
+          className="tx-searchbox"
+          onSubmit={(e) => { e.preventDefault(); setAppliedQ(q.trim()); setPage(1); }}
+        >
+          <Search size={15} />
+          <input placeholder="Search by name, email or phone…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
+          <button type="submit" className="btn ghost adm-btn-sm"><Search size={14} /> Search</button>
+        </form>
+        <button type="button" className="usr-filterbtn" onClick={() => load()}>
+          <ListFilter size={15} /> Filter
+        </button>
+      </div>
+
+      <div className="adm-panel tx-tablepanel">
         {loading ? (
           <div className="adm-empty"><Spinner size={24} /></div>
         ) : (
-          <div className="adm-tablewrap" style={{ marginTop: 12 }}>
+          <div className="adm-tablewrap">
             <table className="adm-table">
               <thead>
-                <tr><th>User</th><th>Phone</th><th>Balance</th><th>KYC</th><th>Joined</th><th></th></tr>
+                <tr><th>#</th><th>Avatar</th><th>Username</th><th>Full Name</th><th>Email</th><th>Phone</th><th>Plan</th><th>Status</th><th>KYC</th><th>Joined</th><th>Action</th></tr>
               </thead>
               <tbody>
-                {users.map((u) => (
+                {users.map((u, i) => (
                   <tr key={u.id} style={selectedId === u.id ? { background: "#f2faf5" } : undefined}>
-                    <td>
-                      <b>{u.fullName || "—"}</b>
-                      <div className="muted" style={{ fontSize: 11 }}>{u.email || u.id}</div>
-                      {u.accountId && <div className="muted" style={{ fontSize: 11 }}>Account ID: <b style={{ color: "inherit" }}>{u.accountId}</b></div>}
-                    </td>
+                    <td>{(page - 1) * perPage + i + 1}</td>
+                    <td><span className="usr-avatar">{initialsOf(u)}</span></td>
+                    <td title={u.accountId ? `Account ID: ${u.accountId}` : ""}>{(u.email || "").split("@")[0] || "—"}</td>
+                    <td>{u.fullName || "—"}</td>
+                    <td title={u.email || ""} style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis" }}>{u.email || "—"}</td>
                     <td>{u.phone || "—"}</td>
-                    <td>{formatNgn(Number(u.balance || 0))}</td>
-                    <td>{u.kycStatus ? statusPill(u.kycStatus) : <Pill tone="mut">none</Pill>}</td>
-                    <td>{fmtDate(u.createdAt)}</td>
+                    <td><span className="usr-plan">Free</span></td>
+                    <td>{statusPill2(u)}</td>
+                    <td>{kycPill(u.kycStatus)}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{fmtJoined(u.createdAt)}</td>
                     <td>
-                      <button type="button" className="btn ghost adm-btn-sm" onClick={() => setSelectedId(u.id)}>
-                        {selectedId === u.id ? "Viewing" : "View"}
-                      </button>
+                      <div className="usr-actions">
+                        <button type="button" className="usr-iconbtn" aria-label={`View ${u.email}`} onClick={() => setSelectedId(u.id)}><Eye size={15} /></button>
+                        <button type="button" className="usr-iconbtn" aria-label={`Edit ${u.email}`} onClick={() => setSelectedId(u.id)}><Pencil size={14} /></button>
+                        <div className="adm-menu-wrap">
+                          <button type="button" className="usr-iconbtn" aria-label="More actions" onClick={() => setMenuId(menuId === u.id ? null : u.id)}><EllipsisVertical size={15} /></button>
+                          {menuId === u.id && (
+                            <div className="adm-menu">
+                              <button onClick={() => toggleBanFor(u.id, !u.suspended)}>
+                                <Ban size={14} /> {u.suspended ? "Unban user" : "Ban user"}
+                              </button>
+                              <button onClick={() => sendEmailFor(u.id, "send_recovery")}>
+                                <Mail size={14} /> Send password reset
+                              </button>
+                              <button onClick={() => sendEmailFor(u.id, "resend_confirmation")}>
+                                <Mail size={14} /> Resend confirmation
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </td>
                   </tr>
                 ))}
                 {users.length === 0 && (
-                  <tr><td colSpan={6} className="adm-empty">No users found</td></tr>
+                  <tr><td colSpan={11} className="adm-empty">No users found</td></tr>
                 )}
               </tbody>
             </table>
           </div>
         )}
-        <div className="adm-pager">
-          <span>{total} users · page {page}/{pages}</span>
-          <button type="button" className="btn ghost adm-btn-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={14} /></button>
-          <button type="button" className="btn ghost adm-btn-sm" disabled={page >= pages} onClick={() => setPage(page + 1)}><ChevronRight size={14} /></button>
+      </div>
+
+      <div className="tx-pager">
+        <span>Showing {showFrom} – {showTo} of {total.toLocaleString()} users</span>
+        <div className="tx-pagebtns">
+          <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page"><ChevronLeft size={15} /></button>
+          {pageWindow().map((p, i) =>
+            p === "…" ? (
+              <span key={"dots" + i} className="tx-pagedots">…</span>
+            ) : (
+              <button key={p} type="button" className={"tx-pagenum" + (p === page ? " active" : "")} onClick={() => setPage(p)}>{p}</button>
+            )
+          )}
+          <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label="Next page"><ChevronRight size={15} /></button>
+          <span className="tx-selwrap tx-perpage">
+            <select value={String(perPage)} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }} aria-label="Users per page">
+              {[10, 25, 50].map((n) => <option key={n} value={String(n)}>{n}</option>)}
+            </select>
+            <ChevronDown size={14} />
+          </span>
         </div>
       </div>
 
       {selectedId && (
-        <div className="adm-card">
+        <div className="adm-card" ref={detailRef} style={{ marginTop: 16 }}>
           <h2>User detail</h2>
           {!detail ? (
             <div className="adm-empty"><Spinner size={24} /></div>
@@ -844,16 +1111,16 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
               </div>
 
               <div className="adm-actions" style={{ marginTop: 6 }}>
-                <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => sendUserEmail("send_recovery")}>
+                <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => sendEmailFor(selectedId, "send_recovery")}>
                   <Mail size={13} /> Send password reset email
                 </button>
-                <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => sendUserEmail("resend_confirmation")}>
+                <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => sendEmailFor(selectedId, "resend_confirmation")}>
                   <Mail size={13} /> Resend confirmation email
                 </button>
                 {isBanned ? (
-                  <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => toggleBan(false)}>Unban user</button>
+                  <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => toggleBanFor(selectedId, false)}>Unban user</button>
                 ) : (
-                  <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => toggleBan(true)}>
+                  <button type="button" className="btn ghost adm-btn-sm" disabled={busy} onClick={() => toggleBanFor(selectedId, true)}>
                     <Ban size={14} /> Ban user
                   </button>
                 )}
@@ -883,6 +1150,49 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
               </div>
             </>
           )}
+        </div>
+      )}
+
+      {showCreate && (
+        <div className="adm-modal-wrap" onClick={() => setShowCreate(false)}>
+          <div className="adm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="adm-drawer-head" style={{ marginBottom: 0 }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 500 }}>Add User</h3>
+              <button className="adm-icon-btn" onClick={() => setShowCreate(false)} aria-label="Close"><X size={17} /></button>
+            </div>
+            <form onSubmit={createUser}>
+              <div className="usr-createfields">
+                <label>
+                  Full name
+                  <input className="input" placeholder="Customer name" value={cName} onChange={(e) => setCName(e.target.value)} />
+                </label>
+                <label>
+                  Email address *
+                  <input className="input" type="email" placeholder="customer@example.com" value={cEmail} onChange={(e) => setCEmail(e.target.value)} required />
+                </label>
+                <label>
+                  Phone (optional)
+                  <input className="input" placeholder="08012345678" value={cPhone} onChange={(e) => setCPhone(e.target.value)} />
+                </label>
+                <label>
+                  Temporary password *
+                  <span className="usr-pwrow">
+                    <input className="input" placeholder="Min. 8 characters" value={cPassword} onChange={(e) => setCPassword(e.target.value)} required />
+                    <button type="button" className="btn ghost adm-btn-sm" onClick={generatePassword}>Generate</button>
+                  </span>
+                </label>
+              </div>
+              <p className="muted" style={{ fontSize: 11.5, marginTop: 10 }}>
+                The account is created confirmed and ready to use. Share the password with the customer securely — they can change it afterwards.
+              </p>
+              <div className="adm-actions" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+                <button type="button" className="btn ghost adm-btn-sm" onClick={() => setShowCreate(false)}>Cancel</button>
+                <button type="submit" className="usr-addbtn" disabled={creating}>
+                  <Plus size={15} /> {creating ? "Creating…" : "Create User"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </>
