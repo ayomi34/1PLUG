@@ -150,7 +150,17 @@ async function iswRequest(path: string, init?: { method?: string; body?: any; ti
     signal: AbortSignal.timeout(init?.timeoutMs || 60000),
   });
 
-  let res = await doFetch(await accessToken());
+  let res: Response;
+  try {
+    res = await doFetch(await accessToken());
+  } catch (e: any) {
+    // One retry on network-level failures (QA egress is intermittently
+    // flaky: "fetch failed"); true timeouts are not retried.
+    if (e?.name === "TimeoutError") throw e;
+    tokenCache = null;
+    await new Promise((r) => setTimeout(r, 800));
+    res = await doFetch(await accessToken(true));
+  }
   if (res.status === 401) {
     // Token rejected (expired early / revoked) — refresh once and retry.
     tokenCache = null;
@@ -201,17 +211,35 @@ export interface IswPaymentItem {
   amountKobo: string; isAmountFixed: boolean; itemFee: string; amountType: number;
 }
 
+// Catalogue responses change rarely — cache in-memory (10 min) to cut the
+// slow QA catalogue latencies (and, later, live API calls) dramatically.
+const catalogCache = new Map<string, { at: number; value: any }>();
+const CATALOG_TTL_MS = 10 * 60 * 1000;
+function catalogGet(key: string): any {
+  const e = catalogCache.get(key);
+  return e && Date.now() - e.at < CATALOG_TTL_MS ? e.value : undefined;
+}
+function catalogSet(key: string, value: any): any {
+  catalogCache.set(key, { at: Date.now(), value });
+  return value;
+}
+
 export async function iswGetCategories(): Promise<IswCategory[]> {
-  const { status, data } = await iswRequest("/services/categories");
+  const hit = catalogGet("cats");
+  if (hit) return hit;
+  const { status, data } = await iswRequest("/services/categories", { timeoutMs: 120000 });
   assertSuccess(status, data, "Get categories");
-  return (data?.BillerCategories || []).map((c: any) => ({
+  return catalogSet("cats", (data?.BillerCategories || []).map((c: any) => ({
     id: Number(c.Id), name: String(c.Name || ""), description: String(c.Description || ""),
-  }));
+  })));
 }
 
 export async function iswGetBillers(categoryId?: number): Promise<IswBiller[]> {
+  const cacheKey = `billers:${categoryId ?? "all"}`;
+  const hit = catalogGet(cacheKey);
+  if (hit) return hit;
   const path = categoryId ? `/services?categoryId=${encodeURIComponent(String(categoryId))}` : "/services";
-  const { status, data } = await iswRequest(path);
+  const { status, data } = await iswRequest(path, { timeoutMs: 120000 });
   assertSuccess(status, data, "Get billers");
   const out: IswBiller[] = [];
   for (const cat of data?.BillerList?.Category || []) {
@@ -230,13 +258,16 @@ export async function iswGetBillers(categoryId?: number): Promise<IswBiller[]> {
       });
     }
   }
-  return out;
+  return catalogSet(cacheKey, out);
 }
 
 export async function iswGetPaymentItems(billerId: number): Promise<IswPaymentItem[]> {
-  const { status, data } = await iswRequest(`/services/options?serviceid=${encodeURIComponent(String(billerId))}`);
+  const cacheKey = `items:${billerId}`;
+  const hit = catalogGet(cacheKey);
+  if (hit) return hit;
+  const { status, data } = await iswRequest(`/services/options?serviceid=${encodeURIComponent(String(billerId))}`, { timeoutMs: 120000 });
   assertSuccess(status, data, "Get payment items");
-  return (data?.PaymentItems || []).map((i: any) => ({
+  return catalogSet(cacheKey, (data?.PaymentItems || []).map((i: any) => ({
     id: String(i.Id ?? ""),
     name: String(i.Name || ""),
     billerName: String(i.BillerName || ""),
@@ -245,7 +276,7 @@ export async function iswGetPaymentItems(billerId: number): Promise<IswPaymentIt
     isAmountFixed: i.IsAmountFixed === true,
     itemFee: String(i.ItemFee ?? "0"),
     amountType: Number(i.AmountType ?? 0),
-  }));
+  })));
 }
 
 // ---- Customer validation ------------------------------------------------------
