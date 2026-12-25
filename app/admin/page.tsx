@@ -10,6 +10,7 @@ import {
   PieChart, UserPlus, FileBarChart2, Check, Bell, Headphones, ScrollText,
   ArrowRight, ArrowUpRight, ChevronDown, TrendingUp, Activity, Layers,
   Eye, Pencil, EllipsisVertical, Download, Plus, UserCheck, BadgeCheck, ListFilter,
+  Settings2, Play, Star, FileText, ChartColumn, Pause,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase";
 import { formatNgn } from "@/lib/site";
@@ -1201,7 +1202,7 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
 
 /* ---------------------------------------------------------- transactions */
 
-function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail: (e: any) => void }) {
+function ProvidersSection({ notify, fail, go }: { notify: (m: string) => void; fail: (e: any) => void; go: (tab: SectionId) => void }) {
   const [data, setData] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [iswBusy, setIswBusy] = useState(false);
@@ -1210,10 +1211,24 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
   const [valCustomer, setValCustomer] = useState("");
   const [valBusy, setValBusy] = useState(false);
   const [valMsg, setValMsg] = useState<string | null>(null);
+  const [statusF, setStatusF] = useState("");
+  const [rangeDays, setRangeDays] = useState(7);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const [checkedAt, setCheckedAt] = useState<Record<string, string>>({});
+  const iswRef = useRef<HTMLDivElement | null>(null);
+  const queueRef = useRef<HTMLDivElement | null>(null);
+
+  const stampChecked = useCallback((id: string) => {
+    setCheckedAt((prev) => ({ ...prev, [id]: new Date().toISOString() }));
+  }, []);
 
   const load = useCallback(async () => {
     try {
-      setData(await api("/api/admin/providers"));
+      const d = await api("/api/admin/providers");
+      setData(d);
+      const now = new Date().toISOString();
+      setCheckedAt((prev) => ({ ...prev, mz: prev.mz || now, smeplug: prev.smeplug || now, paystack: prev.paystack || now }));
     } catch (e) {
       fail(e);
     }
@@ -1235,15 +1250,20 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
     }
   }
 
-  async function testInterswitch() {
+  async function testInterswitch(): Promise<string> {
     setIswBusy(true);
     setIswMsg(null);
     try {
       const cats = await api("/api/admin/interswitch", { method: "POST", body: JSON.stringify({ action: "categories" }) });
       const billers = await api("/api/admin/interswitch", { method: "POST", body: JSON.stringify({ action: "billers", categoryId: 4 }) });
-      setIswMsg(`Connected — ${(cats.categories || []).length} categories, ${billers.count ?? 0} mobile/recharge billers reachable.`);
+      const msg = `Connected — ${(cats.categories || []).length} categories, ${billers.count ?? 0} mobile/recharge billers reachable.`;
+      setIswMsg(msg);
+      stampChecked("interswitch");
+      return msg;
     } catch (e: any) {
-      setIswMsg(`Connection failed: ${e?.message || "unknown error"}`);
+      const msg = `Connection failed: ${e?.message || "unknown error"}`;
+      setIswMsg(msg);
+      return msg;
     } finally {
       setIswBusy(false);
     }
@@ -1267,6 +1287,72 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
     }
   }
 
+  async function testProvider(r: any) {
+    setMenuFor(null);
+    if (r.id === "vtpass") {
+      notify("VTpass is retired — airtime/data now run on SMEPlug and cable/electricity/exam on MZ Telecoms.");
+      return;
+    }
+    setTestingId(r.id);
+    try {
+      if (r.id === "mz" || r.id === "smeplug") {
+        const res = await api("/api/admin/suppliers", { method: "POST", body: JSON.stringify({ action: "test", supplier: r.id }) });
+        stampChecked(r.id);
+        notify(res?.balance != null ? `${r.name} connection OK — float ${formatNgn(Number(res.balance))}` : `${r.name} connection OK`);
+        await load();
+      } else if (r.id === "interswitch") {
+        notify(await testInterswitch());
+      } else if (r.id === "paystack") {
+        await load();
+        stampChecked("paystack");
+        notify("Paystack balances refreshed");
+      }
+    } catch (e: any) {
+      notify(`${r.name} test failed: ${e?.message || "unknown error"}`);
+    } finally {
+      setTestingId(null);
+    }
+  }
+
+  async function testAll() {
+    setTestingId("__all");
+    const out: string[] = [];
+    for (const [id, label] of [["mz", "MZ Telecoms"], ["smeplug", "SMEPlug"]] as const) {
+      try {
+        const res = await api("/api/admin/suppliers", { method: "POST", body: JSON.stringify({ action: "test", supplier: id }) });
+        stampChecked(id);
+        out.push(`${label} OK${res?.balance != null ? ` (${formatNgn(Number(res.balance))})` : ""}`);
+      } catch {
+        out.push(`${label} FAILED`);
+      }
+    }
+    try {
+      const cats = await api("/api/admin/interswitch", { method: "POST", body: JSON.stringify({ action: "categories" }) });
+      stampChecked("interswitch");
+      out.push(`Interswitch OK (${(cats.categories || []).length} categories)`);
+    } catch {
+      out.push("Interswitch FAILED");
+    }
+    await load();
+    notify(`Provider check — ${out.join(" · ")}`);
+    setTestingId(null);
+  }
+
+  function openTool(r: any) {
+    setMenuFor(null);
+    const el = r.tool === "isw" ? iswRef.current : queueRef.current;
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const rel = (iso: string) => {
+    const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) return "Just now";
+    if (s < 3600) { const m = Math.floor(s / 60); return `${m} min${m === 1 ? "" : "s"} ago`; }
+    if (s < 86400) { const h = Math.floor(s / 3600); return `${h} hour${h === 1 ? "" : "s"} ago`; }
+    const d = Math.floor(s / 86400);
+    return `${d} day${d === 1 ? "" : "s"} ago`;
+  };
+
   if (!data)
     return (
       <div className="adm-empty">
@@ -1276,52 +1362,326 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
 
   const p = data.providers;
   const psBal = p.paystackBalanceNgn ? p.paystackBalanceNgn["NGN"] : null;
+  const overall = data.success30?.overall ?? null;
+  const lowCount = (p.mzLowBalance ? 1 : 0) + (p.smeLowBalance ? 1 : 0);
+
+  const provRows: any[] = [
+    {
+      id: "mz", name: "MZ Telecoms", sub: "Primary Supplier · Cable, Electricity, Exam & ID Slips",
+      initials: "MZ", color: "#067647", tool: "queue", priority: 1,
+      active: !!p.mzConfigured, low: !!p.mzLowBalance,
+      status: !p.mzConfigured ? { label: "Inactive", cls: "mut" } : p.mzLowBalance ? { label: "Low Balance", cls: "warn" } : { label: "Active", cls: "ok" },
+      success: data.success30?.mz ?? null, balance: p.mzBalanceNgn == null ? null : Number(p.mzBalanceNgn),
+    },
+    {
+      id: "smeplug", name: "SMEPlug", sub: "Main Supplier · Airtime & Data",
+      initials: "SM", color: "#dc6803", tool: "queue", priority: 2,
+      active: !!p.smeConfigured, low: !!p.smeLowBalance,
+      status: !p.smeConfigured ? { label: "Inactive", cls: "mut" } : p.smeLowBalance ? { label: "Low Balance", cls: "warn" } : { label: "Active", cls: "ok" },
+      success: data.success30?.smeplug ?? null, balance: p.smeBalanceNgn == null ? null : Number(p.smeBalanceNgn),
+    },
+    {
+      id: "paystack", name: "Paystack", sub: "Funding Gateway · Wallet Funding & MZ Top-ups",
+      initials: "PS", color: "#0077b6", tool: "queue", priority: 3,
+      active: !!p.paystackLive, low: false,
+      status: p.paystackLive ? { label: "Active", cls: "ok" } : { label: "Inactive", cls: "mut" },
+      success: null, balance: psBal == null ? null : Number(psBal),
+    },
+    {
+      id: "interswitch", name: "Interswitch",
+      sub: p.interswitch?.env === "production" ? "Validation Provider · Quickteller Bills" : "Validation Only · Sandbox (Quickteller)",
+      initials: "IS", color: "#d92d20", tool: "isw", priority: 4,
+      active: !!p.interswitch?.configured && p.interswitch?.env === "production", low: false,
+      status: !p.interswitch?.configured ? { label: "Inactive", cls: "mut" } : p.interswitch?.env === "production" ? { label: "Active", cls: "ok" } : { label: "Sandbox", cls: "warn" },
+      success: null, balance: null,
+    },
+    {
+      id: "vtpass", name: "VTpass", sub: "Retired · Replaced by SMEPlug & MZ Telecoms",
+      initials: "VT", color: "#6941c6", tool: null, priority: 5,
+      active: false, low: false,
+      status: { label: "Inactive", cls: "mut" },
+      success: null, balance: null,
+    },
+  ];
+
+  const activeCount = provRows.filter((r) => r.active).length;
+  const visibleRows = provRows.filter((r) => {
+    if (statusF === "active" && !r.active) return false;
+    if (statusF === "inactive" && (r.active || r.status.label !== "Inactive")) return false;
+    if (statusF === "low" && !r.low) return false;
+    if (statusF === "sandbox" && r.status.label !== "Sandbox") return false;
+    return true;
+  });
+
+  const statCards = [
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <CircleCheck size={19} />, wm: <Layers size={58} />, wmColor: "#067647",
+      value: String(provRows.length), label: "Total Providers", note: "All integrations",
+    },
+    {
+      bg: "#e9f8ef", icoBg: "#12b76a", ico: <Play size={19} />, wm: <Play size={58} />, wmColor: "#067647",
+      value: String(activeCount), label: "Active Providers", note: "Vending & funding live",
+    },
+    {
+      bg: "#fff3e0", icoBg: "#f79009", ico: <Pause size={19} />, wm: <Pause size={58} />, wmColor: "#b54708",
+      value: String(provRows.length - activeCount), label: "Inactive Providers", note: "Sandbox or retired",
+    },
+    {
+      bg: "#e9eefc", icoBg: "#6172f3", ico: <ChartColumn size={19} />, wm: <ChartColumn size={58} />, wmColor: "#3538cd",
+      value: overall == null ? "—" : `${overall}%`, label: "Success Rate", note: "Purchases · 30 days",
+    },
+    {
+      bg: "#fdecea", icoBg: "#f04438", ico: <AlertTriangle size={19} />, wm: <AlertTriangle size={58} />, wmColor: "#b42318",
+      value: String(lowCount), label: "Low Balance", note: "Top up supplier float",
+    },
+  ];
+
+  // Performance chart (daily purchase success rate, real ledger data)
+  const perf: { date: string; rate: number | null }[] = (data.performance || []).slice(-rangeDays);
+  const CW = 620, CH = 200, padL = 42, padR = 14, padT = 14, padB = 30;
+  const plotW = CW - padL - padR, plotH = CH - padT - padB;
+  const cx = (i: number) => padL + (perf.length <= 1 ? plotW / 2 : (i * plotW) / (perf.length - 1));
+  const cy = (rate: number) => padT + ((100 - rate) / 100) * plotH;
+  const pts = perf.map((d, i) => (d.rate == null ? null : { x: cx(i), y: cy(d.rate), date: d.date, rate: d.rate })).filter(Boolean) as { x: number; y: number; date: string; rate: number }[];
+  const labelStep = perf.length > 14 ? 5 : perf.length > 7 ? 2 : 1;
+  const fmtDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+  const quickActions = [
+    {
+      ico: <RefreshCw size={17} />, icoBg: "#e9f8ef", icoFg: "#067647", green: false,
+      title: "Refresh Balances", sub: "Reload live provider status",
+      onClick: () => load(), disabled: false,
+    },
+    {
+      ico: <ArrowDownUp size={17} />, icoBg: "#e9f8ef", icoFg: "#067647", green: true,
+      title: "Process MZ Top-ups", sub: "Replenish MZ float now",
+      onClick: () => process(), disabled: busy,
+    },
+    {
+      ico: <FileText size={17} />, icoBg: "#e9eefc", icoFg: "#3538cd", green: false,
+      title: "View Logs", sub: "Check API activity logs",
+      onClick: () => go("security"), disabled: false,
+    },
+    {
+      ico: <Settings2 size={17} />, icoBg: "#fff3e0", icoFg: "#b54708", green: false,
+      title: "Interswitch Tools", sub: "Test connection & validate",
+      onClick: () => iswRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), disabled: false,
+    },
+  ];
 
   return (
     <>
-      <div className="adm-grid">
-        <div className="adm-stat">
-          <div className="adm-stat-label">MZ Telecoms float</div>
-          <div className="adm-stat-value">{p.mzBalanceNgn == null ? "—" : formatNgn(p.mzBalanceNgn)}</div>
-          <div className="adm-stat-sub">
-            {p.mzConfigured ? (p.mzLowBalance ? <Pill tone="bad">LOW — top up MZ</Pill> : <Pill tone="ok">healthy</Pill>) : <Pill tone="mut">not configured</Pill>}
+      <div className="tx-head">
+        <div className="txp-titlebox">
+          <span className="txp-titleico"><Layers size={19} /></span>
+          <div>
+            <h2 className="txp-title">API Providers</h2>
+            <p className="txp-sub">Manage your VTU API providers, monitor performance and set priority.</p>
           </div>
         </div>
-        <div className="adm-stat">
-          <div className="adm-stat-label">Paystack settled balance</div>
-          <div className="adm-stat-value">{psBal == null ? "—" : formatNgn(psBal)}</div>
-          <div className="adm-stat-sub">{p.paystackLive ? "live" : "not configured"} · source of MZ top-ups</div>
+        <div className="tx-headactions">
+          <button type="button" className="usr-addbtn" disabled={testingId === "__all"} onClick={testAll}>
+            {testingId === "__all" ? <Spinner size={14} /> : <Play size={14} />} {testingId === "__all" ? "Testing…" : "Test All Providers"}
+          </button>
         </div>
-        <div className="adm-stat">
-          <div className="adm-stat-label">MZ auto top-up</div>
-          <div className="adm-stat-value" style={{ fontSize: 16, paddingTop: 4 }}>
-            {p.mzAutoTopup ? <Pill tone="ok">ON</Pill> : <Pill tone="warn">OFF</Pill>}
+      </div>
+
+      <div className="prov-statgrid">
+        {statCards.map((c) => (
+          <div key={c.label} className="tx-statcard" style={{ background: c.bg }}>
+            <span className="tx-statico" style={{ background: c.icoBg }}>{c.ico}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="tx-statval">{c.value}</div>
+              <div className="tx-statlabel">{c.label}</div>
+              <div className="tx-trendnote">{c.note}</div>
+            </div>
+            <span className="tx-statwm" style={{ color: c.wmColor }}>{c.wm}</span>
           </div>
-          <div className="adm-stat-sub">per-purchase replenishment · min batch {formatNgn(p.mzTopupMinNgn || 0)} · alert below {formatNgn(p.mzLowBalanceThresholdNgn)}</div>
+        ))}
+      </div>
+
+      <div className="adm-panel tx-tablepanel">
+        <div className="prov-listhead">
+          <div className="prov-listtitle"><Layers size={18} style={{ color: "#067647" }} /> API Providers List</div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <div className="tx-selwrap">
+              <select value={statusF} onChange={(e) => setStatusF(e.target.value)} aria-label="Filter by status">
+                <option value="">All Status</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="low">Low Balance</option>
+                <option value="sandbox">Sandbox</option>
+              </select>
+              <ChevronDown size={15} />
+            </div>
+            <button type="button" className="usr-filterbtn" onClick={load}><RefreshCw size={14} /> Refresh</button>
+          </div>
         </div>
-        <div className="adm-stat">
-          <div className="adm-stat-label">VTpass / markup</div>
-          <div className="adm-stat-value" style={{ fontSize: 16, paddingTop: 4 }}>
-            {p.vtpassLive ? <Pill tone="ok">VTpass live</Pill> : <Pill tone="bad">VTpass off</Pill>}
-          </div>
-          <div className="adm-stat-sub">markup {p.markupPercent}% (server env)</div>
+
+        <div className="adm-tablewrap">
+          <table className="adm-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Provider Name</th><th>Status</th><th>Priority</th><th>Success Rate</th>
+                <th>Avg Response</th><th>Balance</th><th>Last Check</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRows.map((r, i) => (
+                <tr key={r.id}>
+                  <td>{i + 1}</td>
+                  <td>
+                    <span className="svc-cell">
+                      <span className="svc-ava" style={{ background: r.color }}>{r.initials}</span>
+                      <span>
+                        <span style={{ fontWeight: 500, color: "#101828" }}>{r.name}</span>
+                        <span className="prov-name-sub">{r.sub}</span>
+                      </span>
+                    </span>
+                  </td>
+                  <td><span className={`txp-status ${r.status.cls}`}><span className="dot" />{r.status.label}</span></td>
+                  <td>
+                    <span className="prov-priority" style={{ color: r.active ? "#067647" : "#98a2b3" }}>
+                      <Star size={12} /> {r.priority}
+                    </span>
+                  </td>
+                  <td>{r.success == null ? <span className="muted">—</span> : <span className="prov-success">{r.success}%</span>}</td>
+                  <td className="muted">—</td>
+                  <td>
+                    {r.balance == null ? (
+                      <span className="muted">—</span>
+                    ) : (
+                      <span className={r.low ? "prov-balance-low" : undefined} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                        {formatNgn(r.balance)}{r.low ? <AlertTriangle size={13} /> : null}
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    {checkedAt[r.id] ? (
+                      <span className="prov-checked"><CircleCheck size={14} /> {rel(checkedAt[r.id])}</span>
+                    ) : (
+                      <span className="muted">Never</span>
+                    )}
+                  </td>
+                  <td>
+                    <div className="usr-actions">
+                      {r.id === "vtpass" ? (
+                        <button type="button" className="prov-retired" onClick={() => testProvider(r)}>Retired</button>
+                      ) : (
+                        <button type="button" className="prov-testbtn" disabled={testingId === r.id} onClick={() => testProvider(r)}>
+                          {testingId === r.id ? <Spinner size={12} /> : <Play size={12} />} Test
+                        </button>
+                      )}
+                      <button
+                        type="button" className="usr-iconbtn" aria-label={`Open ${r.name} tools`}
+                        onClick={() => r.tool ? openTool(r) : notify("VTpass is retired — there is nothing to configure.")}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <div className="adm-menu-wrap">
+                        <button
+                          type="button" className="usr-iconbtn" aria-label={`${r.name} actions`}
+                          onClick={() => setMenuFor(menuFor === r.id ? null : r.id)}
+                        >
+                          <EllipsisVertical size={16} />
+                        </button>
+                        {menuFor === r.id && (
+                          <>
+                            <div className="tx-filter-backdrop" onClick={() => setMenuFor(null)} />
+                            <div className="adm-menu" role="menu" style={{ zIndex: 60 }}>
+                              <button type="button" role="menuitem" onClick={() => testProvider(r)}><Play size={14} /> Test connection</button>
+                              {r.tool && (
+                                <button type="button" role="menuitem" onClick={() => openTool(r)}><Settings2 size={14} /> Open tools</button>
+                              )}
+                              <button type="button" role="menuitem" onClick={() => { setMenuFor(null); go("security"); }}><FileText size={14} /> View logs</button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {visibleRows.length === 0 && (
+                <tr><td colSpan={9} className="adm-empty">No providers match this filter</td></tr>
+              )}
+            </tbody>
+          </table>
         </div>
-        <div className="adm-stat">
-          <div className="adm-stat-label">Interswitch</div>
-          <div className="adm-stat-value" style={{ fontSize: 16, paddingTop: 4 }}>
-            {!p.interswitch?.configured ? <Pill tone="mut">Not configured</Pill> : p.interswitch.env === "production" ? <Pill tone="ok">Live</Pill> : <Pill tone="warn">Sandbox</Pill>}
+
+        <div className="prov-details">
+          <span>MZ auto top-up <b>{p.mzAutoTopup ? "ON" : "OFF"}</b> · min batch <b>{formatNgn(p.mzTopupMinNgn || 0)}</b></span>
+          {Number(p.mzLowBalanceThresholdNgn) > 0 && <span>MZ low-float alert below <b>{formatNgn(Number(p.mzLowBalanceThresholdNgn))}</b></span>}
+          {p.smeConfigured && Number(p.smeLowBalanceThresholdNgn) > 0 && <span>SMEPlug low-float alert below <b>{formatNgn(Number(p.smeLowBalanceThresholdNgn))}</b></span>}
+          <span>Platform markup <b>{p.markupPercent}%</b></span>
+          {p.interswitch?.configured && p.interswitch?.terminalId && <span>Interswitch terminal <b>{p.interswitch.terminalId}</b></span>}
+          <span>Success rate = completed ÷ (completed + failed) purchases, 30 days</span>
+        </div>
+      </div>
+
+      <div className="prov-split">
+        <div className="adm-card" style={{ margin: 0 }}>
+          <div className="prov-cardhead">
+            <div className="prov-listtitle"><ChartColumn size={18} style={{ color: "#067647" }} /> Provider Performance</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+              <span className="prov-legend"><span className="prov-legend-dot" /> Success Rate</span>
+              <div className="tx-selwrap">
+                <select value={rangeDays} onChange={(e) => setRangeDays(Number(e.target.value))} aria-label="Performance range">
+                  <option value={7}>Last 7 Days</option>
+                  <option value={30}>Last 30 Days</option>
+                </select>
+                <ChevronDown size={15} />
+              </div>
+            </div>
           </div>
-          <div className="adm-stat-sub">
-            {p.interswitch?.terminalId ? `terminal ${p.interswitch.terminalId}` : "add env vars after go-live approval"}
+          {pts.length === 0 ? (
+            <p className="muted" style={{ fontSize: 12.5, margin: "10px 4px 16px" }}>
+              No purchases in this period yet — the daily success rate will appear here once customers buy airtime, data, cable or exam PINs.
+            </p>
+          ) : (
+            <svg className="prov-chart" viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label="Daily purchase success rate">
+              {[0, 25, 50, 75, 100].map((g) => (
+                <g key={g}>
+                  <line x1={padL} x2={CW - padR} y1={cy(g)} y2={cy(g)} stroke="#eaecf0" strokeWidth="1" />
+                  <text x={padL - 8} y={cy(g) + 3} textAnchor="end" fontSize="10" fill="#98a2b3">{g}%</text>
+                </g>
+              ))}
+              {pts.length > 1 && (
+                <polyline points={pts.map((pt) => `${pt.x},${pt.y}`).join(" ")} fill="none" stroke="#12b76a" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+              )}
+              {pts.map((pt) => (
+                <circle key={pt.date} cx={pt.x} cy={pt.y} r="3.5" fill="#12b76a" stroke="#fff" strokeWidth="1.5">
+                  <title>{`${fmtDay(pt.date)} — ${pt.rate}% success`}</title>
+                </circle>
+              ))}
+              {perf.map((d, i) => (i % labelStep === 0 || i === perf.length - 1 ? (
+                <text key={d.date} x={cx(i)} y={CH - 8} textAnchor={i === perf.length - 1 ? "end" : i === 0 ? "start" : "middle"} fontSize="10" fill="#98a2b3">{fmtDay(d.date)}</text>
+              ) : null))}
+            </svg>
+          )}
+        </div>
+
+        <div className="adm-card" style={{ margin: 0 }}>
+          <div className="prov-listtitle" style={{ marginBottom: 12 }}><CircleCheck size={18} style={{ color: "#067647" }} /> Quick Actions</div>
+          <div className="prov-qa-grid">
+            {quickActions.map((a) => (
+              <button key={a.title} type="button" className="prov-qa" disabled={a.disabled} onClick={a.onClick}>
+                <span className="prov-qa-ico" style={{ background: a.icoBg, color: a.icoFg }}>{a.ico}</span>
+                <span>
+                  <span className={`prov-qa-title${a.green ? " green" : ""}`}>{a.title}</span>
+                  <span className="prov-qa-sub">{a.sub}</span>
+                </span>
+              </button>
+            ))}
           </div>
         </div>
       </div>
 
-      <div className="adm-card">
+      <div className="adm-card prov-scroll" ref={iswRef} style={{ marginTop: 14 }}>
         <div className="adm-row" style={{ justifyContent: "space-between" }}>
           <h2 style={{ margin: 0 }}>Interswitch (Quickteller)</h2>
           <div className="adm-actions">
-            <button type="button" className="btn adm-btn-sm" disabled={iswBusy || !p.interswitch?.configured} onClick={testInterswitch}>
+            <button type="button" className="btn adm-btn-sm" disabled={iswBusy || !p.interswitch?.configured} onClick={() => { void testInterswitch(); }}>
               {iswBusy ? <Spinner size={14} /> : <RefreshCw size={14} />} Test connection
             </button>
           </div>
@@ -1351,7 +1711,7 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
         {valMsg && <p style={{ fontSize: 12, margin: "8px 0 0", color: valMsg.startsWith("Valid") ? "#0e7a45" : "#b91c1c" }}>{valMsg}</p>}
       </div>
 
-      <div className="adm-card">
+      <div className="adm-card prov-scroll" ref={queueRef} style={{ marginTop: 14 }}>
         <div className="adm-row" style={{ justifyContent: "space-between" }}>
           <h2 style={{ margin: 0 }}>MZ replenishment queue</h2>
           <div className="adm-actions">
@@ -1371,7 +1731,7 @@ function ProvidersSection({ notify, fail }: { notify: (m: string) => void; fail:
                 <tr key={t.id}>
                   <td style={{ fontFamily: "monospace", fontSize: 11 }}>{t.reference}</td>
                   <td style={{ fontFamily: "monospace", fontSize: 11 }}>{t.purchase_reference}</td>
-                  <td>{formatNgn(Number(t.amount_naira))}</td>
+                  <td>{formatNgn(Number(t.amount ?? t.amount_naira))}</td>
                   <td>{statusPill(t.status === "transferred" ? "completed" : t.status)}</td>
                   <td>{t.attempts}</td>
                   <td className="muted" style={{ fontSize: 11 }}>{t.last_error || "—"}</td>

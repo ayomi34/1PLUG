@@ -751,7 +751,7 @@ export function ServicesSection({ notify, fail }: SectionProps) {
 
   return (
     <>
-      <div className="txp-head">
+      <div className="tx-head">
         <div className="txp-titlebox">
           <span className="txp-titleico"><Zap size={19} /></span>
           <div>
