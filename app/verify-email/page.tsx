@@ -203,13 +203,11 @@ export default function VerifyEmailPage() {
           <BackArrowIcon />
         </button>
 
-        <h1 className="verify-title">Verify Email</h1>
-
         <div className="verify-icon" aria-hidden="true">
           <VerifyMailIcon />
         </div>
 
-        <h2 className="verify-heading">Verify Email</h2>
+        <h1 className="verify-heading">Verify Email</h1>
 
         {email && !editingEmail ? (
           <p className="verify-sub">
