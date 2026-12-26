@@ -1,96 +1,1609 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#ffffff" />
-<title>OnePlug — Offline</title>
-<style>
-  /* Clean offline page: white canvas, flat plug illustration,
-     solid green Retry. Locked to one screen (100dvh, no scrolling). */
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; overflow: hidden; }
-  body {
-    font-family: Poppins, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: #ffffff;
-    color: #101613;
-    height: 100dvh;
-    display: flex; flex-direction: column;
-    padding-top: env(safe-area-inset-top);
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OnePlug — Connection Lost</title>
+
+  <style>
+  /* Tailwind utilities compiled + inlined: the offline page must render with no network (CDN unreachable while offline). Font stack falls back to system sans when Inter is unavailable offline. */
+*, ::before, ::after {
+  --tw-border-spacing-x: 0;
+  --tw-border-spacing-y: 0;
+  --tw-translate-x: 0;
+  --tw-translate-y: 0;
+  --tw-rotate: 0;
+  --tw-skew-x: 0;
+  --tw-skew-y: 0;
+  --tw-scale-x: 1;
+  --tw-scale-y: 1;
+  --tw-pan-x:  ;
+  --tw-pan-y:  ;
+  --tw-pinch-zoom:  ;
+  --tw-scroll-snap-strictness: proximity;
+  --tw-gradient-from-position:  ;
+  --tw-gradient-via-position:  ;
+  --tw-gradient-to-position:  ;
+  --tw-ordinal:  ;
+  --tw-slashed-zero:  ;
+  --tw-numeric-figure:  ;
+  --tw-numeric-spacing:  ;
+  --tw-numeric-fraction:  ;
+  --tw-ring-inset:  ;
+  --tw-ring-offset-width: 0px;
+  --tw-ring-offset-color: #fff;
+  --tw-ring-color: rgb(59 130 246 / 0.5);
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-shadow: 0 0 #0000;
+  --tw-shadow-colored: 0 0 #0000;
+  --tw-blur:  ;
+  --tw-brightness:  ;
+  --tw-contrast:  ;
+  --tw-grayscale:  ;
+  --tw-hue-rotate:  ;
+  --tw-invert:  ;
+  --tw-saturate:  ;
+  --tw-sepia:  ;
+  --tw-drop-shadow:  ;
+  --tw-backdrop-blur:  ;
+  --tw-backdrop-brightness:  ;
+  --tw-backdrop-contrast:  ;
+  --tw-backdrop-grayscale:  ;
+  --tw-backdrop-hue-rotate:  ;
+  --tw-backdrop-invert:  ;
+  --tw-backdrop-opacity:  ;
+  --tw-backdrop-saturate:  ;
+  --tw-backdrop-sepia:  ;
+  --tw-contain-size:  ;
+  --tw-contain-layout:  ;
+  --tw-contain-paint:  ;
+  --tw-contain-style:  ;
+}
+
+::backdrop {
+  --tw-border-spacing-x: 0;
+  --tw-border-spacing-y: 0;
+  --tw-translate-x: 0;
+  --tw-translate-y: 0;
+  --tw-rotate: 0;
+  --tw-skew-x: 0;
+  --tw-skew-y: 0;
+  --tw-scale-x: 1;
+  --tw-scale-y: 1;
+  --tw-pan-x:  ;
+  --tw-pan-y:  ;
+  --tw-pinch-zoom:  ;
+  --tw-scroll-snap-strictness: proximity;
+  --tw-gradient-from-position:  ;
+  --tw-gradient-via-position:  ;
+  --tw-gradient-to-position:  ;
+  --tw-ordinal:  ;
+  --tw-slashed-zero:  ;
+  --tw-numeric-figure:  ;
+  --tw-numeric-spacing:  ;
+  --tw-numeric-fraction:  ;
+  --tw-ring-inset:  ;
+  --tw-ring-offset-width: 0px;
+  --tw-ring-offset-color: #fff;
+  --tw-ring-color: rgb(59 130 246 / 0.5);
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-shadow: 0 0 #0000;
+  --tw-shadow-colored: 0 0 #0000;
+  --tw-blur:  ;
+  --tw-brightness:  ;
+  --tw-contrast:  ;
+  --tw-grayscale:  ;
+  --tw-hue-rotate:  ;
+  --tw-invert:  ;
+  --tw-saturate:  ;
+  --tw-sepia:  ;
+  --tw-drop-shadow:  ;
+  --tw-backdrop-blur:  ;
+  --tw-backdrop-brightness:  ;
+  --tw-backdrop-contrast:  ;
+  --tw-backdrop-grayscale:  ;
+  --tw-backdrop-hue-rotate:  ;
+  --tw-backdrop-invert:  ;
+  --tw-backdrop-opacity:  ;
+  --tw-backdrop-saturate:  ;
+  --tw-backdrop-sepia:  ;
+  --tw-contain-size:  ;
+  --tw-contain-layout:  ;
+  --tw-contain-paint:  ;
+  --tw-contain-style:  ;
+}
+
+/*
+! tailwindcss v3.4.19 | MIT License | https://tailwindcss.com
+*/
+
+/*
+1. Prevent padding and border from affecting element width. (https://github.com/mozdevs/cssremedy/issues/4)
+2. Allow adding a border to an element by just adding a border-width. (https://github.com/tailwindcss/tailwindcss/pull/116)
+*/
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  /* 1 */
+  border-width: 0;
+  /* 2 */
+  border-style: solid;
+  /* 2 */
+  border-color: #e5e7eb;
+  /* 2 */
+}
+
+::before,
+::after {
+  --tw-content: '';
+}
+
+/*
+1. Use a consistent sensible line-height in all browsers.
+2. Prevent adjustments of font size after orientation changes in iOS.
+3. Use a more readable tab size.
+4. Use the user's configured `sans` font-family by default.
+5. Use the user's configured `sans` font-feature-settings by default.
+6. Use the user's configured `sans` font-variation-settings by default.
+7. Disable tap highlights on iOS
+*/
+
+html,
+:host {
+  line-height: 1.5;
+  /* 1 */
+  -webkit-text-size-adjust: 100%;
+  /* 2 */
+  -moz-tab-size: 4;
+  /* 3 */
+  -o-tab-size: 4;
+     tab-size: 4;
+  /* 3 */
+  font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif;
+  /* 4 */
+  font-feature-settings: normal;
+  /* 5 */
+  font-variation-settings: normal;
+  /* 6 */
+  -webkit-tap-highlight-color: transparent;
+  /* 7 */
+}
+
+/*
+1. Remove the margin in all browsers.
+2. Inherit line-height from `html` so users can set them as a class directly on the `html` element.
+*/
+
+body {
+  margin: 0;
+  /* 1 */
+  line-height: inherit;
+  /* 2 */
+}
+
+/*
+1. Add the correct height in Firefox.
+2. Correct the inheritance of border color in Firefox. (https://bugzilla.mozilla.org/show_bug.cgi?id=190655)
+3. Ensure horizontal rules are visible by default.
+*/
+
+hr {
+  height: 0;
+  /* 1 */
+  color: inherit;
+  /* 2 */
+  border-top-width: 1px;
+  /* 3 */
+}
+
+/*
+Add the correct text decoration in Chrome, Edge, and Safari.
+*/
+
+abbr:where([title]) {
+  -webkit-text-decoration: underline dotted;
+          text-decoration: underline dotted;
+}
+
+/*
+Remove the default font size and weight for headings.
+*/
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+/*
+Reset links to optimize for opt-in styling instead of opt-out.
+*/
+
+a {
+  color: inherit;
+  text-decoration: inherit;
+}
+
+/*
+Add the correct font weight in Edge and Safari.
+*/
+
+b,
+strong {
+  font-weight: bolder;
+}
+
+/*
+1. Use the user's configured `mono` font-family by default.
+2. Use the user's configured `mono` font-feature-settings by default.
+3. Use the user's configured `mono` font-variation-settings by default.
+4. Correct the odd `em` font sizing in all browsers.
+*/
+
+code,
+kbd,
+samp,
+pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  /* 1 */
+  font-feature-settings: normal;
+  /* 2 */
+  font-variation-settings: normal;
+  /* 3 */
+  font-size: 1em;
+  /* 4 */
+}
+
+/*
+Add the correct font size in all browsers.
+*/
+
+small {
+  font-size: 80%;
+}
+
+/*
+Prevent `sub` and `sup` elements from affecting the line height in all browsers.
+*/
+
+sub,
+sup {
+  font-size: 75%;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+
+sub {
+  bottom: -0.25em;
+}
+
+sup {
+  top: -0.5em;
+}
+
+/*
+1. Remove text indentation from table contents in Chrome and Safari. (https://bugs.chromium.org/p/chromium/issues/detail?id=999088, https://bugs.webkit.org/show_bug.cgi?id=201297)
+2. Correct table border color inheritance in all Chrome and Safari. (https://bugs.chromium.org/p/chromium/issues/detail?id=935729, https://bugs.webkit.org/show_bug.cgi?id=195016)
+3. Remove gaps between table borders by default.
+*/
+
+table {
+  text-indent: 0;
+  /* 1 */
+  border-color: inherit;
+  /* 2 */
+  border-collapse: collapse;
+  /* 3 */
+}
+
+/*
+1. Change the font styles in all browsers.
+2. Remove the margin in Firefox and Safari.
+3. Remove default padding in all browsers.
+*/
+
+button,
+input,
+optgroup,
+select,
+textarea {
+  font-family: inherit;
+  /* 1 */
+  font-feature-settings: inherit;
+  /* 1 */
+  font-variation-settings: inherit;
+  /* 1 */
+  font-size: 100%;
+  /* 1 */
+  font-weight: inherit;
+  /* 1 */
+  line-height: inherit;
+  /* 1 */
+  letter-spacing: inherit;
+  /* 1 */
+  color: inherit;
+  /* 1 */
+  margin: 0;
+  /* 2 */
+  padding: 0;
+  /* 3 */
+}
+
+/*
+Remove the inheritance of text transform in Edge and Firefox.
+*/
+
+button,
+select {
+  text-transform: none;
+}
+
+/*
+1. Correct the inability to style clickable types in iOS and Safari.
+2. Remove default button styles.
+*/
+
+button,
+input:where([type='button']),
+input:where([type='reset']),
+input:where([type='submit']) {
+  -webkit-appearance: button;
+  /* 1 */
+  background-color: transparent;
+  /* 2 */
+  background-image: none;
+  /* 2 */
+}
+
+/*
+Use the modern Firefox focus style for all focusable elements.
+*/
+
+:-moz-focusring {
+  outline: auto;
+}
+
+/*
+Remove the additional `:invalid` styles in Firefox. (https://github.com/mozilla/gecko-dev/blob/2f9eacd9d3d995c937b4251a5557d95d494c9be1/layout/style/res/forms.css#L728-L737)
+*/
+
+:-moz-ui-invalid {
+  box-shadow: none;
+}
+
+/*
+Add the correct vertical alignment in Chrome and Firefox.
+*/
+
+progress {
+  vertical-align: baseline;
+}
+
+/*
+Correct the cursor style of increment and decrement buttons in Safari.
+*/
+
+::-webkit-inner-spin-button,
+::-webkit-outer-spin-button {
+  height: auto;
+}
+
+/*
+1. Correct the odd appearance in Chrome and Safari.
+2. Correct the outline style in Safari.
+*/
+
+[type='search'] {
+  -webkit-appearance: textfield;
+  /* 1 */
+  outline-offset: -2px;
+  /* 2 */
+}
+
+/*
+Remove the inner padding in Chrome and Safari on macOS.
+*/
+
+::-webkit-search-decoration {
+  -webkit-appearance: none;
+}
+
+/*
+1. Correct the inability to style clickable types in iOS and Safari.
+2. Change font properties to `inherit` in Safari.
+*/
+
+::-webkit-file-upload-button {
+  -webkit-appearance: button;
+  /* 1 */
+  font: inherit;
+  /* 2 */
+}
+
+/*
+Add the correct display in Chrome and Safari.
+*/
+
+summary {
+  display: list-item;
+}
+
+/*
+Removes the default spacing and border for appropriate elements.
+*/
+
+blockquote,
+dl,
+dd,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+hr,
+figure,
+p,
+pre {
+  margin: 0;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+ol,
+ul,
+menu {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/*
+Reset default styling for dialogs.
+*/
+
+dialog {
+  padding: 0;
+}
+
+/*
+Prevent resizing textareas horizontally by default.
+*/
+
+textarea {
+  resize: vertical;
+}
+
+/*
+1. Reset the default placeholder opacity in Firefox. (https://github.com/tailwindlabs/tailwindcss/issues/3300)
+2. Set the default placeholder color to the user's configured gray 400 color.
+*/
+
+input::-moz-placeholder, textarea::-moz-placeholder {
+  opacity: 1;
+  /* 1 */
+  color: #9ca3af;
+  /* 2 */
+}
+
+input::placeholder,
+textarea::placeholder {
+  opacity: 1;
+  /* 1 */
+  color: #9ca3af;
+  /* 2 */
+}
+
+/*
+Set the default cursor for buttons.
+*/
+
+button,
+[role="button"] {
+  cursor: pointer;
+}
+
+/*
+Make sure disabled buttons don't get the pointer cursor.
+*/
+
+:disabled {
+  cursor: default;
+}
+
+/*
+1. Make replaced elements `display: block` by default. (https://github.com/mozdevs/cssremedy/issues/14)
+2. Add `vertical-align: middle` to align replaced elements more sensibly by default. (https://github.com/jensimmons/cssremedy/issues/14#issuecomment-634934210)
+   This can trigger a poorly considered lint error in some tools but is included by design.
+*/
+
+img,
+svg,
+video,
+canvas,
+audio,
+iframe,
+embed,
+object {
+  display: block;
+  /* 1 */
+  vertical-align: middle;
+  /* 2 */
+}
+
+/*
+Constrain images and videos to the parent width and preserve their intrinsic aspect ratio. (https://github.com/mozdevs/cssremedy/issues/14)
+*/
+
+img,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Make elements with the HTML hidden attribute stay hidden by default */
+
+[hidden]:where(:not([hidden="until-found"])) {
+  display: none;
+}
+
+.container {
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .container {
+    max-width: 640px;
+  }
+}
+
+@media (min-width: 768px) {
+  .container {
+    max-width: 768px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .container {
+    max-width: 1024px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .container {
+    max-width: 1280px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .container {
+    max-width: 1536px;
+  }
+}
+
+.pointer-events-none {
+  pointer-events: none;
+}
+
+.fixed {
+  position: fixed;
+}
+
+.absolute {
+  position: absolute;
+}
+
+.relative {
+  position: relative;
+}
+
+.inset-0 {
+  inset: 0px;
+}
+
+.bottom-6 {
+  bottom: 1.5rem;
+}
+
+.left-1\/2 {
+  left: 50%;
+}
+
+.z-10 {
+  z-index: 10;
+}
+
+.z-50 {
+  z-index: 50;
+}
+
+.mx-auto {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.my-4 {
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}
+
+.mb-2 {
+  margin-bottom: 0.5rem;
+}
+
+.mb-3 {
+  margin-bottom: 0.75rem;
+}
+
+.mt-6 {
+  margin-top: 1.5rem;
+}
+
+.mt-7 {
+  margin-top: 1.75rem;
+}
+
+.block {
+  display: block;
+}
+
+.flex {
+  display: flex;
+}
+
+.inline-flex {
+  display: inline-flex;
+}
+
+.grid {
+  display: grid;
+}
+
+.hidden {
+  display: none;
+}
+
+.aspect-square {
+  aspect-ratio: 1 / 1;
+}
+
+.h-2 {
+  height: 0.5rem;
+}
+
+.h-4 {
+  height: 1rem;
+}
+
+.h-7 {
+  height: 1.75rem;
+}
+
+.h-9 {
+  height: 2.25rem;
+}
+
+.h-full {
+  height: 100%;
+}
+
+.min-h-screen {
+  min-height: 100vh;
+}
+
+.w-2 {
+  width: 0.5rem;
+}
+
+.w-4 {
+  width: 1rem;
+}
+
+.w-7 {
+  width: 1.75rem;
+}
+
+.w-9 {
+  width: 2.25rem;
+}
+
+.w-full {
+  width: 100%;
+}
+
+.max-w-\[300px\] {
+  max-width: 300px;
+}
+
+.max-w-\[330px\] {
+  max-width: 330px;
+}
+
+.max-w-\[430px\] {
+  max-width: 430px;
+}
+
+.flex-1 {
+  flex: 1 1 0%;
+}
+
+.shrink-0 {
+  flex-shrink: 0;
+}
+
+.-translate-x-1\/2 {
+  --tw-translate-x: -50%;
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+}
+
+.transform {
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+.select-none {
+  -webkit-user-select: none;
+     -moz-user-select: none;
+          user-select: none;
+}
+
+.grid-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.flex-col {
+  flex-direction: column;
+}
+
+.items-center {
+  align-items: center;
+}
+
+.justify-end {
+  justify-content: flex-end;
+}
+
+.justify-center {
+  justify-content: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+.gap-2 {
+  gap: 0.5rem;
+}
+
+.gap-3 {
+  gap: 0.75rem;
+}
+
+.gap-3\.5 {
+  gap: 0.875rem;
+}
+
+.overflow-hidden {
+  overflow: hidden;
+}
+
+.overflow-visible {
+  overflow: visible;
+}
+
+.whitespace-nowrap {
+  white-space: nowrap;
+}
+
+.rounded-2xl {
+  border-radius: 1rem;
+}
+
+.rounded-full {
+  border-radius: 9999px;
+}
+
+.rounded-xl {
+  border-radius: 0.75rem;
+}
+
+.border {
+  border-width: 1px;
+}
+
+.border-2 {
+  border-width: 2px;
+}
+
+.border-amber-200\/80 {
+  border-color: rgb(253 230 138 / 0.8);
+}
+
+.border-emerald-200\/80 {
+  border-color: rgb(167 243 208 / 0.8);
+}
+
+.border-slate-200 {
+  --tw-border-opacity: 1;
+  border-color: rgb(226 232 240 / var(--tw-border-opacity, 1));
+}
+
+.border-white\/30 {
+  border-color: rgb(255 255 255 / 0.3);
+}
+
+.border-t-white {
+  --tw-border-opacity: 1;
+  border-top-color: rgb(255 255 255 / var(--tw-border-opacity, 1));
+}
+
+.bg-amber-400 {
+  --tw-bg-opacity: 1;
+  background-color: rgb(251 191 36 / var(--tw-bg-opacity, 1));
+}
+
+.bg-amber-50 {
+  --tw-bg-opacity: 1;
+  background-color: rgb(255 251 235 / var(--tw-bg-opacity, 1));
+}
+
+.bg-emerald-400 {
+  --tw-bg-opacity: 1;
+  background-color: rgb(52 211 153 / var(--tw-bg-opacity, 1));
+}
+
+.bg-emerald-50 {
+  --tw-bg-opacity: 1;
+  background-color: rgb(236 253 245 / var(--tw-bg-opacity, 1));
+}
+
+.bg-oneplug {
+  --tw-bg-opacity: 1;
+  background-color: rgb(0 158 73 / var(--tw-bg-opacity, 1));
+}
+
+.bg-slate-50\/60 {
+  background-color: rgb(248 250 252 / 0.6);
+}
+
+.bg-slate-900 {
+  --tw-bg-opacity: 1;
+  background-color: rgb(15 23 42 / var(--tw-bg-opacity, 1));
+}
+
+.bg-white {
+  --tw-bg-opacity: 1;
+  background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
+}
+
+.p-4 {
+  padding: 1rem;
+}
+
+.px-2 {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+.px-4 {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.px-6 {
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+
+.py-2\.5 {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+}
+
+.py-3\.5 {
+  padding-top: 0.875rem;
+  padding-bottom: 0.875rem;
+}
+
+.py-6 {
+  padding-top: 1.5rem;
+  padding-bottom: 1.5rem;
+}
+
+.pt-4 {
+  padding-top: 1rem;
+}
+
+.text-left {
+  text-align: left;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.font-sans {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif;
+}
+
+.text-\[12px\] {
+  font-size: 12px;
+}
+
+.text-\[13px\] {
+  font-size: 13px;
+}
+
+.text-\[14\.5px\] {
+  font-size: 14.5px;
+}
+
+.text-\[15px\] {
+  font-size: 15px;
+}
+
+.text-\[28px\] {
+  font-size: 28px;
+}
+
+.font-bold {
+  font-weight: 700;
+}
+
+.font-medium {
+  font-weight: 500;
+}
+
+.font-semibold {
+  font-weight: 600;
+}
+
+.leading-relaxed {
+  line-height: 1.625;
+}
+
+.leading-snug {
+  line-height: 1.375;
+}
+
+.leading-tight {
+  line-height: 1.25;
+}
+
+.tracking-tight {
+  letter-spacing: -0.025em;
+}
+
+.text-amber-600 {
+  --tw-text-opacity: 1;
+  color: rgb(217 119 6 / var(--tw-text-opacity, 1));
+}
+
+.text-emerald-500 {
+  --tw-text-opacity: 1;
+  color: rgb(16 185 129 / var(--tw-text-opacity, 1));
+}
+
+.text-emerald-600 {
+  --tw-text-opacity: 1;
+  color: rgb(5 150 105 / var(--tw-text-opacity, 1));
+}
+
+.text-slate-400 {
+  --tw-text-opacity: 1;
+  color: rgb(148 163 184 / var(--tw-text-opacity, 1));
+}
+
+.text-slate-500 {
+  --tw-text-opacity: 1;
+  color: rgb(100 116 139 / var(--tw-text-opacity, 1));
+}
+
+.text-slate-600 {
+  --tw-text-opacity: 1;
+  color: rgb(71 85 105 / var(--tw-text-opacity, 1));
+}
+
+.text-slate-700 {
+  --tw-text-opacity: 1;
+  color: rgb(51 65 85 / var(--tw-text-opacity, 1));
+}
+
+.text-slate-900 {
+  --tw-text-opacity: 1;
+  color: rgb(15 23 42 / var(--tw-text-opacity, 1));
+}
+
+.text-white {
+  --tw-text-opacity: 1;
+  color: rgb(255 255 255 / var(--tw-text-opacity, 1));
+}
+
+.antialiased {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.shadow-\[0_6px_18px_-4px_rgba\(0\2c 158\2c 73\2c 0\.45\)\] {
+  --tw-shadow: 0 6px 18px -4px rgba(0,158,73,0.45);
+  --tw-shadow-colored: 0 6px 18px -4px var(--tw-shadow-color);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+.shadow-lg {
+  --tw-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --tw-shadow-colored: 0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+.ring {
+  --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
+  --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);
+  box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
+}
+
+.filter {
+  filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
+}
+
+.transition-all {
+  transition-property: all;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+.transition-colors {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+.duration-300 {
+  transition-duration: 300ms;
+}
+
+.ease-in-out {
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.selection\:bg-emerald-100 *::-moz-selection {
+  --tw-bg-opacity: 1;
+  background-color: rgb(209 250 229 / var(--tw-bg-opacity, 1));
+}
+
+.selection\:bg-emerald-100 *::selection {
+  --tw-bg-opacity: 1;
+  background-color: rgb(209 250 229 / var(--tw-bg-opacity, 1));
+}
+
+.selection\:text-emerald-900 *::-moz-selection {
+  --tw-text-opacity: 1;
+  color: rgb(6 78 59 / var(--tw-text-opacity, 1));
+}
+
+.selection\:text-emerald-900 *::selection {
+  --tw-text-opacity: 1;
+  color: rgb(6 78 59 / var(--tw-text-opacity, 1));
+}
+
+.selection\:bg-emerald-100::-moz-selection {
+  --tw-bg-opacity: 1;
+  background-color: rgb(209 250 229 / var(--tw-bg-opacity, 1));
+}
+
+.selection\:bg-emerald-100::selection {
+  --tw-bg-opacity: 1;
+  background-color: rgb(209 250 229 / var(--tw-bg-opacity, 1));
+}
+
+.selection\:text-emerald-900::-moz-selection {
+  --tw-text-opacity: 1;
+  color: rgb(6 78 59 / var(--tw-text-opacity, 1));
+}
+
+.selection\:text-emerald-900::selection {
+  --tw-text-opacity: 1;
+  color: rgb(6 78 59 / var(--tw-text-opacity, 1));
+}
+
+.hover\:bg-oneplug-hover:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(0 135 62 / var(--tw-bg-opacity, 1));
+}
+
+.hover\:bg-slate-50:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(248 250 252 / var(--tw-bg-opacity, 1));
+}
+
+.active\:scale-\[0\.985\]:active {
+  --tw-scale-x: 0.985;
+  --tw-scale-y: 0.985;
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+}
+
+@media (min-width: 640px) {
+  .sm\:my-6 {
+    margin-top: 1.5rem;
+    margin-bottom: 1.5rem;
   }
 
-  main {
-    flex: 1; min-height: 0;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center;
-    padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
-    padding-bottom: 8dvh;
+  .sm\:min-h-\[820px\] {
+    min-height: 820px;
   }
 
-  .art { width: min(96vw, 580px); height: auto; max-height: 46dvh; display: block; }
-
-  h1 {
-    margin-top: 34px;
-    font-size: clamp(21px, 6vw, 28px);
-    font-weight: 700; letter-spacing: -.2px; line-height: 1.25;
-    color: #101613; white-space: nowrap;
+  .sm\:rounded-\[32px\] {
+    border-radius: 32px;
   }
 
-  .sub {
-    margin-top: 12px;
-    font-size: 15.5px; line-height: 1.55; color: #79857f;
-    max-width: 350px;
+  .sm\:border {
+    border-width: 1px;
   }
 
-  .retry-btn {
-    margin-top: 28px;
-    width: 100%; max-width: 540px; height: 55px;
-    border: none; border-radius: 14px;
-    background: #0e9f6e; color: #ffffff;
-    font-family: inherit; font-size: 17px; font-weight: 600;
-    cursor: pointer;
+  .sm\:border-slate-200 {
+    --tw-border-opacity: 1;
+    border-color: rgb(226 232 240 / var(--tw-border-opacity, 1));
   }
-  .retry-btn:active { transform: scale(.985); background: #0c8a5f; }
 
-  @media (max-height: 700px) {
-    .art { max-height: 40dvh; }
-    h1 { margin-top: 22px; font-size: 22px; }
-    .sub { margin-top: 9px; font-size: 14.5px; }
-    .retry-btn { margin-top: 20px; height: 50px; }
-    main { padding-bottom: 5dvh; }
+  .sm\:py-8 {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
   }
-</style>
+
+  .sm\:text-\[30px\] {
+    font-size: 30px;
+  }
+
+  .sm\:shadow-\[0_20px_60px_-15px_rgba\(15\2c 23\2c 42\2c 0\.08\)\] {
+    --tw-shadow: 0 20px 60px -15px rgba(15,23,42,0.08);
+    --tw-shadow-colored: 0 20px 60px -15px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  }
+}
+
+  </style>
+  <style>
+    /* Subtle background grid behind the SVG illustration */
+    .bg-subtle-grid {
+      background-image: 
+        linear-gradient(to right, rgba(226, 232, 240, 0.45) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(226, 232, 240, 0.45) 1px, transparent 1px);
+      background-size: 24px 24px;
+      mask-image: radial-gradient(circle at center, black 40%, transparent 72%);
+      -webkit-mask-image: radial-gradient(circle at center, black 40%, transparent 72%);
+    }
+
+    /* Smooth floating animation for the plugs */
+    @keyframes float-plug-left {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(-2px, 2px); }
+    }
+    @keyframes float-plug-right {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(2px, -2px); }
+    }
+    @keyframes pulse-ring {
+      0%, 100% { opacity: 0.45; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.02); }
+    }
+    @keyframes wifi-fade {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.95; }
+    }
+
+    .plug-left {
+      animation: float-plug-left 4.2s ease-in-out infinite;
+    }
+    .plug-right {
+      animation: float-plug-right 4.2s ease-in-out infinite;
+    }
+    .pulse-ring {
+      transform-origin: 180px 180px;
+      animation: pulse-ring 3.8s ease-in-out infinite;
+    }
+    .wifi-wave-1 { animation: wifi-fade 2s ease-in-out infinite; }
+    .wifi-wave-2 { animation: wifi-fade 2s ease-in-out 0.3s infinite; }
+    .wifi-wave-3 { animation: wifi-fade 2s ease-in-out 0.6s infinite; }
+
+    /* Custom toast animation */
+    @keyframes toast-in {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-animate {
+      animation: toast-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
 </head>
-<body>
-  <main>
-    <!-- Illustration cropped from the supplied artwork: disconnected plugs sparking between Wi-Fi and globe badges under a faint cloud alert. -->
-    <img class="art" src="/offline-art.png" alt="Illustration of two disconnected electrical plugs sparking, with Wi-Fi and globe icons" />
+<body class="bg-white text-slate-900 font-sans antialiased min-h-screen flex flex-col items-center justify-center selection:bg-emerald-100 selection:text-emerald-900">
 
-    <h1>You are currently offline</h1>
-    <p class="sub">Make sure you are connected to the network and try again to continue.</p>
+  <!-- Mobile-first container capped gracefully on desktop -->
+  <main class="w-full max-w-[430px] min-h-screen sm:min-h-[820px] sm:my-6 sm:rounded-[32px] sm:border sm:border-slate-200 sm:shadow-[0_20px_60px_-15px_rgba(15,23,42,0.08)] bg-white flex flex-col justify-between px-6 py-6 sm:py-8 relative overflow-hidden">
 
-    <button class="retry-btn" id="retry" type="button"><span id="retryText">Retry</span></button>
+    <!-- Top Navigation Bar -->
+    <header class="grid grid-cols-3 items-center w-full z-10">
+      <!-- Empty spacer to keep the logo centered -->
+      <div aria-hidden="true"></div>
+
+      <!-- Centered OnePlug Logo with circular plug emblem replacing 'O' -->
+      <div class="flex items-center justify-center select-none shrink-0" aria-label="OnePlug Logo">
+        <svg class="shrink-0 block" width="136" height="34" viewBox="0 0 180 44" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="OnePlug">
+          <!-- Circular 'O' with integrated plug mark -->
+          <path d="M22 4C12.0589 4 4 12.0589 4 22C4 26.6 5.72 30.8 8.55 33.98L13.3 29.23C11.7 27.4 10.7 24.82 10.7 22C10.7 15.76 15.76 10.7 22 10.7C28.24 10.7 33.3 15.76 33.3 22C33.3 28.24 28.24 33.3 22 33.3C19.22 33.3 16.67 32.3 14.7 30.64L10.02 35.32C13.2 38.22 17.4 40 22 40C31.9411 40 40 31.9411 40 22C40 12.0589 31.9411 4 22 4Z" fill="#009A3E"/>
+          <!-- Plug silhouette inside 'O' -->
+          <g transform="translate(22, 22) rotate(-45) translate(-22, -22)">
+            <path d="M17 18H27V22C27 24.7614 24.7614 27 22 27C19.2386 27 17 24.7614 17 22V18Z" fill="#009A3E"/>
+            <rect x="19" y="13.5" width="2" height="5" rx="1" fill="#009A3E"/>
+            <rect x="23" y="13.5" width="2" height="5" rx="1" fill="#009A3E"/>
+            <rect x="20.5" y="26" width="3" height="9" rx="1.5" fill="#009A3E"/>
+          </g>
+          <!-- Bold 'nePlug' wordmark -->
+          <text x="46" y="31.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="27" font-weight="800" letter-spacing="-0.6" fill="#009A3E">nePlug</text>
+        </svg>
+      </div>
+
+      <!-- Status Icon Badge (switches dynamically between Offline and Online) -->
+      <div class="flex justify-end">
+        <div
+          id="statusBadge"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-amber-200/80 bg-amber-50 text-amber-600 shadow-xs transition-all duration-300"
+          role="status"
+          aria-label="Offline"
+          title="Offline">
+          <!-- Offline Wi-Fi-off Icon -->
+          <svg id="offlineIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+            <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+            <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+            <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+            <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+            <line x1="12" y1="20" x2="12.01" y2="20"></line>
+          </svg>
+          <!-- Online Connected Wi-Fi Icon -->
+          <svg id="onlineIcon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+            <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+            <line x1="12" y1="20" x2="12.01" y2="20"></line>
+          </svg>
+        </div>
+      </div>
+    </header>
+
+    <!-- Center Content Area -->
+    <section class="flex flex-col items-center justify-center flex-1 my-4">
+      
+      <!-- Vector SVG Illustration -->
+      <div class="relative w-full max-w-[300px] aspect-square flex items-center justify-center mb-2">
+        <!-- Subtle radial grid backdrop -->
+        <div class="absolute inset-0 bg-subtle-grid rounded-full pointer-events-none"></div>
+
+        <svg class="w-full h-full relative z-10 overflow-visible" viewBox="0 0 360 360" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <!-- Soft shadows for depth -->
+            <filter id="card-shadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.06"/>
+            </filter>
+            <filter id="plug-shadow" x="-20%" y="-20%" width="150%" height="150%">
+              <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.1"/>
+            </filter>
+            <!-- Glossy metallic gradients -->
+            <linearGradient id="ring-grad" x1="60" y1="60" x2="300" y2="300" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="50%" stop-color="#F1F5F9"/>
+              <stop offset="100%" stop-color="#E2E8F0"/>
+            </linearGradient>
+            <linearGradient id="plug-body" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="65%" stop-color="#F1F5F9"/>
+              <stop offset="100%" stop-color="#CBD5E1"/>
+            </linearGradient>
+            <linearGradient id="green-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#10B981"/>
+              <stop offset="100%" stop-color="#009E49"/>
+            </linearGradient>
+            <linearGradient id="cable-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#E2E8F0"/>
+              <stop offset="100%" stop-color="#94A3B8"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Outer glowing dashed ring -->
+          <circle cx="180" cy="180" r="126" stroke="#10B981" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="6 8" class="pulse-ring"/>
+          <circle cx="180" cy="180" r="108" stroke="#CBD5E1" stroke-opacity="0.5" stroke-width="1"/>
+
+          <!-- Small orbiting status dots -->
+          <circle cx="105" cy="78" r="4" fill="#10B981"/>
+          <circle cx="255" cy="282" r="4" fill="#10B981"/>
+          <circle cx="64" cy="168" r="3" fill="#CBD5E1"/>
+          <circle cx="294" cy="196" r="3" fill="#10B981" fill-opacity="0.7"/>
+
+          <!-- Main glassy circular track -->
+          <circle cx="180" cy="180" r="92" fill="url(#ring-grad)" stroke="#FFFFFF" stroke-width="2" filter="url(#card-shadow)"/>
+          <circle cx="180" cy="180" r="76" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+
+          <!-- Curved cables wrapping behind the plugs -->
+          <path d="M138 222 C 72 265, 38 190, 96 150" stroke="url(#cable-grad)" stroke-width="9" stroke-linecap="round" fill="none"/>
+          <path d="M222 138 C 288 95, 322 170, 264 210" stroke="url(#cable-grad)" stroke-width="9" stroke-linecap="round" fill="none"/>
+
+          <!-- Subtle green highlight arc -->
+          <path d="M116 98 A 104 104 0 0 1 244 98" stroke="#009E49" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.35"/>
+          <path d="M244 262 A 104 104 0 0 1 116 262" stroke="#009E49" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.35"/>
+
+          <!-- Amber Wi-Fi Signal Waves (top-left of gap) -->
+          <g transform="translate(150, 146) rotate(-45)">
+            <circle cx="0" cy="0" r="3.2" fill="#F59E0B"/>
+            <path d="M-8 -8 A 11 11 0 0 1 8 -8" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" class="wifi-wave-1"/>
+            <path d="M-13 -13 A 18 18 0 0 1 13 -13" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" class="wifi-wave-2"/>
+            <path d="M-18 -18 A 25 25 0 0 1 18 -18" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" class="wifi-wave-3"/>
+          </g>
+
+          <!-- Gray Wi-Fi Signal Waves (bottom-right of gap) -->
+          <g transform="translate(210, 214) rotate(135)">
+            <circle cx="0" cy="0" r="3" fill="#94A3B8"/>
+            <path d="M-8 -8 A 11 11 0 0 1 8 -8" stroke="#94A3B8" stroke-width="2.2" stroke-linecap="round" class="wifi-wave-1"/>
+            <path d="M-13 -13 A 18 18 0 0 1 13 -13" stroke="#94A3B8" stroke-width="2.2" stroke-linecap="round" class="wifi-wave-2"/>
+            <path d="M-18 -18 A 25 25 0 0 1 18 -18" stroke="#CBD5E1" stroke-width="2.2" stroke-linecap="round" class="wifi-wave-3"/>
+          </g>
+
+          <!-- Disconnected Left Socket Plug (female) -->
+          <g class="plug-left" filter="url(#plug-shadow)">
+            <g transform="translate(148, 212) rotate(45)">
+              <!-- Green collar -->
+              <rect x="-11" y="18" width="22" height="11" rx="4" fill="url(#green-accent)"/>
+              <!-- Main white/silver socket body -->
+              <path d="M-24 0 C-24 -8 -18 -12 -10 -12 H10 C18 -12 24 -8 24 0 L19 19 C18 22 15 24 12 24 H-12 C-15 24 -18 22 -19 19 Z" fill="url(#plug-body)" stroke="#CBD5E1" stroke-width="1.2"/>
+              <!-- Socket face plate -->
+              <ellipse cx="0" cy="-12" rx="18" ry="5" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1"/>
+              <!-- Lightning bolt emblem -->
+              <path d="M1 2 L-4 9 H0 L-1 15 L5 7 H1 Z" fill="#009E49"/>
+            </g>
+          </g>
+
+          <!-- Disconnected Right Male Plug -->
+          <g class="plug-right" filter="url(#plug-shadow)">
+            <g transform="translate(212, 148) rotate(225)">
+              <!-- Prongs -->
+              <rect x="-9" y="-27" width="4.5" height="16" rx="2.25" fill="#94A3B8"/>
+              <rect x="4.5" y="-27" width="4.5" height="16" rx="2.25" fill="#94A3B8"/>
+              <!-- Green collar -->
+              <rect x="-11" y="18" width="22" height="11" rx="4" fill="url(#green-accent)"/>
+              <!-- Main white/silver plug body -->
+              <path d="M-22 0 C-22 -8 -16 -12 -8 -12 H8 C16 -12 22 -8 22 0 L18 19 C17 22 14 24 11 24 H-11 C-14 24 -17 22 -18 19 Z" fill="url(#plug-body)" stroke="#CBD5E1" stroke-width="1.2"/>
+              <!-- Subtle green stripe -->
+              <rect x="-18" y="-3" width="36" height="5" rx="2.5" fill="#009E49" fill-opacity="0.85"/>
+              <!-- Grip lines -->
+              <line x1="-8" y1="9" x2="8" y2="9" stroke="#CBD5E1" stroke-width="2" stroke-linecap="round"/>
+              <line x1="-6" y1="14" x2="6" y2="14" stroke="#CBD5E1" stroke-width="2" stroke-linecap="round"/>
+            </g>
+          </g>
+
+          <!-- Floating mini status card (top-left) -->
+          <g transform="translate(36, 92)" filter="url(#card-shadow)">
+            <rect x="0" y="0" width="44" height="24" rx="7" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+            <rect x="6" y="6" width="12" height="12" rx="3.5" fill="#10B981"/>
+            <rect x="22" y="8" width="16" height="2.5" rx="1.25" fill="#CBD5E1"/>
+            <rect x="22" y="13.5" width="11" height="2.5" rx="1.25" fill="#E2E8F0"/>
+          </g>
+
+          <!-- Floating mini status card (bottom-right) -->
+          <g transform="translate(278, 240)" filter="url(#card-shadow)">
+            <rect x="0" y="0" width="44" height="24" rx="7" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+            <rect x="6" y="6" width="12" height="12" rx="3.5" fill="#10B981"/>
+            <rect x="22" y="8" width="16" height="2.5" rx="1.25" fill="#E2E8F0"/>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Heading & Subtitle -->
+      <div class="text-center px-2">
+        <h1 id="statusTitle" class="text-[28px] sm:text-[30px] font-bold tracking-tight text-slate-900 leading-tight mb-3 transition-colors duration-300">
+          Connection lost
+        </h1>
+        <p id="statusSubtitle" class="text-[14.5px] leading-relaxed text-slate-500 max-w-[330px] mx-auto">
+          You are currently disconnected. Check your internet connection or mobile data to resume live transactions and charging services.
+        </p>
+      </div>
+
+      <!-- Safe Data Reassurance Card -->
+      <div class="w-full mt-7 p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex items-center gap-3.5 text-left">
+        <div class="w-7 h-7 rounded-full bg-oneplug flex items-center justify-center shrink-0 shadow-xs">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <p class="text-[13px] leading-snug text-slate-600">
+          Your offline data is safe. Active sessions and transaction history will sync automatically once reconnected.
+        </p>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="w-full mt-6 flex flex-col gap-3">
+        <button 
+          id="retryBtn"
+          type="button"
+          class="w-full py-3.5 px-4 rounded-xl bg-oneplug hover:bg-oneplug-hover active:scale-[0.985] text-white font-semibold text-[15px] shadow-[0_6px_18px_-4px_rgba(0,158,73,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer">
+          <span id="retryBtnSpinner" class="hidden w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+          <span id="retryBtnText">Retry connection</span>
+        </button>
+
+        <button 
+          id="dashboardBtn"
+          type="button"
+          class="w-full py-3.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.985] text-slate-700 font-semibold text-[15px] transition-all cursor-pointer">
+          View offline dashboard
+        </button>
+      </div>
+    </section>
+
+    <!-- Bottom Footer -->
+    <footer class="pt-4 flex items-center justify-center gap-2 text-slate-400 text-[12px] font-medium select-none">
+      <svg id="footerOfflineIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="1" y1="1" x2="23" y2="23"></line>
+        <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+        <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+        <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+        <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+        <line x1="12" y1="20" x2="12.01" y2="20"></line>
+      </svg>
+      <svg id="footerOnlineIcon" class="hidden text-emerald-500" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+        <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+        <line x1="12" y1="20" x2="12.01" y2="20"></line>
+      </svg>
+      <span id="footerText">OnePlug App • v2.4.1 • Offline Mode</span>
+    </footer>
+
+    <!-- Subtle Feedback Toast (hidden by default) -->
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 text-white text-[13px] font-medium shadow-lg flex items-center gap-2 whitespace-nowrap">
+      <span id="toastDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+      <span id="toastMsg">Still offline. Please check your network.</span>
+    </div>
+
   </main>
 
   <script>
-    (function () {
-      var retryText = document.getElementById("retryText");
-      function tryReload() {
-        fetch("/", { cache: "no-store" })
-          .then(function (r) { if (r.ok) window.location.reload(); })
-          .catch(function () { /* still offline — keep waiting */ });
+    const statusBadge = document.getElementById('statusBadge');
+    const offlineIcon = document.getElementById('offlineIcon');
+    const onlineIcon = document.getElementById('onlineIcon');
+    const statusTitle = document.getElementById('statusTitle');
+    const statusSubtitle = document.getElementById('statusSubtitle');
+    const footerOfflineIcon = document.getElementById('footerOfflineIcon');
+    const footerOnlineIcon = document.getElementById('footerOnlineIcon');
+    const footerText = document.getElementById('footerText');
+
+    const retryBtn = document.getElementById('retryBtn');
+    const retryBtnSpinner = document.getElementById('retryBtnSpinner');
+    const retryBtnText = document.getElementById('retryBtnText');
+    const dashboardBtn = document.getElementById('dashboardBtn');
+    const toast = document.getElementById('toast');
+    const toastDot = document.getElementById('toastDot');
+    const toastMsg = document.getElementById('toastMsg');
+
+    let toastTimer = null;
+
+    function showToast(message, isSuccess = false) {
+      clearTimeout(toastTimer);
+      toastMsg.textContent = message;
+      toastDot.className = isSuccess
+        ? 'w-2 h-2 rounded-full bg-emerald-400'
+        : 'w-2 h-2 rounded-full bg-amber-400';
+
+      toast.classList.remove('hidden');
+      toast.classList.add('toast-animate');
+
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('toast-animate');
+      }, 2800);
+    }
+
+    function setConnectionState(online) {
+      if (online) {
+        statusBadge.className = 'inline-flex items-center justify-center w-9 h-9 rounded-full border border-emerald-200/80 bg-emerald-50 text-emerald-600 shadow-xs transition-all duration-300';
+        statusBadge.setAttribute('aria-label', 'Online');
+        statusBadge.title = 'Online';
+        offlineIcon.classList.add('hidden');
+        onlineIcon.classList.remove('hidden');
+        statusTitle.textContent = 'Back online';
+        statusSubtitle.textContent = 'Connection restored. Everything is synced — tap below to continue to your dashboard.';
+        footerOfflineIcon.classList.add('hidden');
+        footerOnlineIcon.classList.remove('hidden');
+        footerText.textContent = 'OnePlug App • v2.4.1 • Online';
+        retryBtnText.textContent = 'Continue to dashboard';
+      } else {
+        statusBadge.className = 'inline-flex items-center justify-center w-9 h-9 rounded-full border border-amber-200/80 bg-amber-50 text-amber-600 shadow-xs transition-all duration-300';
+        statusBadge.setAttribute('aria-label', 'Offline');
+        statusBadge.title = 'Offline';
+        offlineIcon.classList.remove('hidden');
+        onlineIcon.classList.add('hidden');
+        statusTitle.textContent = 'Connection lost';
+        statusSubtitle.textContent = 'You are currently disconnected. Check your internet connection or mobile data to resume live transactions and charging services.';
+        footerOfflineIcon.classList.remove('hidden');
+        footerOnlineIcon.classList.add('hidden');
+        footerText.textContent = 'OnePlug App • v2.4.1 • Offline Mode';
+        retryBtnText.textContent = 'Retry connection';
       }
-      document.getElementById("retry").addEventListener("click", function () {
-        retryText.textContent = "Reconnecting…";
-        window.location.reload();
-      });
-      window.addEventListener("online", function () {
-        setTimeout(function () { window.location.reload(); }, 500);
-      });
-      // Fallback poll in case the 'online' event is missed.
-      setInterval(tryReload, 4000);
-      if (navigator.onLine) setTimeout(tryReload, 1200);
-    })();
+    }
+
+    retryBtn.addEventListener('click', async () => {
+      if (navigator.onLine) {
+        window.location.href = '/dashboard';
+        return;
+      }
+      retryBtnSpinner.classList.remove('hidden');
+      retryBtnText.textContent = 'Checking connection…';
+      retryBtn.disabled = true;
+      let reachable = false;
+      try {
+        const res = await fetch('/offline.html?retry=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+        reachable = res.ok;
+      } catch (e) {
+        reachable = false;
+      }
+      setTimeout(() => {
+        retryBtnSpinner.classList.add('hidden');
+        retryBtn.disabled = false;
+        if (reachable) {
+          window.location.href = '/dashboard';
+        } else {
+          retryBtnText.textContent = 'Retry connection';
+          showToast('Still offline. Please check your network.');
+        }
+      }, 700);
+    });
+
+    dashboardBtn.addEventListener('click', () => {
+      if (navigator.onLine) {
+        window.location.href = '/dashboard';
+      } else {
+        showToast('You are offline. Reconnect to open your dashboard.');
+      }
+    });
+
+    window.addEventListener('online', () => {
+      setConnectionState(true);
+      showToast('Back online. Connection restored.', true);
+    });
+
+    window.addEventListener('offline', () => {
+      setConnectionState(false);
+      showToast('Connection lost. You are now offline.');
+    });
+
+    setConnectionState(navigator.onLine);
   </script>
 </body>
 </html>
