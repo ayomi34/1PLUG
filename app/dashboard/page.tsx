@@ -24,6 +24,27 @@ interface Health { vtpassLive: boolean; paystackLive: boolean; supabaseConfigure
 type View = "home" | "buy" | "wallet" | "history" | "more" | "services" | "betting";
 type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api" | "idverify" | "biometric";
 
+function pinePoints(cx: number, base: number, h: number, w: number): string {
+  const pt = (x: number, y: number) => `${(cx + x).toFixed(1)},${(base + y).toFixed(1)}`;
+  return [
+    pt(0, -h), pt(w * 0.34, -h * 0.66), pt(w * 0.18, -h * 0.66),
+    pt(w * 0.55, -h * 0.38), pt(w * 0.34, -h * 0.38), pt(w * 0.72, -h * 0.1),
+    pt(w * 0.1, -h * 0.1), pt(w * 0.1, 0), pt(-w * 0.1, 0), pt(-w * 0.1, -h * 0.1),
+    pt(-w * 0.72, -h * 0.1), pt(-w * 0.34, -h * 0.38), pt(-w * 0.55, -h * 0.38),
+    pt(-w * 0.18, -h * 0.66), pt(-w * 0.34, -h * 0.66),
+  ].join(" ");
+}
+const HEADER_TREES = [
+  { x: 55, h: 40, o: 0.1 }, { x: 150, h: 58, o: 0.14 }, { x: 255, h: 36, o: 0.08 },
+  { x: 425, h: 52, o: 0.12 }, { x: 600, h: 68, o: 0.11 }, { x: 770, h: 42, o: 0.09 },
+  { x: 935, h: 56, o: 0.13 }, { x: 1085, h: 38, o: 0.08 }, { x: 1175, h: 50, o: 0.11 },
+];
+const HEADER_STARS = [
+  { x: 120, y: 16, s: 1, o: 0.5 }, { x: 330, y: 11, s: 0.7, o: 0.35 }, { x: 520, y: 20, s: 0.9, o: 0.45 },
+  { x: 705, y: 13, s: 0.7, o: 0.4 }, { x: 885, y: 18, s: 1, o: 0.5 }, { x: 1055, y: 10, s: 0.8, o: 0.35 },
+  { x: 60, y: 36, s: 0.6, o: 0.3 }, { x: 1125, y: 32, s: 0.7, o: 0.4 },
+];
+
 const BET_PLATFORMS = [
   { id: "bet9ja", label: "Bet9ja", logo: "/betting/bet9ja.png" },
   { id: "sportybet", label: "SportyBet", logo: "/betting/sportybet.png" },
@@ -1706,28 +1727,47 @@ export default function DashboardPage() {
   const popupError = error || kycError || pinError || payoutError || apiError || supportError || profError;
   const closePopupError = () => { setError(null); setKycError(null); setPinError(null); setPayoutError(null); setApiError(null); setSupportError(null); setProfError(null); };
 
-  const balanceText = showBalance ? formatNgn(balance) : "₦••••••";
+const balanceText = showBalance ? formatNgn(balance) : "****";
+  const earnedToday = txs
+    .filter((tx) => (tx.kind === "refund" || tx.kind === "payme_in") && tx.status === "completed" && new Date(tx.createdAt).toDateString() === new Date().toDateString())
+    .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+  const latestTx = txs[0];
   const walletCard = (withActions: boolean) => (
-    <div className="wallet-card">
-      <div className="wc-top">
-        <div>
-          <div className="wc-label">
-            Available Balance
-            <button type="button" className="eye-btn" onClick={() => setShowBalance((s) => !s)}>
-              {showBalance ? "Hide" : "Show"}
+    <>
+      <div className={`wallet-card${withActions ? " wc-home" : ""}`}>
+        <div className="wc-top">
+          <div>
+            <div className="wc-label">
+              <IconShield size={19} /> Available
+              <button type="button" className="wc-eye" onClick={() => setShowBalance((v) => !v)} aria-label={showBalance ? "Hide balance" : "Show balance"}>
+                {showBalance ? <IconEyeOff size={17} /> : <IconEye size={17} />}
+              </button>
+            </div>
+            <button type="button" className="wc-balance wc-balance-btn" onClick={() => setShowBalance((v) => !v)} aria-label="Toggle balance visibility">
+              {balanceText} <IconChevronRight size={19} />
             </button>
+            <div className="wc-earned">Earned Today&nbsp; {showBalance ? formatNgn(earnedToday) : "****"}</div>
           </div>
-          <div className="wc-balance">{balanceText}</div>
-          <div className="wc-sub">{SITE_NAME} Wallet · NGN{!showBalance ? "" : ""}</div>
+          {withActions && (
+            <button type="button" className="wc-add" onClick={() => goView("wallet")}>
+              <span aria-hidden style={{ fontSize: "1.05rem", lineHeight: 1 }}>+</span> Add Money
+            </button>
+          )}
         </div>
-        <span className="wc-chip" />
       </div>
-      {withActions && (
-        <div className="wc-actions">
-          <button type="button" className="wc-btn" onClick={() => goView("wallet")}><IconPlusCircle size={15} /> Fund Wallet</button>
+      {withActions && latestTx && (
+        <div className="wc-strip">
+          <span className="wc-strip-txt">
+            <span style={{ color: "#0aa573", display: "inline-flex", flexShrink: 0 }}><IconCheckCircle size={20} /></span>
+            <span className="wc-strip-desc">{latestTx.description}</span>
+            <span className="wc-strip-amt">{(latestTx.kind === "deposit" || latestTx.kind === "payme_in" || latestTx.kind === "refund") ? "+" : "−"}{formatNgn(latestTx.amount)}</span>
+          </span>
+          <button type="button" className="wc-strip-link" onClick={() => goView("history")}>
+            Transactions <IconChevronRight size={15} />
+          </button>
         </div>
       )}
-    </div>
+    </>
   );
 
   const txRow = (tx: WalletTx) => (
@@ -1801,10 +1841,11 @@ export default function DashboardPage() {
     </div>
   );
 
-  const greetingName = (() => {
-    const fromEmail = (userEmail.split("@")[0] || "").split(/[._-]+/).filter(Boolean)[0] || "";
+const greetingName = (() => {
+    const fromEmail = (userEmail.split("@")[0] || "").split(/[^a-zA-Z0-9]+/).filter(Boolean)[0] || "";
     const fromName = userName && !userName.includes("@") ? userName.trim().split(/\s+/)[0] : "";
-    return (fromName || fromEmail || "there").toUpperCase();
+    const raw = fromName || fromEmail || "there";
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
   })();
 
   if (!ready) {
@@ -1816,21 +1857,26 @@ export default function DashboardPage() {
       <div className="app-col">
         {view === "home" && (
         <div className="appbar">
+          <svg className="appbar-deco" viewBox="0 0 1200 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            {HEADER_TREES.map((t, ti) => (
+              <polygon key={ti} points={pinePoints(t.x, 90, t.h, t.h * 0.34)} fill="#0d5138" opacity={t.o} />
+            ))}
+            {HEADER_STARS.map((st, si) => (
+              <path key={si} d="M0 -7 L1.8 -1.8 L7 0 L1.8 1.8 L0 7 L-1.8 1.8 L-7 0 L-1.8 -1.8 Z" fill="#0f7a4d" opacity={st.o} transform={`translate(${st.x} ${st.y}) scale(${st.s})`} />
+            ))}
+          </svg>
           <button type="button" className="app-user" onClick={() => goView("more")} aria-label="Your profile">
-            {userAvatar ? (
-              <img className="app-avatar-img" src={userAvatar} alt="" referrerPolicy="no-referrer" />
-            ) : (
-              <span className="app-avatar" aria-hidden>{initial}</span>
-            )}
-            <span className="app-hi">
-              Hi, {greetingName}
+            <span className="app-avatar-wrap">
+              {userAvatar ? (
+                <img className="app-avatar-img" src={userAvatar} alt="" referrerPolicy="no-referrer" />
+              ) : (
+                <span className="app-avatar" aria-hidden>{initial}</span>
+              )}
               {kycStatus === "verified" && (
-                <svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Verified" style={{ flexShrink: 0 }}>
-                  <path fill="#1d9bf0" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" />
-                  <path fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="m8.8 12.2 2.1 2.1 4.2-4.3" />
-                </svg>
+                <span className="app-avatar-badge" aria-label="Verified account"><IconCheck size={10} /></span>
               )}
             </span>
+            <span className="app-hi">Hi, {greetingName}</span>
           </button>
           <nav className="app-nav">
             <button type="button" className={navActive.home ? "active" : ""} onClick={() => goView("home")}><IconHome size={17} /> Home</button>
@@ -1840,13 +1886,14 @@ export default function DashboardPage() {
           </nav>
           <div className="appbar-actions">
             <button type="button" className="notif-btn" onClick={() => openProfSheet("support")} aria-label="Help and support">
-              <IconHeadset size={23} />
+              <IconHeadset size={20} />
+              <span className="help-badge">HELP</span>
             </button>
-            <button type="button" className="notif-btn" onClick={() => openProfSheet("kyc")} aria-label="Account security and verification">
-              <IconShield size={23} />
+            <button type="button" className="notif-btn" onClick={openScan} aria-label="Scan QR code">
+              <IconScanQr size={20} />
             </button>
             <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
-              <IconBell size={23} />
+              <IconBell size={20} />
               {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
             </button>
           </div>
