@@ -224,7 +224,7 @@ export default function AdminPage() {
       {sidebarOpen && <button type="button" aria-label="Close menu" className="adm-overlay" onClick={() => setSidebarOpen(false)} />}
       <aside className={`adm-sidebar${sidebarOpen ? " open" : ""}`}>
         <div className="adm-brand">
-          <span className="logo-mark">1</span>
+          <span className="logo-mark" aria-hidden="true" />
           <span className="adm-brand-text">
             <b>1PLUG</b>
             <small>Admin</small>

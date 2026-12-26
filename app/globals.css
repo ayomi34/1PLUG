@@ -42,8 +42,8 @@ button, input, select, textarea { font: inherit; }
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 1.05rem; letter-spacing: -0.02em; color: var(--ink); }
 .logo-mark {
   width: 33px; height: 33px; border-radius: 9px; display: grid; place-items: center;
-  background: linear-gradient(135deg, var(--green-600), var(--green-900)); color: var(--lime);
-  font-weight: 600; font-size: .95rem; flex-shrink: 0;
+  background: #ffffff url("/branding/icon-mark.png") center / contain no-repeat;
+  flex-shrink: 0;
 }
 .logo span em { font-style: normal; color: var(--green-700); }
 .navlinks { display: flex; gap: 24px; font-weight: 400; font-size: .93rem; color: #41544a; }
