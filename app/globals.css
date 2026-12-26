@@ -1173,14 +1173,15 @@ img, svg, video { max-width: 100%; }
 .dev-quick .btn { background: #0da457; }
 
 /* Profile identity card (top of Profile page) */
-.profile-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; background: linear-gradient(135deg, #0a3d2c, #0da457); border-radius: 18px; padding: 18px; color: #fff; margin: 0 auto 16px; max-width: 760px; }
-.profile-hero::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.20) 1.3px, transparent 1.4px); background-size: 19px 19px; pointer-events: none; }
-.profile-hero::after { content: ""; position: absolute; right: -30px; top: 50%; transform: translateY(-50%) rotate(10deg); width: 150px; height: 132px; background: rgba(255,255,255,.10); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); pointer-events: none; }
-.profile-hero > * { position: relative; z-index: 1; }
-.profile-hero-ava { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.35); display: grid; place-items: center; font-size: 1.4rem; font-weight: 700; flex-shrink: 0; }
-.profile-hero-main { min-width: 0; flex: 1; }
-.profile-hero-name { font-weight: 700; font-size: 1.08rem; display: flex; align-items: center; gap: 7px; }
-.profile-hero-email { font-size: .85rem; opacity: .85; margin-top: 2px; overflow-wrap: anywhere; }
+.profile-hero{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;color:var(--ink);margin:0 0 16px;box-shadow:0 6px 18px rgba(16,40,30,.05)}
+.profile-hero-ava{width:48px;height:48px;border-radius:50%;background:#e9f7ef;color:#0a5c3a;border:1px solid #d9ecdf;display:grid;place-items:center;font-size:1.05rem;font-weight:600;flex:none}
+.profile-hero-main{min-width:0;flex:1}
+.profile-hero-name{font-weight:600;font-size:.98rem;display:flex;align-items:center;gap:6px;color:var(--ink);overflow-wrap:anywhere}
+.profile-hero-email{font-size:.82rem;color:var(--muted);margin-top:1px;overflow-wrap:anywhere}
+.profile-status{flex:none;font-size:.72rem;font-weight:600;padding:5px 10px;border-radius:999px;background:#eef3f0;color:#5b6f64;border:1px solid #e3eae5}
+.profile-status.verified{background:#fdf3d7;color:#7a5200;border-color:#f0dfa8}
+.profile-status.pending{background:#fff4d6;color:#7a5b00;border-color:#f3e2ac}
+.profile-status.rejected{background:#fdeceb;color:#9b1c14;border-color:#f5c6c0}
 
 /* All Services page */
 .svc-grid { margin-top: 4px; }
@@ -1935,33 +1936,27 @@ span.notif-recheck{display:inline-flex;margin-top:12px}
   .home-slide-cta{transition:none}
 }
 
-/* sticky premium WHITE headers on inner pages (buy/wallet/history/profile/services/betting/notifications) */
-.buy-head{
+/* clean sticky WHITE headers — Wallet / History / Profile only (text titles, back left, more right) */
+.buy-head.sticky-head{
   position:sticky;top:0;z-index:50;background:#fff;
-  margin:0 -24px;padding:14px 24px 12px;
+  margin:0 -24px 14px;padding:12px 24px;
   border-bottom:1px solid var(--line);
   box-shadow:0 10px 24px rgba(16,40,30,.05);
   backdrop-filter:none;-webkit-backdrop-filter:none;
 }
-.tpl-head{
-  position:sticky;top:0;z-index:50;background:#fff;
-  margin:-16px -24px 0;padding:14px 24px 12px;
-  border-bottom:1px solid var(--line);
-  box-shadow:0 10px 24px rgba(16,40,30,.05);
-  backdrop-filter:none;-webkit-backdrop-filter:none;
-}
-.tpl-title{font-weight:500}
-.notif-head{
-  position:sticky;top:0;z-index:50;background:#fff;
-  margin:-4px -24px 0;padding:12px 24px 14px;
-  border-bottom:1px solid var(--line);
-  box-shadow:0 10px 24px rgba(16,40,30,.05);
-  backdrop-filter:none;-webkit-backdrop-filter:none;
-}
-.notif-menu{right:24px}
+.buy-head.sticky-head .back-btn{width:36px;height:36px;background:#f2f7f4;border:1px solid #e3ece6;color:#0a3524;flex:none}
+.buy-head-main{flex:1;min-width:0}
+.buy-head.sticky-head h1{font-size:.99rem;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.buy-head.sticky-head .sub{font-size:.78rem;color:var(--muted);margin-top:1px}
+.buy-head-more{width:36px;height:36px;border-radius:50%;background:transparent;border:none;color:#33463d;display:grid;place-items:center;cursor:pointer;flex:none;padding:0}
+.buy-head-more:hover{background:#eef4f0}
+.buy-head-backdrop{position:fixed;inset:0;z-index:55;background:transparent}
+.buy-head-menu{position:absolute;right:24px;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 32px rgba(16,40,30,.14);padding:6px;min-width:190px;z-index:60}
+.buy-head-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:10px 12px;border-radius:8px;font-size:.88rem;font-family:inherit;color:var(--ink);cursor:pointer}
+.buy-head-menu button:hover{background:#eef4f0}
+body:has(.app-page){scroll-padding-top:96px}
+.app-page .wallet-card,.app-page .tx-list,.app-page .profile-hero{scroll-margin-top:96px}
 @media (min-width:1024px){
-  .buy-head{margin-left:-40px;margin-right:-40px;padding-left:40px;padding-right:40px}
-  .tpl-head{margin-left:-40px;margin-right:-40px;padding-left:40px;padding-right:40px}
-  .notif-head{margin-left:-40px;margin-right:-40px;padding-left:40px;padding-right:40px}
-  .notif-menu{right:40px}
+  .buy-head.sticky-head{margin-left:-40px;margin-right:-40px;padding-left:40px;padding-right:40px}
+  .buy-head-menu{right:40px}
 }

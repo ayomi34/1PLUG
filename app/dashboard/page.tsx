@@ -159,6 +159,7 @@ export default function DashboardPage() {
   const [showBalance, setShowBalance] = useState(true);
   const [notifFilter, setNotifFilter] = useState<"all" | "services" | "activities">("all");
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
+  const [headMenuOpen, setHeadMenuOpen] = useState(false);
   const [showRecentTx, setShowRecentTx] = useState(true);
   const [homeSlide, setHomeSlide] = useState(0);
   const [homeSlidePaused, setHomeSlidePaused] = useState(false);
@@ -625,7 +626,7 @@ export default function DashboardPage() {
     }
   }, []);
 
-  const goView = (v: View) => { setView(v); setHistoryMenuOpen(false); };
+  const goView = (v: View) => { setView(v); setHistoryMenuOpen(false); setHeadMenuOpen(false); };
   const goBuy = (cat: Category) => { setTab(cat); setView("buy"); };
 
   useEffect(() => { if (ready) window.scrollTo({ top: 0 }); }, [view, ready]);
@@ -1834,15 +1835,66 @@ const balanceText = showBalance ? formatNgn(balance) : "****";
     </div>
   );
 
-  const buyHead = (title: string, sub?: string) => (
-    <div className="buy-head">
-      <button type="button" className="back-btn" onClick={() => goView("home")} aria-label="Back home"><IconArrowLeft size={16} /></button>
-      <div>
-        <h1>{title}</h1>
-        {sub ? <div className="sub">{sub}</div> : null}
+  const buyHead = (title: string, sub?: string, sticky = false) => {
+    const menuItems: { label: string; action: () => void }[] = !sticky ? []
+      : title === "Wallet" ? [
+          { label: "Scan QR code", action: () => openScan() },
+          { label: "Transaction history", action: () => goView("history") },
+        ]
+      : title === "Transactions" ? [
+          { label: "Clear filters", action: () => { setHistoryQuery(""); setHistoryStatus("all"); } },
+          { label: "Notifications", action: () => goView("notifications") },
+          { label: "My wallet", action: () => goView("wallet") },
+        ]
+      : title === "Profile" ? [
+          { label: "Edit profile", action: () => openProfSheet("details") },
+          { label: "Change PIN", action: () => openProfSheet("pin") },
+          { label: "Contact support", action: () => openProfSheet("support") },
+        ]
+      : [];
+    return (
+      <div className={`buy-head${sticky ? " sticky-head" : ""}`}>
+        <button type="button" className="back-btn" onClick={() => goView("home")} aria-label="Back home">
+          {sticky ? <IconChevronLeft size={19} /> : <IconArrowLeft size={16} />}
+        </button>
+        <div className="buy-head-main">
+          <h1>{title}</h1>
+          {sub ? <div className="sub">{sub}</div> : null}
+        </div>
+        {sticky && menuItems.length > 0 && (
+          <>
+            <button
+              type="button"
+              className="buy-head-more"
+              aria-label="More options"
+              aria-haspopup="menu"
+              aria-expanded={headMenuOpen}
+              onClick={() => setHeadMenuOpen((o) => !o)}
+            >
+              <IconMoreVertical size={20} />
+            </button>
+            {headMenuOpen && (
+              <>
+                <div className="buy-head-backdrop" aria-hidden="true" onClick={() => setHeadMenuOpen(false)} />
+                <div className="buy-head-menu" role="menu">
+                  {menuItems.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => { setHeadMenuOpen(false); item.action(); }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        )}
       </div>
-    </div>
-  );
+    );
+  };
 
   const phoneBar = (
     <div className="tpl-phonebar">
@@ -2251,7 +2303,7 @@ const greetingName = (() => {
 
         {view === "wallet" && (
           <>
-            {buyHead("Wallet")}
+            {buyHead("Wallet", undefined, true)}
             {walletCard(false)}
             {alerts}
             <div style={{ height: 16 }} />
@@ -2325,7 +2377,7 @@ const greetingName = (() => {
 
         {view === "history" && (
           <>
-            {buyHead("Transactions", hasHistoryFilters ? `${filteredTxs.length} of ${txs.length} record${txs.length === 1 ? "" : "s"}` : `${txs.length} record${txs.length === 1 ? "" : "s"}`)}
+            {buyHead("Transactions", hasHistoryFilters ? `${filteredTxs.length} of ${txs.length} record${txs.length === 1 ? "" : "s"}` : `${txs.length} record${txs.length === 1 ? "" : "s"}`, true)}
             {alerts}
             <div style={{ display: "flex", gap: 9, marginBottom: 14, maxWidth: 1200, marginLeft: "auto", marginRight: "auto" }}>
               <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
@@ -2550,7 +2602,7 @@ const greetingName = (() => {
 
         {view === "more" && (
           <>
-            {buyHead("Profile")}
+            {buyHead("Profile", undefined, true)}
             {alerts}
             <div className="profile-hero">
               <div className="profile-hero-ava">{initial}</div>
@@ -2565,6 +2617,9 @@ const greetingName = (() => {
                 </div>
                 <div className="profile-hero-email">{userEmail}</div>
               </div>
+              <span className={`profile-status ${kycStatus === "verified" || kycStatus === "pending" || kycStatus === "rejected" ? kycStatus : ""}`}>
+                {kycStatus === "verified" ? "Verified" : kycStatus === "pending" ? "Pending" : kycStatus === "rejected" ? "Rejected" : "Not verified"}
+              </span>
             </div>
 
             <div className="prof-sec">Account</div>
