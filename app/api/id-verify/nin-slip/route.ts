@@ -2,13 +2,17 @@
 // Body: { method: "nin"|"pnv", slipType: "information"|"regular"|"standard"|"premium",
 //         idNumber, consent: true }
 // Flow mirrors /api/vtpass/pay: validate → server-side sell price → wallet
-// debit (pending tx) → MZ Telecoms /nin/ check → complete, or fail + refund.
-// MZ currently 500s on lookups, so until MZ fixes that every purchase safely
-// fails with a full refund — no customer can lose money on this service.
+// debit (pending tx) → identity lookup → complete, or fail + refund.
+// Provider chain: MZ Telecoms /nin/ first (skipped when its float clearly
+// can't cover the price), then slip.com.ng as fallback when SLIP_API_TOKEN
+// is configured. MZ's /nin/ currently returns HTTP 500s (probed live), so
+// without a working provider every purchase safely fails with a full
+// refund — no customer can lose money on this service.
 import { NextResponse } from "next/server";
 import { getUserFromRequest, debitWallet, completeTransaction, failAndRefund } from "@/lib/wallet-server";
 import { getVtuServices, getPlatform } from "@/lib/settings";
-import { mzConfig, mzBalance, mzVerifyNinSlip } from "@/lib/mztelecoms";
+import { mzConfig, mzBalance, mzVerifyNinSlip, type MzNinSlipOutcome } from "@/lib/mztelecoms";
+import { slipConfig, slipVerifyNin } from "@/lib/slip";
 import { ninSlipOption, type NinSlipType, type NinVerifyMethod } from "@/lib/id-slip";
 import { effectiveSlipPrice } from "@/lib/pricing";
 
@@ -48,7 +52,7 @@ export async function POST(req: Request) {
 
   const user = await getUserFromRequest(req);
   if (!user) return NextResponse.json({ error: "You must be logged in to make a purchase" }, { status: 401 });
-  if (!mzConfig().live) {
+  if (!mzConfig().live && !slipConfig().live) {
     return NextResponse.json({ error: "ID verification is not configured on the server yet." }, { status: 503 });
   }
   const platform = await getPlatform();
@@ -90,38 +94,45 @@ export async function POST(req: Request) {
   }
 
   try {
-    // MZ float guard: a lookup is charged by MZ per slip type, so don't even
-    // attempt it when the float clearly can't cover the sell price.
-    const bal = await mzBalance();
-    if (bal !== null && bal < price) {
-      await failAndRefund({
-        reference,
-        description: `${description} — failed, refunded`,
-        providerStatus: "mz_low_balance",
-        providerResponse: { mzBalance: bal, price },
-      });
-      return NextResponse.json(
-        { error: "NIN verification is temporarily unavailable right now. Your payment has been refunded.", reference },
-        { status: 422 }
-      );
+    // Provider chain: MZ first (its float pre-check avoids a doomed call),
+    // slip.com.ng fallback when MZ fails/is unfunded and it's configured.
+    let outcome: MzNinSlipOutcome | null = null;
+    let providerUsed = "";
+    let lastMessage = "NIN verification is temporarily unavailable right now.";
+    let mzLowBalance = false;
+
+    if (mzConfig().live) {
+      const bal = await mzBalance();
+      if (bal !== null && bal < price) {
+        mzLowBalance = true;
+      } else {
+        const o = await mzVerifyNinSlip({ idNumber, method, slipMzValue: option.mzValue });
+        if (o.status === "completed") { outcome = o; providerUsed = "mz"; }
+        else lastMessage = o.message;
+      }
     }
 
-    const outcome = await mzVerifyNinSlip({ idNumber, method, slipMzValue: option.mzValue });
+    if (!outcome && slipConfig().live) {
+      const o = await slipVerifyNin({ idNumber, method });
+      if (o.status === "completed") { outcome = o; providerUsed = "slip"; }
+      else lastMessage = o.message;
+    }
 
-    if (outcome.status !== "completed") {
+    if (!outcome) {
       await failAndRefund({
         reference,
         description: `${description} — failed, refunded`,
-        providerStatus: "failed",
-        providerResponse: { message: outcome.message },
+        providerStatus: mzLowBalance && !slipConfig().live ? "mz_low_balance" : "failed",
+        providerResponse: { message: lastMessage, mzLowBalance, mzLive: mzConfig().live, slipLive: slipConfig().live },
       });
       return NextResponse.json(
-        { error: `${outcome.message} Your payment was refunded.`, reference },
+        { error: `${lastMessage} Your payment was refunded.`, reference },
         { status: 422 }
       );
     }
 
     const providerResponse = {
+      provider: providerUsed,
       transId: outcome.transId || null,
       slip: outcome.slip || null,
       slipUrl: outcome.slipUrl || null,
@@ -144,6 +155,7 @@ export async function POST(req: Request) {
       slipType,
       slipLabel: option.label,
       method,
+      provider: providerUsed,
       message: outcome.message,
       transId: outcome.transId || null,
       slipUrl: outcome.slipUrl || null,
