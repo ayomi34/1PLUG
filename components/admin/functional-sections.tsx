@@ -1134,6 +1134,19 @@ export function GatewaysSection({ notify, fail }: SectionProps) {
                 <span>Status</span>
                 <span className="pg2-val">{toggles[g.id]?.enabled ? "Accepting payments" : "Payments blocked"}</span>
               </div>
+              {g.id === "paystack" && g.paystackDetail && (
+                <>
+                  <div className="pg2-kvrow"><span>Environment</span><span className="pg2-val">{g.paystackDetail.environment === "test" ? "Test (sandbox)" : "Live"}</span></div>
+                  <div className="pg2-kvrow"><span>Public key</span><span className="pg2-val">{g.paystackDetail.publicKeyConfigured ? "Configured" : "Not configured"}</span></div>
+                  <div className="pg2-kvrow"><span>Secret key</span><span className="pg2-val">Configured (server-only)</span></div>
+                  <div className="pg2-kvrow"><span>Webhook</span><span className="pg2-val">{g.paystackDetail.webhookStatus}{g.paystackDetail.webhookSecretConfigured ? " · separate signing secret set" : ""}</span></div>
+                  <div className="pg2-kvrow"><span>Bank-transfer accounts (DVA)</span><span className="pg2-val">{g.paystackDetail.dvaReady ? "Ready" : `Not ready — ${g.paystackDetail.dvaReadyReason || "check configuration"}`}</span></div>
+                  <div className="pg2-kvrow"><span>Supported banks</span><span className="pg2-val">{g.paystackDetail.supportedBanks?.length ? g.paystackDetail.supportedBanks.join(", ") : "—"}</span></div>
+                  <div className="pg2-kvrow"><span>Allocated accounts</span><span className="pg2-val">{g.paystackDetail.allocatedAccounts} active{g.paystackDetail.failedAllocations ? ` · ${g.paystackDetail.failedAllocations} failed` : ""}</span></div>
+                  <div className="pg2-kvrow"><span>Transfer deposits</span><span className="pg2-val">{g.paystackDetail.depositsSuccessful} successful · {g.paystackDetail.depositsFailed} failed · {formatNgn(Number(g.paystackDetail.depositsVolumeNgn || 0))}</span></div>
+                  <div className="pg2-kvrow"><span>Last successful webhook</span><span className="pg2-val">{g.paystackDetail.lastSuccessfulWebhookAt ? fmtDate(g.paystackDetail.lastSuccessfulWebhookAt) : "—"}</span></div>
+                </>
+              )}
               <div className="adm-actions" style={{ marginTop: 12 }}>
                 <button type="button" className="cfg-btn" onClick={() => test(g)} disabled={busy === `test-${g.id}`}>
                   <RefreshCw size={14} /> {busy === `test-${g.id}` ? "Testing…" : "Test connection"}

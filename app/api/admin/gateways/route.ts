@@ -7,6 +7,13 @@ import { requireAdmin, requireRole } from "@/lib/admin";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getGateways, writeAudit } from "@/lib/settings";
 import { palmpayConfigured, palmpayBaseUrl, palmpayQueryVirtualAccount } from "@/lib/palmpay";
+import {
+  paystackEnvironment,
+  paystackPublicKeyConfigured,
+  paystackWebhookSecretConfigured,
+  paystackDvaReady,
+  paystackAvailableProviders,
+} from "@/lib/paystack";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,6 +43,49 @@ export async function GET(req: Request) {
   }
 
   const paystackSecret = process.env.PAYSTACK_SECRET_KEY || "";
+
+  // Paystack DVA operations view. Secrets are reported as configured/not —
+  // never the values themselves.
+  const dvaReady = paystackDvaReady();
+  let paystackDetail: any = {
+    environment: paystackEnvironment(),
+    publicKeyConfigured: paystackPublicKeyConfigured(),
+    webhookSecretConfigured: paystackWebhookSecretConfigured(),
+    webhookStatus: paystackSecret ? "Active — signature-verified" : "Not configured",
+    dvaReady: dvaReady.ok,
+    dvaReadyReason: dvaReady.ok ? null : dvaReady.reason,
+    supportedBanks: null as string[] | null,
+    allocatedAccounts: 0,
+    failedAllocations: 0,
+    depositsSuccessful: 0,
+    depositsFailed: 0,
+    depositsVolumeNgn: 0,
+    lastSuccessfulWebhookAt: null as string | null,
+  };
+  if (admin) {
+    const [alloc, failedAlloc, depOk, depFail, depVol, lastHook] = await Promise.all([
+      admin.from("virtual_accounts").select("id", { count: "exact", head: true }).eq("provider", "paystack").eq("status", "active"),
+      admin.from("virtual_accounts").select("id", { count: "exact", head: true }).eq("provider", "paystack").eq("status", "failed"),
+      admin.from("payment_transactions").select("id", { count: "exact", head: true }).eq("provider", "paystack").eq("payment_channel", "dedicated_nuban").eq("status", "completed"),
+      admin.from("payment_transactions").select("id", { count: "exact", head: true }).eq("provider", "paystack").eq("payment_channel", "dedicated_nuban").eq("status", "failed"),
+      admin.from("payment_transactions").select("amount").eq("provider", "paystack").eq("payment_channel", "dedicated_nuban").eq("status", "completed").limit(5000),
+      admin.from("payment_transactions").select("paid_at,updated_at").eq("provider", "paystack").eq("payment_channel", "dedicated_nuban").eq("status", "completed").order("created_at", { ascending: false }).limit(1),
+    ]);
+    paystackDetail.allocatedAccounts = alloc.count ?? 0;
+    paystackDetail.failedAllocations = failedAlloc.count ?? 0;
+    paystackDetail.depositsSuccessful = depOk.count ?? 0;
+    paystackDetail.depositsFailed = depFail.count ?? 0;
+    paystackDetail.depositsVolumeNgn = (depVol.data || []).reduce((s: number, r: any) => s + Number(r.amount || 0), 0);
+    const last = (lastHook.data || [])[0];
+    paystackDetail.lastSuccessfulWebhookAt = last ? last.paid_at || last.updated_at || null : null;
+  }
+  if (paystackSecret) {
+    try {
+      const providers = await paystackAvailableProviders();
+      paystackDetail.supportedBanks = (providers || []).map((p) => p.bank_name).filter(Boolean);
+    } catch { /* DVA not enabled on this Paystack account yet — panel shows "—" */ }
+  }
+
   return NextResponse.json({
     gateways: [
       {
@@ -47,6 +97,7 @@ export async function GET(req: Request) {
         mode: paystackSecret.startsWith("sk_test") ? "test" : paystackSecret ? "live" : null,
         maskedKey: mask(paystackSecret),
         recent: recentPaystack,
+        paystackDetail,
       },
       {
         id: "palmpay",

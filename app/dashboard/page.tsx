@@ -523,6 +523,10 @@ export default function DashboardPage() {
   // funding
   const [fundAmount, setFundAmount] = useState("1000");
   const [palmPay, setPalmPay] = useState<{ configured: boolean; kycVerified: boolean; account: any | null } | null>(null);
+  const [dva, setDva] = useState<any | null>(null);
+  const [dvaBusy, setDvaBusy] = useState(false);
+  const [dvaCopied, setDvaCopied] = useState(false);
+  const [dvaNotice, setDvaNotice] = useState<string | null>(null);
   const [palmBusy, setPalmBusy] = useState(false);
   const [palmNotice, setPalmNotice] = useState<string | null>(null);
   const [palmCopied, setPalmCopied] = useState(false);
@@ -1150,8 +1154,60 @@ export default function DashboardPage() {
     }
   }
 
+  async function loadDva() {
+    try {
+      const headers = await authHeaders();
+      const res = await fetch("/api/paystack/virtual-account", { headers });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) setDva(data);
+    } catch { /* card stays hidden until next wallet visit */ }
+  }
+
+  async function createDvaAccount() {
+    setDvaBusy(true);
+    setDvaNotice(null);
+    setDvaCopied(false);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch("/api/paystack/virtual-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not generate your dedicated account. Please try again.");
+      setDva((d: any) => ({ ...(d || {}), configured: true, account: data.account || null }));
+      flashNotice("Your dedicated bank account is ready — transfer to it anytime to fund your wallet.");
+    } catch (e: any) {
+      setDvaNotice(e?.message || "Could not generate your dedicated account. Please try again.");
+    } finally {
+      setDvaBusy(false);
+    }
+  }
+
+  async function requeryDva() {
+    setDvaBusy(true);
+    setDvaNotice(null);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch("/api/paystack/virtual-account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ action: "requery" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not check for pending transfers.");
+      flashNotice(data.message || "Checking for pending transfers — confirmed deposits will appear in your history shortly.");
+      loadDva();
+    } catch (e: any) {
+      setDvaNotice(e?.message || "Could not check for pending transfers. Please try again.");
+    } finally {
+      setDvaBusy(false);
+    }
+  }
+
   useEffect(() => {
-    if (view === "wallet") loadPalmPay();
+    if (view === "wallet") { loadPalmPay(); loadDva(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
@@ -2410,6 +2466,63 @@ const greetingName = (() => {
                     </button>
                   )}
                   {palmNotice && <div className="small" style={{ color: "#b42318", marginTop: 10 }}>{palmNotice}</div>}
+                </div>
+                <div style={{ height: 14 }} />
+              </>
+            )}
+            {dva && ((dva.configured && dva.gatewayEnabled) || dva.account?.accountNumber) && (
+              <>
+                <div className="sheet-card" style={{ maxWidth: 680, margin: "0 auto" }}>
+                  <h3 style={{ fontSize: "1.05rem", marginBottom: 6 }}>Bank Transfer – Dedicated Account</h3>
+                  {dva.account?.accountNumber ? (
+                    <>
+                      <div className="summary-row"><span>Bank</span><span>{dva.account.bankName || "Paystack"}</span></div>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "10px 0" }}>
+                        <div>
+                          <div className="small muted">Account number</div>
+                          <div style={{ fontSize: "1.15rem", fontWeight: 600, letterSpacing: "0.04em" }}>{dva.account.accountNumber}</div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          onClick={async () => {
+                            try { await navigator.clipboard.writeText(dva.account.accountNumber); setDvaCopied(true); setTimeout(() => setDvaCopied(false), 2000); } catch { setDvaNotice("Copy failed — long-press the number to copy it."); }
+                          }}
+                        >
+                          <IconCopy size={14} /> {dvaCopied ? "Copied" : "Copy"}
+                        </button>
+                      </div>
+                      {dva.account.accountName && <div className="summary-row"><span>Account name</span><span>{dva.account.accountName}</span></div>}
+                      <div className="summary-row"><span>Status</span><span>{dva.account.status === "active" ? "Enabled" : dva.account.status}</span></div>
+                      <p className="small muted" style={{ marginTop: 10 }}>
+                        Transfer any amount (minimum {formatNgn(Number(dva.limits?.minFundingNgn || 100))}{Number(dva.limits?.maxFundingNgn || 0) > 0 ? `, maximum ${formatNgn(Number(dva.limits.maxFundingNgn))}` : ""}) to this account from any bank app. Your wallet is credited automatically once the transfer is confirmed — usually within a few minutes.
+                      </p>
+                      {dva.recent?.length > 0 && (
+                        <div style={{ marginTop: 12 }}>
+                          <div className="small muted" style={{ marginBottom: 6 }}>Recent funding</div>
+                          {dva.recent.map((t: any) => (
+                            <div className="summary-row" key={t.id}>
+                              <span>{new Date(t.paidAt || t.createdAt).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
+                              <span>{formatNgn(Number(t.amount))} · {t.status === "completed" ? "Successful" : t.status === "failed" ? "Failed" : "Pending"}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <button type="button" className="btn ghost block" style={{ marginTop: 12 }} disabled={dvaBusy} onClick={requeryDva}>
+                        {dvaBusy ? <><Spinner size={16} /> Checking…</> : "Check for pending transfers"}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="small muted" style={{ marginBottom: 12 }}>
+                        Generate your permanent bank account number. Transfer to it from any bank app and your wallet is credited automatically. Minimum {formatNgn(Number(dva.limits?.minFundingNgn || 100))}{Number(dva.limits?.maxFundingNgn || 0) > 0 ? `, maximum ${formatNgn(Number(dva.limits.maxFundingNgn))}` : ""}.
+                      </p>
+                      <button type="button" className="btn block" disabled={dvaBusy} onClick={createDvaAccount}>
+                        {dvaBusy ? <><Spinner size={16} /> Generating…</> : "Generate Account"}
+                      </button>
+                    </>
+                  )}
+                  {dvaNotice && <div className="small" style={{ color: "#b42318", marginTop: 10 }}>{dvaNotice}</div>}
                 </div>
                 <div style={{ height: 14 }} />
               </>
