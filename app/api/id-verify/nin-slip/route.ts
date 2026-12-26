@@ -103,28 +103,35 @@ export async function POST(req: Request) {
     let providerUsed = "";
     let lastMessage = "NIN verification is temporarily unavailable right now.";
     let mzLowBalance = false;
+    // Per-provider failure reasons, stored on the transaction so the owner
+    // can see which provider failed and why (the customer only ever sees
+    // the final generic message + refunded notice).
+    let mzMessage = "";
+    let ninslipMessage = "";
+    let slipMessage = "";
 
     if (mzConfig().live) {
       const bal = await mzBalance();
       if (bal !== null && bal < price) {
         mzLowBalance = true;
+        mzMessage = "MZ float below sell price — skipped";
       } else {
         const o = await mzVerifyNinSlip({ idNumber, method, slipMzValue: option.mzValue });
         if (o.status === "completed") { outcome = o; providerUsed = "mz"; }
-        else lastMessage = o.message;
+        else { lastMessage = o.message; mzMessage = o.message; }
       }
     }
 
     if (!outcome && ninslipConfig().live) {
       const o = await ninslipGenerateSlip({ idNumber, method, slipValue: slipType });
       if (o.status === "completed") { outcome = o; providerUsed = "ninslip"; }
-      else lastMessage = o.message;
+      else { lastMessage = o.message; ninslipMessage = o.message; }
     }
 
     if (!outcome && slipConfig().live) {
       const o = await slipVerifyNin({ idNumber, method });
       if (o.status === "completed") { outcome = o; providerUsed = "slip"; }
-      else lastMessage = o.message;
+      else { lastMessage = o.message; slipMessage = o.message; }
     }
 
     if (!outcome) {
@@ -132,7 +139,7 @@ export async function POST(req: Request) {
         reference,
         description: `${description} — failed, refunded`,
         providerStatus: mzLowBalance && !slipConfig().live ? "mz_low_balance" : "failed",
-        providerResponse: { message: lastMessage, mzLowBalance, mzLive: mzConfig().live, slipLive: slipConfig().live, ninslipLive: ninslipConfig().live },
+        providerResponse: { message: lastMessage, mzLowBalance, mzLive: mzConfig().live, slipLive: slipConfig().live, ninslipLive: ninslipConfig().live, mzMessage: mzMessage || null, ninslipMessage: ninslipMessage || null, slipMessage: slipMessage || null },
       });
       return NextResponse.json(
         { error: `${lastMessage} Your payment was refunded.`, reference },
