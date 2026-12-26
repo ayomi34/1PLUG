@@ -1762,3 +1762,17 @@ img, svg, video { max-width: 100%; }
 .section-head h3{font-size:.94rem}
 .app-avatar-badge{width:22px;height:26px;background:none;border:none;right:-5px;bottom:-7px;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}
 @media (max-width:560px){.app-hi{font-size:.95rem}}
+
+/* blended header + premium notifications page */
+.appbar{background:transparent}
+.notif-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:860px;margin:2px auto 4px}
+.notif-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 10px;text-align:center}
+.notif-stat-ico{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;margin-bottom:7px}
+.notif-stat b{display:block;font-size:1.02rem;font-weight:500;color:var(--ink)}
+.notif-stat>span:last-of-type{display:block;font-size:.78rem;color:var(--muted);margin-top:1px}
+.notif-group-label{font-size:.8rem;font-weight:500;color:var(--muted);max-width:860px;margin:20px auto 8px}
+.notif-empty{text-align:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:46px 20px;max-width:860px;margin:0 auto}
+.notif-empty-ico{display:inline-flex;align-items:center;justify-content:center;width:58px;height:58px;border-radius:50%;background:var(--green-100);color:var(--green-700);margin-bottom:14px}
+.notif-empty h2{font-size:1rem;font-weight:500;color:var(--ink);margin-bottom:6px}
+.notif-empty p{color:var(--muted);font-size:.9rem}
+@media (min-width:1024px){.notif-stats,.notif-group-label,.notif-empty{max-width:none}}

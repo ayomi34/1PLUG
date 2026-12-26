@@ -21,29 +21,8 @@ import { DashboardSkeleton, LoadingRow, PlanSkeleton, Spinner } from "@/componen
 import ErrorPopup from "@/components/ErrorPopup";
 
 interface Health { vtpassLive: boolean; paystackLive: boolean; supabaseConfigured: boolean; }
-type View = "home" | "buy" | "wallet" | "history" | "more" | "services" | "betting";
+type View = "home" | "buy" | "wallet" | "history" | "more" | "services" | "betting" | "notifications";
 type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api" | "idverify" | "biometric";
-
-function pinePoints(cx: number, base: number, h: number, w: number): string {
-  const pt = (x: number, y: number) => `${(cx + x).toFixed(1)},${(base + y).toFixed(1)}`;
-  return [
-    pt(0, -h), pt(w * 0.34, -h * 0.66), pt(w * 0.18, -h * 0.66),
-    pt(w * 0.55, -h * 0.38), pt(w * 0.34, -h * 0.38), pt(w * 0.72, -h * 0.1),
-    pt(w * 0.1, -h * 0.1), pt(w * 0.1, 0), pt(-w * 0.1, 0), pt(-w * 0.1, -h * 0.1),
-    pt(-w * 0.72, -h * 0.1), pt(-w * 0.34, -h * 0.38), pt(-w * 0.55, -h * 0.38),
-    pt(-w * 0.18, -h * 0.66), pt(-w * 0.34, -h * 0.66),
-  ].join(" ");
-}
-const HEADER_TREES = [
-  { x: 55, h: 40, o: 0.1 }, { x: 150, h: 58, o: 0.14 }, { x: 255, h: 36, o: 0.08 },
-  { x: 425, h: 52, o: 0.12 }, { x: 600, h: 68, o: 0.11 }, { x: 770, h: 42, o: 0.09 },
-  { x: 935, h: 56, o: 0.13 }, { x: 1085, h: 38, o: 0.08 }, { x: 1175, h: 50, o: 0.11 },
-];
-const HEADER_STARS = [
-  { x: 120, y: 16, s: 1, o: 0.5 }, { x: 330, y: 11, s: 0.7, o: 0.35 }, { x: 520, y: 20, s: 0.9, o: 0.45 },
-  { x: 705, y: 13, s: 0.7, o: 0.4 }, { x: 885, y: 18, s: 1, o: 0.5 }, { x: 1055, y: 10, s: 0.8, o: 0.35 },
-  { x: 60, y: 36, s: 0.6, o: 0.3 }, { x: 1125, y: 32, s: 0.7, o: 0.4 },
-];
 
 const BET_PLATFORMS = [
   { id: "bet9ja", label: "Bet9ja", logo: "/betting/bet9ja.png" },
@@ -185,6 +164,16 @@ export default function DashboardPage() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+  // Android status bar mocks the header colour per section: in the app the
+  // header blends into the white page background (transparent at the top,
+  // white when scrolled), so keep theme-color white here and restore the
+  // brand dark green for public pages on the way out.
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#ffffff");
+  }, [view, headerScrolled]);
+  useEffect(() => () => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0a3d2c");
+  }, []);
   const [txs, setTxs] = useState<WalletTx[]>([]);
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyStatus, setHistoryStatus] = useState<"all" | WalletTx["status"]>("all");
@@ -198,7 +187,6 @@ export default function DashboardPage() {
   const [plansLoading, setPlansLoading] = useState(false);
   const plansInFlight = useRef(0);
   const [receipt, setReceipt] = useState<WalletTx | null>(null);
-  const [showNotifs, setShowNotifs] = useState(false);
   // QR scanner (header scan button): live camera via BarcodeDetector with
   // image-upload + paste fallbacks; results route to copy/link/airtime.
   const [showScan, setShowScan] = useState(false);
@@ -1778,7 +1766,7 @@ const balanceText = showBalance ? formatNgn(balance) : "****";
   );
 
   const txRow = (tx: WalletTx) => (
-    <div className="tx-item" key={tx.id + tx.reference} onClick={() => { setShowNotifs(false); setReceipt(tx); setCopied(false); }} style={{ cursor: "pointer" }}>
+    <div className="tx-item" key={tx.id + tx.reference} onClick={() => { setReceipt(tx); setCopied(false); }} style={{ cursor: "pointer" }}>
       <div className="tx-ava" style={{ background: CAT_COLOR[tx.category] || "#5b7a89" }}>{catIcon(tx.category, 19)}</div>
       <div className="tx-main">
         <div className="tx-title">{tx.description}</div>
@@ -1864,14 +1852,6 @@ const greetingName = (() => {
       <div className="app-col">
         {view === "home" && (
         <div className={`appbar${headerScrolled ? " appbar-scrolled" : ""}`}>
-          <svg className="appbar-deco" viewBox="0 0 1200 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-            {HEADER_TREES.map((t, ti) => (
-              <polygon key={ti} points={pinePoints(t.x, 90, t.h, t.h * 0.34)} fill="#0d5138" opacity={t.o} />
-            ))}
-            {HEADER_STARS.map((st, si) => (
-              <path key={si} d="M0 -7 L1.8 -1.8 L7 0 L1.8 1.8 L0 7 L-1.8 1.8 L-7 0 L-1.8 -1.8 Z" fill="#0f7a4d" opacity={st.o} transform={`translate(${st.x} ${st.y}) scale(${st.s})`} />
-            ))}
-          </svg>
           <button type="button" className="app-user" onClick={() => goView("more")} aria-label="Your profile">
             <span className="app-avatar-wrap">
               {userAvatar ? (
@@ -1906,7 +1886,7 @@ const greetingName = (() => {
             <button type="button" className="notif-btn" onClick={openScan} aria-label="Scan QR code">
               <IconScanQr size={20} />
             </button>
-            <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
+            <button type="button" className="notif-btn" onClick={() => goView("notifications")} aria-label="Notifications">
               <IconBell size={20} />
               {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
             </button>
@@ -2304,6 +2284,52 @@ const greetingName = (() => {
                 filteredTxs.map(txRow)
               )}
             </div>
+          </>
+        )}
+
+        {view === "notifications" && (
+          <>
+            {buyHead("Notifications", pendingCount ? `${pendingCount} pending` : "All clear")}
+            {txs.length === 0 ? (
+              <div className="notif-empty">
+                <span className="notif-empty-ico"><IconBell size={26} /></span>
+                <h2>No notifications yet</h2>
+                <p>Purchases, funding and refunds will appear here.</p>
+              </div>
+            ) : (
+              <>
+                <div className="notif-stats">
+                  <div className="notif-stat">
+                    <span className="notif-stat-ico" style={{ background: "#fdf3e3", color: "#b45309" }}><IconRefresh size={17} /></span>
+                    <b>{pendingCount}</b><span>Pending</span>
+                  </div>
+                  <div className="notif-stat">
+                    <span className="notif-stat-ico" style={{ background: "#e7f6ee", color: "#067647" }}><IconCheckCircle size={17} /></span>
+                    <b>{txs.filter((t) => t.status === "completed").length}</b><span>Completed</span>
+                  </div>
+                  <div className="notif-stat">
+                    <span className="notif-stat-ico" style={{ background: "#fdecec", color: "#b42318" }}><IconX size={17} /></span>
+                    <b>{txs.filter((t) => t.status === "failed").length}</b><span>Failed</span>
+                  </div>
+                </div>
+                {(() => {
+                  const now = new Date();
+                  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                  const startYesterday = startToday - 86400000;
+                  const groups = [
+                    { label: "Today", items: txs.filter((t) => new Date(t.createdAt).getTime() >= startToday) },
+                    { label: "Yesterday", items: txs.filter((t) => { const ts = new Date(t.createdAt).getTime(); return ts >= startYesterday && ts < startToday; }) },
+                    { label: "Earlier", items: txs.filter((t) => new Date(t.createdAt).getTime() < startYesterday) },
+                  ].filter((g) => g.items.length);
+                  return groups.map((g) => (
+                    <div key={g.label}>
+                      <div className="notif-group-label">{g.label}</div>
+                      <div className="tx-list">{g.items.map(txRow)}</div>
+                    </div>
+                  ));
+                })()}
+              </>
+            )}
           </>
         )}
 
@@ -2909,26 +2935,6 @@ const greetingName = (() => {
               </>
             )}
             <p className="small muted" style={{ textAlign: "center", marginTop: 10 }}>Your PIN authorizes this payment. Never share it with anyone.</p>
-          </div>
-        </div>
-      )}
-
-      {/* notifications sheet — recent wallet/purchase activity (real ledger data) */}
-      {showNotifs && (
-        <div className="modal-overlay" onClick={() => setShowNotifs(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxHeight: "82vh", overflowY: "auto" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-              <h2 style={{ fontSize: "1.15rem" }}>Notifications</h2>
-              <button type="button" className="btn ghost sm" onClick={() => setShowNotifs(false)}>Close</button>
-            </div>
-            {txs.length === 0 ? (
-              <div style={{ textAlign: "center", padding: "22px 10px 10px" }}>
-                <div style={{ color: "#b6c4bc", display: "flex", justifyContent: "center", marginBottom: 10 }}><IconBell size={36} /></div>
-                <p className="muted small">No notifications yet.</p>
-              </div>
-            ) : (
-              <div className="tx-list">{txs.slice(0, 10).map(txRow)}</div>
-            )}
           </div>
         </div>
       )}
