@@ -16,6 +16,7 @@ import {
   IconHome, IconUser, IconCopy, IconCheckCircle, IconArrowLeft, IconChevronRight,
   IconPlusCircle, IconSearch, IconEye, IconEyeOff, IconBell, IconHeadset, IconScanQr, IconShield, IconSend, IconLock, IconKey, IconBank, IconChat, IconHelp, IconFileText, IconCode, IconLogout, IconRefresh, IconReceipt, IconGift, IconCheck, IconChevronLeft, IconChevronDown, IconContact, IconX, IconFilter, IconFingerprint, IconMoreVertical,
 } from "@/components/icons";
+import { VerificationBadge, badgeLevelFor, effectiveVerificationStatus, VERIFICATION_LEVEL_LABELS } from "@/components/VerificationBadge";
 import { DashboardSkeleton, LoadingRow, PlanSkeleton, Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
 
@@ -379,6 +380,9 @@ export default function DashboardPage() {
   const [kycBusy, setKycBusy] = useState(false);
   const [kycRecord, setKycRecord] = useState<KycRecord | null>(null);
   const [kycStatus, setKycStatus] = useState("");
+  const [vfyStatus, setVfyStatus] = useState<string>("");
+  const [vfyLevel, setVfyLevel] = useState<string>("");
+  const [vfyVerifiedAt, setVfyVerifiedAt] = useState<string | null>(null);
   const [kycLegalName, setKycLegalName] = useState("");
   const [kycDob, setKycDob] = useState("");
   const [kycIdType, setKycIdType] = useState<"bvn" | "nin">("bvn");
@@ -538,6 +542,13 @@ export default function DashboardPage() {
   const selectedCablePlan = cablePlans.find((p) => p.code === cablePlanCode);
   const activeCategory = CATEGORIES.find((c) => c.id === tab) || CATEGORIES[0];
   const initial = (userName.trim().charAt(0) || "N").toUpperCase();
+  const badgeLevel = badgeLevelFor(vfyStatus, vfyLevel, kycStatus);
+  const effVStatus = effectiveVerificationStatus(vfyStatus, kycStatus);
+  const vfyBenefits: string[] = !badgeLevel ? [] : badgeLevel === "standard"
+    ? ["Verified identity badge shown on your profile avatar", "Recognised as a verified 1PLUG customer"]
+    : badgeLevel === "premium"
+      ? ["Premium Verified gold badge shown on your profile avatar", "Premium customer recognition across 1PLUG"]
+      : ["Elite Verified black-and-gold badge on your profile avatar", "Elite customer status granted by 1PLUG administrators"];
   // Display ID: exactly 8 digits, derived deterministically from the
   // account UUID (digits only) so it is short and stable per user.
   const shortUserId = userId ? (userId.replace(/\D/g, "") + "00000000").slice(0, 8) : "";
@@ -580,13 +591,17 @@ export default function DashboardPage() {
   const refreshLive = useCallback(async (uid: string) => {
     const sb = supabaseBrowser();
     if (!sb) return;
-    const [{ data: wallet }, { data: rows }, { data: kycRow }] = await Promise.all([
+    const [{ data: wallet }, { data: rows }, { data: kycRow }, { data: vfyRow }] = await Promise.all([
       sb.from("wallets").select("balance").eq("user_id", uid).maybeSingle(),
       sb.from("wallet_transactions").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(100),
       sb.from("kyc_verifications").select("status").eq("user_id", uid).maybeSingle(),
+      sb.from("profiles").select("verification_status,verification_level,verified_at").eq("id", uid).maybeSingle(),
     ]);
     setBalance(Number(wallet?.balance ?? 0));
     setKycStatus(kycRow?.status || "");
+    setVfyStatus(vfyRow?.verification_status || "");
+    setVfyLevel(vfyRow?.verification_level || "");
+    setVfyVerifiedAt(vfyRow?.verified_at || null);
     setTxs(
       (rows || []).map((r: any) => ({
         id: r.id,
@@ -1954,12 +1969,7 @@ const greetingName = (() => {
               ) : (
                 <span className="app-avatar" aria-hidden>{initial}</span>
               )}
-              {kycStatus === "verified" && (
-                <span className="app-avatar-badge" role="img" aria-label="Verified account" title="Verified account">
-                  <span className="app-avatar-badge-check" aria-hidden="true">✓</span>
-                  <span className="app-avatar-badge-spark" aria-hidden="true">✦</span>
-                </span>
-              )}
+              {badgeLevel && <VerificationBadge level={badgeLevel} size={20} overlay />}
             </span>
             <span className="app-hi">Hi, {greetingName}</span>
           </button>
@@ -2605,21 +2615,65 @@ const greetingName = (() => {
             {buyHead("Profile", undefined, true)}
             {alerts}
             <div className="profile-hero">
-              <div className="profile-hero-ava">{initial}</div>
+              <span className="profile-hero-ava-wrap">
+                <span className="profile-hero-ava">{initial}</span>
+                {badgeLevel && <VerificationBadge level={badgeLevel} size={21} overlay />}
+              </span>
               <div className="profile-hero-main">
-                <div className="profile-hero-name">
-                  {userName}
-                  {kycStatus === "verified" && (
-                    <span className="verified-badge" role="img" aria-label="Verified account" title="Verified account">
-                      <span aria-hidden="true">✓</span>
-                    </span>
-                  )}
-                </div>
+                <div className="profile-hero-name">{userName}</div>
                 <div className="profile-hero-email">{userEmail}</div>
               </div>
-              <span className={`profile-status ${kycStatus === "verified" || kycStatus === "pending" || kycStatus === "rejected" ? kycStatus : ""}`}>
-                {kycStatus === "verified" ? "Verified" : kycStatus === "pending" ? "Pending" : kycStatus === "rejected" ? "Rejected" : "Not verified"}
+              <span className={`profile-status ${effVStatus === "verified" || effVStatus === "pending" || effVStatus === "rejected" || effVStatus === "suspended" ? effVStatus : ""}`}>
+                {effVStatus === "verified" ? (badgeLevel ? VERIFICATION_LEVEL_LABELS[badgeLevel] : "Verified") : effVStatus === "pending" ? "Pending" : effVStatus === "rejected" ? "Rejected" : effVStatus === "suspended" ? "Suspended" : "Not verified"}
               </span>
+            </div>
+
+            <div className="prof-sec">Verification</div>
+            <div className="vfy-card">
+              <div className="vfy-head">
+                {badgeLevel ? (
+                  <VerificationBadge level={badgeLevel} size={44} />
+                ) : (
+                  <span className="vfy-badge-empty" aria-hidden="true"><IconShield size={20} /></span>
+                )}
+                <div style={{ minWidth: 0 }}>
+                  <div className="vfy-level">{badgeLevel ? VERIFICATION_LEVEL_LABELS[badgeLevel] : "Not verified yet"}</div>
+                  <div className="vfy-sub">
+                    {effVStatus === "verified" ? "Identity verified" : effVStatus === "pending" ? "Application under review" : effVStatus === "rejected" ? "Application rejected" : effVStatus === "suspended" ? "Verification suspended" : "Complete verification to earn your badge"}
+                  </div>
+                </div>
+                <span className={`vfy-pill ${effVStatus}`}>
+                  {effVStatus === "verified" ? "Verified" : effVStatus === "pending" ? "Pending" : effVStatus === "rejected" ? "Rejected" : effVStatus === "suspended" ? "Suspended" : "Unverified"}
+                </span>
+              </div>
+              {effVStatus === "verified" && vfyVerifiedAt && (
+                <div className="vfy-meta"><span>Verified on <b>{new Date(vfyVerifiedAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}</b></span></div>
+              )}
+              {badgeLevel && (
+                <ul className="vfy-benefits">
+                  {vfyBenefits.map((b) => (
+                    <li key={b}><IconShield size={15} /><span>{b}</span></li>
+                  ))}
+                </ul>
+              )}
+              {effVStatus !== "verified" && (
+                <>
+                  <p className="vfy-note">
+                    {effVStatus === "pending"
+                      ? "Your verification application is with our team. You'll receive your badge as soon as it's approved — usually within 24 hours."
+                      : effVStatus === "rejected"
+                        ? "Your last application didn't pass review. You can check the reason and submit a fresh application."
+                        : effVStatus === "suspended"
+                          ? "Your verification has been suspended. Please contact support if you believe this is a mistake."
+                          : "Verify your identity with BVN or NIN. Once approved, your account carries a verification badge everywhere on 1PLUG."}
+                  </p>
+                  <div className="vfy-cta">
+                    <button type="button" className="btn block" onClick={() => openProfSheet(effVStatus === "suspended" ? "support" : "kyc")}>
+                      {effVStatus === "pending" ? "View application" : effVStatus === "rejected" ? "Review & resubmit" : effVStatus === "suspended" ? "Contact support" : "Complete verification"}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="prof-sec">Account</div>
@@ -2721,6 +2775,16 @@ const greetingName = (() => {
           <div className="summary-row"><span>Email</span><span>{userEmail}</span></div>
           <div className="summary-row"><span>Account ID</span><span style={{ fontFamily: "monospace", fontSize: ".85rem", letterSpacing: ".08em" }}>{shortUserId || "—"}</span></div>
           <div className="summary-row"><span>Wallet balance</span><span>{formatNgn(balance)}</span></div>
+          <div className="summary-row">
+            <span>Verification</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+              {badgeLevel && <VerificationBadge level={badgeLevel} size={18} tooltip={false} />}
+              {badgeLevel ? VERIFICATION_LEVEL_LABELS[badgeLevel] : effVStatus === "pending" ? "Pending review" : effVStatus === "rejected" ? "Rejected" : effVStatus === "suspended" ? "Suspended" : "Not verified"}
+            </span>
+          </div>
+          {effVStatus === "verified" && vfyVerifiedAt && (
+            <div className="summary-row"><span>Verified on</span><span>{new Date(vfyVerifiedAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}</span></div>
+          )}
           <form onSubmit={saveProfile} style={{ marginTop: 14 }}>
             <div className="field">
               <label>Full name</label>

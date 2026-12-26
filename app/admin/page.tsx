@@ -23,6 +23,7 @@ import {
   WebsiteSection, SecuritySection, SettingsSection, Toggle,
 } from "@/components/admin/functional-sections";
 import { EmailSection } from "@/components/admin/email-section";
+import { VerificationSection } from "@/components/admin/VerificationSection";
 
 /* ------------------------------------------------------------------ page */
 
@@ -52,7 +53,7 @@ export default function AdminPage() {
   const [authorized, setAuthorized] = useState(false);
   const [adminEmail, setAdminEmail] = useState("");
   const [tab, setTab] = useState<SectionId>("dashboard");
-  const [usersSub, setUsersSub] = useState<"list" | "kyc">("list");
+  const [usersSub, setUsersSub] = useState<"list" | "kyc" | "verification">("list");
   const [focusUserId, setFocusUserId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [badges, setBadges] = useState({ kycPending: 0, ticketsOpen: 0, stuckPending: 0, emailFailed24h: 0 });
@@ -69,9 +70,9 @@ export default function AdminPage() {
   }, []);
   const fail = useCallback((e: any) => setError(e?.message || "Something failed. Please try again."), []);
 
-  const go = useCallback((target: SectionId, opts?: { kyc?: boolean; userId?: string }) => {
+  const go = useCallback((target: SectionId, opts?: { kyc?: boolean; verification?: boolean; userId?: string }) => {
     setTab(target);
-    if (target === "users") setUsersSub(opts?.kyc ? "kyc" : "list");
+    if (target === "users") setUsersSub(opts?.verification ? "verification" : opts?.kyc ? "kyc" : "list");
     if (opts?.userId) setFocusUserId(opts.userId);
     setSidebarOpen(false);
   }, []);
@@ -99,6 +100,7 @@ export default function AdminPage() {
   useEffect(() => {
     const h = window.location.hash.replace(/^#/, "");
     if (h === "kyc") { setTab("users"); setUsersSub("kyc"); return; }
+    if (h === "verification") { setTab("users"); setUsersSub("verification"); return; }
     if (VALID_TABS.includes(h as SectionId)) setTab(h as SectionId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -305,11 +307,16 @@ export default function AdminPage() {
                   <ShieldCheck size={14} /> KYC Queue
                   {badges.kycPending > 0 && <span className="adm-nav-badge">{badges.kycPending}</span>}
                 </button>
+                <button type="button" className={`adm-chip${usersSub === "verification" ? " active" : ""}`} onClick={() => setUsersSub("verification")}>
+                  <BadgeCheck size={14} /> Verification
+                </button>
               </div>
               {usersSub === "list" ? (
                 <UsersSection {...secProps} focusUserId={focusUserId} />
-              ) : (
+              ) : usersSub === "kyc" ? (
                 <KycSection {...secProps} />
+              ) : (
+                <VerificationSection {...secProps} />
               )}
             </>
           )}
