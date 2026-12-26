@@ -17,7 +17,7 @@ const REF_RE = /^[A-Za-z0-9-_]{6,64}$/;
 const newRef = () =>
   `PLUG-PAYME-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 const firstName = (n: string | null | undefined) =>
-  (n || "").trim().split(/\s+/)[0] || "1PLUG User";
+  (n || "").trim().split(/\s+/)[0] || "OnePlug User";
 
 export async function POST(req: Request) {
   const admin = supabaseAdmin();
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
     .limit(1)
     .maybeSingle();
   if (payeeErr || !payee) {
-    return NextResponse.json({ ok: false, code: "PAYEE_NOT_FOUND", error: "We couldn't find a 1PLUG user with that code. Check the code and try again." }, { status: 404 });
+    return NextResponse.json({ ok: false, code: "PAYEE_NOT_FOUND", error: "We couldn't find a OnePlug user with that code. Check the code and try again." }, { status: 404 });
   }
   if (payee.id === user.id) {
     return NextResponse.json({ ok: false, code: "SELF_PAY", error: "You can't pay yourself. Share your own PayMe QR to receive money." }, { status: 400 });

@@ -4,7 +4,7 @@
 // GET  → { configured, kycVerified, kycIdType, account | null }
 // POST → creates the account on demand. PalmPay requires the customer's BVN
 //        (identityType "personal") or NIN ("personal_nin") plus matching legal
-//        name, so creation is only offered once the user's 1PLUG KYC is
+//        name, so creation is only offered once the user's OnePlug KYC is
 //        verified. The accountReference is deterministic per user
 //        (PLUG-PALMPAY-<uuid>) and is how pay-in webhooks find the wallet owner.
 // Until PalmPay business access is activated (PALMPAY_APP_ID /

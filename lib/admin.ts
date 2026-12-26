@@ -1,6 +1,6 @@
 // Admin authorisation (SERVER ONLY) — RBAC edition.
 //
-// Who can administer 1PLUG:
+// Who can administer OnePlug:
 //  1. ADMIN_EMAILS env (comma separated; built-in fallback = site owner)
 //     → role super_admin unless the DB roster overrides the role.
 //  2. DB roster in app_settings["admin_accounts"] [{email, role, disabled}]

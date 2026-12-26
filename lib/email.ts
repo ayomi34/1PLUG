@@ -93,7 +93,7 @@ export async function sendDepositEmail(p: DepositEmailParams): Promise<boolean> 
   const balance = p.balanceNaira != null && Number.isFinite(p.balanceNaira) ? formatNgn(p.balanceNaira) : null;
   const firstName = (p.name || "").trim().split(/\s+/)[0];
   const greeting = firstName ? `Hello ${esc(firstName)},` : "Hello,";
-  const subject = `${amount} deposit successful — your 1PLUG wallet was credited`;
+  const subject = `${amount} deposit successful — your OnePlug wallet was credited`;
 
   const detailLine = (label: string, value: string) =>
     `<p style="margin:0;font-size:13.5px;line-height:1.95;color:#10241a;font-weight:600;text-align:left;">${label}: ${value}</p>`;
@@ -102,20 +102,20 @@ export async function sendDepositEmail(p: DepositEmailParams): Promise<boolean> 
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
 <body style="margin:0;padding:0;background:#edf2ef;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">Your deposit of ${esc(amount)} was received and your 1PLUG wallet has been credited.</div>
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">Your deposit of ${esc(amount)} was received and your OnePlug wallet has been credited.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#edf2ef;">
 <tr><td align="center" style="padding:28px 10px 34px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;">
 <tr><td style="background:#d9f0e2;padding:20px 26px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td align="left" valign="middle"><img src="${SITE}/branding/logo-green.png" width="150" alt="1PLUG" style="display:block;border:0;outline:none;"></td>
+<td align="left" valign="middle"><img src="${SITE}/branding/logo-green.png" width="150" alt="OnePlug" style="display:block;border:0;outline:none;"></td>
 <td align="right" valign="middle"><a href="${SITE}/dashboard" style="display:inline-block;background:#0e9f6e;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;padding:10px 20px;border-radius:6px;">Open wallet</a></td>
 </tr></table>
 </td></tr>
 <tr><td align="center" style="padding:38px 42px 6px;">
 <img src="${SITE}/email/icon-naira.png" width="72" height="72" alt="" style="display:block;border:0;outline:none;">
 <h1 style="margin:20px 0 12px;font-size:25px;line-height:1.3;font-weight:600;color:#10241a;">Thank You for Your Deposit!</h1>
-<p style="margin:0;font-size:14.5px;line-height:1.65;color:#435359;">${greeting} Your deposit has been received and your <b>1PLUG</b> wallet credited successfully.</p>
+<p style="margin:0;font-size:14.5px;line-height:1.65;color:#435359;">${greeting} Your deposit has been received and your <b>OnePlug</b> wallet credited successfully.</p>
 </td></tr>
 <tr><td align="left" style="padding:24px 42px 0;">
 <p style="margin:0 0 8px;font-size:16.5px;font-weight:600;color:#10241a;text-align:left;">Transaction Details</p>
@@ -149,7 +149,7 @@ ${balance ? detailLine("New Wallet Balance", esc(balance)) : ""}
 <a href="${SITE}/dashboard" style="display:inline-block;background:#0e9f6e;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:13px 34px;border-radius:8px;">View My Wallet</a>
 </td></tr>
 <tr><td align="center" style="background:#0a3524;padding:30px 24px 28px;">
-<img src="${SITE}/branding/logo-email-white-v2.png" width="142" alt="1PLUG" style="display:block;border:0;outline:none;margin:0 auto;">
+<img src="${SITE}/branding/logo-email-white-v2.png" width="142" alt="OnePlug" style="display:block;border:0;outline:none;margin:0 auto;">
 <p style="margin:18px 0 0;font-size:12.5px;line-height:1.6;">
 <a href="${SITE}/privacy" style="color:#bfe3cf;text-decoration:none;">Privacy Policy</a>
 <span style="color:#5f8571;">&nbsp;&middot;&nbsp;</span>
@@ -157,7 +157,7 @@ ${balance ? detailLine("New Wallet Balance", esc(balance)) : ""}
 <span style="color:#5f8571;">&nbsp;&middot;&nbsp;</span>
 <a href="${SITE}/faq" style="color:#bfe3cf;text-decoration:none;">Contact Us</a>
 </p>
-<p style="margin:14px 0 0;font-size:11.5px;line-height:1.6;color:#7fa08d;">Airtime, Data &amp; Bill Payments &mdash; delivered in seconds.<br>&copy; 2026 1PLUG. All rights reserved.</p>
+<p style="margin:14px 0 0;font-size:11.5px;line-height:1.6;color:#7fa08d;">Airtime, Data &amp; Bill Payments &mdash; delivered in seconds.<br>&copy; 2026 OnePlug. All rights reserved.</p>
 </td></tr>
 </table>
 </td></tr>
@@ -169,7 +169,7 @@ ${balance ? detailLine("New Wallet Balance", esc(balance)) : ""}
     `Thank You for Your Deposit!`,
     ``,
     `${firstName ? `Hello ${firstName}` : "Hello"},`,
-    `Your deposit has been received and your 1PLUG wallet credited successfully.`,
+    `Your deposit has been received and your OnePlug wallet credited successfully.`,
     ``,
     `Transaction Details`,
     `Transaction Amount: ${amount}`,
@@ -185,7 +185,7 @@ ${balance ? detailLine("New Wallet Balance", esc(balance)) : ""}
     ``,
     `View your wallet: ${SITE}/dashboard`,
     ``,
-    `— 1PLUG`,
+    `— OnePlug`,
   ].join("\n");
 
   try {
@@ -242,16 +242,16 @@ export async function sendTestEmail(to: string): Promise<boolean> {
 <tr><td align="center" style="padding:28px 10px 34px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;">
 <tr><td style="background:#d9f0e2;padding:20px 26px;">
-<img src="${SITE}/branding/logo-green.png" width="150" alt="1PLUG" style="display:block;border:0;outline:none;">
+<img src="${SITE}/branding/logo-green.png" width="150" alt="OnePlug" style="display:block;border:0;outline:none;">
 </td></tr>
 <tr><td align="center" style="padding:38px 42px 36px;">
 <img src="${SITE}/email/icon-check.png" width="72" height="72" alt="" style="display:block;border:0;outline:none;">
 <h1 style="margin:20px 0 12px;font-size:25px;font-weight:600;color:#10241a;">Email test successful</h1>
-<p style="margin:0;font-size:14.5px;line-height:1.65;color:#435359;">Your 1PLUG email settings are working.<br>Sent ${when} (Africa/Lagos).</p>
+<p style="margin:0;font-size:14.5px;line-height:1.65;color:#435359;">Your OnePlug email settings are working.<br>Sent ${when} (Africa/Lagos).</p>
 </td></tr>
 <tr><td align="center" style="background:#0a3524;padding:30px 24px 28px;">
-<img src="${SITE}/branding/logo-email-white-v2.png" width="142" alt="1PLUG" style="display:block;border:0;outline:none;margin:0 auto;">
-<p style="margin:14px 0 0;font-size:11.5px;line-height:1.6;color:#7fa08d;">Airtime, Data &amp; Bill Payments &mdash; delivered in seconds.<br>&copy; 2026 1PLUG. All rights reserved.</p>
+<img src="${SITE}/branding/logo-email-white-v2.png" width="142" alt="OnePlug" style="display:block;border:0;outline:none;margin:0 auto;">
+<p style="margin:14px 0 0;font-size:11.5px;line-height:1.6;color:#7fa08d;">Airtime, Data &amp; Bill Payments &mdash; delivered in seconds.<br>&copy; 2026 OnePlug. All rights reserved.</p>
 </td></tr>
 </table>
 </td></tr>
@@ -261,8 +261,8 @@ export async function sendTestEmail(to: string): Promise<boolean> {
   try {
     const info = await tx.sendMail({
       from: fromAddress(), to: addr,
-      subject: "1PLUG email test — your settings are working",
-      text: `Email test successful. Your 1PLUG email settings are working. Sent ${when} (Africa/Lagos).`,
+      subject: "OnePlug email test — your settings are working",
+      text: `Email test successful. Your OnePlug email settings are working. Sent ${when} (Africa/Lagos).`,
       html,
     });
     console.log(`[email] test email sent to ${addr} messageId=${info.messageId}`);
@@ -280,14 +280,14 @@ export interface CustomEmailParams {
   message: string;
 }
 
-/** Admin-composed email (Admin -> Email -> Send email), branded 1PLUG style. */
+/** Admin-composed email (Admin -> Email -> Send email), branded OnePlug style. */
 export async function sendCustomEmail(p: CustomEmailParams): Promise<boolean> {
   const to = (p.to || "").trim();
   if (!to.includes("@")) return false;
   const tx = getTransporter();
   if (!tx) return false;
   const SITE = siteUrl();
-  const subject = (p.subject || "").replace(/[\r\n]+/g, " ").trim().slice(0, 150) || "A message from 1PLUG";
+  const subject = (p.subject || "").replace(/[\r\n]+/g, " ").trim().slice(0, 150) || "A message from OnePlug";
   const paras = (p.message || "").split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
   const bodyHtml = paras
     .map((para) => `<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#435359;">${esc(para).replaceAll("\n", "<br>")}</p>`)
@@ -299,7 +299,7 @@ export async function sendCustomEmail(p: CustomEmailParams): Promise<boolean> {
 <tr><td align="center" style="padding:28px 10px 34px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;">
 <tr><td style="background:#d9f0e2;padding:20px 26px;">
-<img src="${SITE}/branding/logo-green.png" width="150" alt="1PLUG" style="display:block;border:0;outline:none;">
+<img src="${SITE}/branding/logo-green.png" width="150" alt="OnePlug" style="display:block;border:0;outline:none;">
 </td></tr>
 <tr><td style="padding:38px 42px 30px;">
 <img src="${SITE}/email/icon-mail.png" width="72" height="72" alt="" style="display:block;border:0;outline:none;margin:0 auto;">
@@ -307,8 +307,8 @@ export async function sendCustomEmail(p: CustomEmailParams): Promise<boolean> {
 <div>${bodyHtml}</div>
 </td></tr>
 <tr><td align="center" style="background:#0a3524;padding:30px 24px 28px;">
-<img src="${SITE}/branding/logo-email-white-v2.png" width="142" alt="1PLUG" style="display:block;border:0;outline:none;margin:0 auto;">
-<p style="margin:14px 0 0;font-size:11.5px;line-height:1.6;color:#7fa08d;">Airtime, Data &amp; Bill Payments &mdash; delivered in seconds.<br>&copy; 2026 1PLUG. All rights reserved.</p>
+<img src="${SITE}/branding/logo-email-white-v2.png" width="142" alt="OnePlug" style="display:block;border:0;outline:none;margin:0 auto;">
+<p style="margin:14px 0 0;font-size:11.5px;line-height:1.6;color:#7fa08d;">Airtime, Data &amp; Bill Payments &mdash; delivered in seconds.<br>&copy; 2026 OnePlug. All rights reserved.</p>
 </td></tr>
 </table>
 </td></tr>
@@ -318,7 +318,7 @@ export async function sendCustomEmail(p: CustomEmailParams): Promise<boolean> {
   try {
     const info = await tx.sendMail({
       from: fromAddress(), to, subject,
-      text: `${(p.message || "").trim()}\n\n— 1PLUG`,
+      text: `${(p.message || "").trim()}\n\n— OnePlug`,
       html,
     });
     console.log(`[email] custom admin email sent to ${to} (${subject}) messageId=${info.messageId}`);

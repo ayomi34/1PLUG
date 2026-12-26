@@ -25,7 +25,7 @@ function ComposerCard({ notify, fail }: { notify: SectionProps["notify"]; fail: 
         method: "POST",
         body: JSON.stringify({ action: "send_custom", to: dest, subject: subject.trim(), message: message.trim() }),
       });
-      const text = `Custom email sent to ${r.to} via ${r.fromName || "1PLUG"}`;
+      const text = `Custom email sent to ${r.to} via ${r.fromName || "OnePlug"}`;
       setSent(text);
       notify("Email sent");
       setTo("");
@@ -49,7 +49,7 @@ function ComposerCard({ notify, fail }: { notify: SectionProps["notify"]; fail: 
         </label>
         <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
           Subject
-          <input className="input" type="text" placeholder="e.g. Your 1PLUG update" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={150} />
+          <input className="input" type="text" placeholder="e.g. Your OnePlug update" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={150} />
         </label>
         <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
           Message

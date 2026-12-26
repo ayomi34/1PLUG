@@ -3,7 +3,7 @@
 // Public PayMe landing page: someone's personal payment QR/link
 // (1plug.vercel.app/pay/12345678). Shows the recipient's first name so the
 // payer can confirm who they're paying; if logged in, pays straight from
-// the 1PLUG wallet (PIN-verified); otherwise routes to login/register.
+// the OnePlug wallet (PIN-verified); otherwise routes to login/register.
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
@@ -34,7 +34,7 @@ export default function PayMePage() {
         const d = await r.json().catch(() => ({}));
         if (!alive) return;
         if (r.ok && d.ok) {
-          setName(d.name || "1PLUG User");
+          setName(d.name || "OnePlug User");
           setState("ready");
         } else {
           setState("missing");
@@ -90,7 +90,7 @@ export default function PayMePage() {
     <div className="app-page">
       <div className="app-col" style={{ maxWidth: 440 }}>
         <div style={{ textAlign: "center", padding: "22px 0 6px" }}>
-          <img src="/branding/logo-green.png" alt="1PLUG" style={{ height: 30, width: "auto", display: "block", margin: "0 auto" }} />
+          <img src="/branding/logo-green.png" alt="OnePlug" style={{ height: 30, width: "auto", display: "block", margin: "0 auto" }} />
         </div>
 
         <div className="card" style={{ marginTop: 14, padding: "22px 18px" }}>
@@ -100,15 +100,15 @@ export default function PayMePage() {
             <div style={{ textAlign: "center" }}>
               <h2 style={{ marginTop: 0 }}>Invalid PayMe link</h2>
               <p className="muted small">This link doesn't contain a valid 8-digit PayMe code. Ask the recipient to share their PayMe QR again.</p>
-              <a className="btn block" href="/" style={{ textDecoration: "none" }}>Go to 1PLUG</a>
+              <a className="btn block" href="/" style={{ textDecoration: "none" }}>Go to OnePlug</a>
             </div>
           )}
 
           {state === "missing" && (
             <div style={{ textAlign: "center" }}>
               <h2 style={{ marginTop: 0 }}>Recipient not found</h2>
-              <p className="muted small">We couldn't find a 1PLUG user with that code. Double-check the code with the recipient.</p>
-              <a className="btn block" href="/" style={{ textDecoration: "none" }}>Go to 1PLUG</a>
+              <p className="muted small">We couldn't find a OnePlug user with that code. Double-check the code with the recipient.</p>
+              <a className="btn block" href="/" style={{ textDecoration: "none" }}>Go to OnePlug</a>
             </div>
           )}
 
@@ -116,7 +116,7 @@ export default function PayMePage() {
             <div style={{ textAlign: "center" }}>
               <h2 style={{ marginTop: 0 }}>Payment sent</h2>
               <div className="alert success">{done}</div>
-              <p className="muted small">The money is in their 1PLUG wallet already. A receipt has been added to your transaction history.</p>
+              <p className="muted small">The money is in their OnePlug wallet already. A receipt has been added to your transaction history.</p>
               <a className="btn block" href="/dashboard" style={{ textDecoration: "none" }}>Open my wallet</a>
             </div>
           )}
@@ -142,9 +142,9 @@ export default function PayMePage() {
                 </>
               ) : (
                 <>
-                  <p className="muted small" style={{ textAlign: "center" }}>Log in to pay {name} instantly from your 1PLUG wallet.</p>
+                  <p className="muted small" style={{ textAlign: "center" }}>Log in to pay {name} instantly from your OnePlug wallet.</p>
                   <a className="btn block" href="/login" style={{ textDecoration: "none" }}>Log in to pay</a>
-                  <a className="btn ghost block" href="/register" style={{ textDecoration: "none", marginTop: 8 }}>New to 1PLUG? Create a free account</a>
+                  <a className="btn ghost block" href="/register" style={{ textDecoration: "none", marginTop: 8 }}>New to OnePlug? Create a free account</a>
                 </>
               )}
             </>
@@ -152,7 +152,7 @@ export default function PayMePage() {
         </div>
 
         <p className="muted small" style={{ textAlign: "center", marginTop: 14 }}>
-          PayMe by 1PLUG — instant wallet payments with a scan.
+          PayMe by OnePlug — instant wallet payments with a scan.
         </p>
       </div>
     </div>

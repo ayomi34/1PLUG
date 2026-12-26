@@ -165,7 +165,7 @@ export function PageLoader({ label = "Loading" }: { label?: string }) {
     <div className="nv-page-loader">
       <div className="nv-page-loader-inner">
         <div className="nv-loader-brand">
-          <img src="/branding/logo-green.png" alt="1PLUG" style={{ height: 38, width: "auto", display: "block" }} />
+          <img src="/branding/logo-green.png" alt="OnePlug" style={{ height: 38, width: "auto", display: "block" }} />
         </div>
         <div className="nv-loadbar" aria-hidden="true" />
         <div className="nv-loader-label" role="status">

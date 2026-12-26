@@ -265,7 +265,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     <div className="auth-shell">
       <div className="auth-card">
         <div className="auth-brand">
-          <img src="/branding/logo-green.png" alt="1PLUG" style={{ height: 44, width: "auto", display: "block" }} />
+          <img src="/branding/logo-green.png" alt="OnePlug" style={{ height: 44, width: "auto", display: "block" }} />
         </div>
 
         {pinStep ? (

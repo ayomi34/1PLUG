@@ -1,13 +1,13 @@
 import type { MetadataRoute } from "next";
 
-// PWA manifest — makes 1PLUG installable on Android (install prompt) and
+// PWA manifest — makes OnePlug installable on Android (install prompt) and
 // add-to-home-screen on iOS. Served by Next at /manifest.webmanifest and
 // auto-linked in <head>. Theme/splash colours match the brand dark green
 // (--green-900 in globals.css).
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "1PLUG — Airtime, Data, Cable TV & Electricity",
-    short_name: "1PLUG",
+    name: "OnePlug — Airtime, Data, Cable TV & Electricity",
+    short_name: "OnePlug",
     description:
       "Instant Nigerian VTU: airtime top-up, data bundles, DStv/GOtv/Startimes, electricity tokens and exam PINs.",
     id: "/",

@@ -226,7 +226,7 @@ export default function AdminPage() {
         <div className="adm-brand">
           <span className="logo-mark" aria-hidden="true" />
           <span className="adm-brand-text">
-            <b>1PLUG</b>
+            <b>OnePlug</b>
             <small>Admin</small>
           </span>
           <button type="button" className="adm-hamb adm-brand-close" aria-label="Close menu" onClick={() => setSidebarOpen(false)}><X size={18} /></button>
@@ -241,7 +241,7 @@ export default function AdminPage() {
 
         <div className="adm-premium">
           <span className="adm-premium-ico"><Crown size={17} /></span>
-          <h4>1PLUG Premium</h4>
+          <h4>OnePlug Premium</h4>
           <p>Advanced analytics, priority support and custom reporting for your business.</p>
           <button type="button" onClick={() => setTab("settings")}>Upgrade Now <ArrowRight size={13} /></button>
         </div>
@@ -475,7 +475,7 @@ function Overview({ go, setTab }: SectionProps & { setTab: (t: SectionId) => voi
       <div className="adm-ov-head">
         <div>
           <h2 className="adm-ov-title">Welcome back, Admin</h2>
-          <p className="adm-ov-sub">Here&apos;s what&apos;s happening on 1PLUG today.</p>
+          <p className="adm-ov-sub">Here&apos;s what&apos;s happening on OnePlug today.</p>
         </div>
         <div className="adm-rangewrap">
           <button type="button" className="adm-rangebtn" onClick={() => setRangeOpen((o) => !o)} aria-haspopup="menu" aria-expanded={rangeOpen}>

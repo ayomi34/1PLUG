@@ -4,7 +4,7 @@
 // Slip types mirror MZ Telecoms' own Verify NIN page:
 //   Information / Regular Slip / Standard Slip / Premium Slip
 // MZ's web app charges agents per slip type (Regular is ₦200 there — seen
-// live in MZ's Amount field). SELL prices below are 1PLUG's retail prices,
+// live in MZ's Amount field). SELL prices below are OnePlug's retail prices,
 // deliberately set above MZ's agent charges; the owner can override any of
 // them server-side via MZ_NIN_SLIP_SELL_<TYPE>_NGN env vars (takes effect
 // on the next deployment) after confirming MZ's exact amounts per type.
@@ -16,7 +16,7 @@ export interface NinSlipOption {
   label: string;
   /** Value MZ's own Verify NIN form sends for this slip ("logo" = Information). */
   mzValue: string;
-  /** 1PLUG sell price in NGN (wallet debit). */
+  /** OnePlug sell price in NGN (wallet debit). */
   price: number;
   blurb: string;
 }

@@ -1,4 +1,4 @@
-/* 1PLUG service worker — deliberately conservative for a wallet app.
+/* OnePlug service worker — deliberately conservative for a wallet app.
  *
  * HARD RULES:
  *  - /api/* is NEVER cached (balances, payments, auth stay network-only,

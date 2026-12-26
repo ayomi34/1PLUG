@@ -282,7 +282,7 @@ export default function DashboardPage() {
       const r = await fetch(`/api/public/payee?code=${encodeURIComponent(code)}`);
       const d = await r.json().catch(() => ({}));
       if (r.ok && d.ok) setPayeeName(d.name || "");
-      else setPayError(d.error || "We couldn't find a 1PLUG user with that code.");
+      else setPayError(d.error || "We couldn't find a OnePlug user with that code.");
     } catch {
       setPayError("Couldn't verify that code. Check your connection and try again.");
     }
@@ -349,7 +349,7 @@ export default function DashboardPage() {
   const scanPhoneDigits = scanTrimmed.replace(/[\s-]/g, "");
   const scanIsPhone = /^(?:\+234|234|0)[789][01]\d{8}$/.test(scanPhoneDigits);
   const scanPayCode = scanTrimmed.match(/\/pay\/(\d{8})/i)?.[1] || scanRefCode || "";
-  // PayMe: the scanner's second purpose — pay a 1PLUG user by code/QR, and
+  // PayMe: the scanner's second purpose — pay a OnePlug user by code/QR, and
   // show my own PayMe QR for others to pay me. (scanMode state is declared
   // with the other scanner state above the camera effect.)
   const [myQr, setMyQr] = useState("");
@@ -1773,7 +1773,7 @@ const balanceText = showBalance ? formatNgn(balance) : "****";
   };
   const homeSlides = homeBanners.map((b, i) => ({
     id: `banner-${i}`,
-    title: b.title || "1PLUG promo",
+    title: b.title || "OnePlug promo",
     image: b.imageUrl,
     link: b.link,
   }));
@@ -2035,7 +2035,7 @@ const greetingName = (() => {
             <section
               className="home-slides"
               aria-roledescription="carousel"
-              aria-label="1PLUG highlights"
+              aria-label="OnePlug highlights"
               onPointerEnter={() => setHomeSlidePaused(true)}
               onPointerLeave={() => setHomeSlidePaused(false)}
               onFocus={() => setHomeSlidePaused(true)}
@@ -2575,7 +2575,7 @@ const greetingName = (() => {
 
         {view === "services" && (
           <>
-            {buyHead("All Services", "Every 1PLUG service in one place")}
+            {buyHead("All Services", "Every OnePlug service in one place")}
             {alerts}
             <div className="qa-grid svc-grid">
               {CATEGORIES.filter((c) => tileVisible(c.id)).map((c) => (
@@ -2792,7 +2792,7 @@ const greetingName = (() => {
                   <div className="field">
                     <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400, lineHeight: 1.5 }}>
                       <input type="checkbox" checked={kycConsent} onChange={(e) => setKycConsent(e.target.checked)} style={{ marginTop: 3 }} />
-                      <span>I consent to 1PLUG verifying my {kycIdType === "bvn" ? "BVN" : "NIN"}.</span>
+                      <span>I consent to OnePlug verifying my {kycIdType === "bvn" ? "BVN" : "NIN"}.</span>
                     </label>
                   </div>
                   <button className="btn block" disabled={kycBusy}>{kycBusy ? <><Spinner size={16} /> Verifying…</> : kycRecord ? "Resubmit" : "Verify"}</button>
@@ -2980,7 +2980,7 @@ const greetingName = (() => {
       ))}
             {profSheet === "api" && profSheetShell("Developer — API Keys", (
         <div className="dev">
-          <p className="dev-intro">Connect your own app or server to 1PLUG with a personal API key. Your key can spend from your wallet — treat it like a password and keep it server-side only.</p>
+          <p className="dev-intro">Connect your own app or server to OnePlug with a personal API key. Your key can spend from your wallet — treat it like a password and keep it server-side only.</p>
           {apiError && <div className="alert error">{apiError}</div>}
           {apiNotice && <div className="alert success">{apiNotice}</div>}
           {createdApiKey && (
@@ -3182,7 +3182,7 @@ const greetingName = (() => {
                 ) : (
                   <p className="muted small">Preparing your QR code…</p>
                 )}
-                <p className="muted small" style={{ marginTop: 10 }}>Anyone with 1PLUG can scan this to pay your wallet instantly.</p>
+                <p className="muted small" style={{ marginTop: 10 }}>Anyone with OnePlug can scan this to pay your wallet instantly.</p>
                 <p style={{ fontSize: "1.3rem", fontWeight: 700, letterSpacing: "0.14em", margin: "8px 0 2px" }}>{shortUserId}</p>
                 <p className="muted small" style={{ margin: 0 }}>Your PayMe code</p>
                 <div style={{ display: "flex", justifyContent: "center", marginTop: 14 }}>
@@ -3220,7 +3220,7 @@ const greetingName = (() => {
                 <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}><IconScanQr size={36} /></div>
                 {scanRefCode ? (
                   <>
-                    <p className="muted small">1PLUG code detected</p>
+                    <p className="muted small">OnePlug code detected</p>
                     <p style={{ fontSize: "1.3rem", fontWeight: 700, letterSpacing: "0.08em" }}>{scanRefCode}</p>
                   </>
                 ) : scanIsPhone ? (

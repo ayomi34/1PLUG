@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const firstName = (n: string | null | undefined) =>
-  (n || "").trim().split(/\s+/)[0] || "1PLUG User";
+  (n || "").trim().split(/\s+/)[0] || "OnePlug User";
 
 export async function GET(req: Request) {
   if (await isRateLimited(req, "payee", 30, 60)) {
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
     .limit(1)
     .maybeSingle();
   if (error || !data) {
-    return NextResponse.json({ ok: false, error: "We couldn't find a 1PLUG user with that code." }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "We couldn't find a OnePlug user with that code." }, { status: 404 });
   }
   return NextResponse.json({ ok: true, name: firstName(data.full_name), code: data.user_code });
 }

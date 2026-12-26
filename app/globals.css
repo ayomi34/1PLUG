@@ -1,4 +1,4 @@
-/* 1PLUG design system — clean white layout, normal margins (24px page
+/* OnePlug design system — clean white layout, normal margins (24px page
    padding inside a 1120px container), normal border radii (10–16px),
    Lucide icons, Poppins/system font stack at normal 15px base size. */
 :root {
@@ -553,7 +553,7 @@ img, svg, video { max-width: 100%; }
 
 .sme-badge { display: inline-block; background: #e9f7f0; color: #0a7a4d; border: 1px solid #bfe3cf; font-size: .62rem; font-weight: 500; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; margin-top: 4px; flex-shrink: 0; }
 
-/* ---------- landing (EndowPay-style layout, 1PLUG green) ---------- */
+/* ---------- landing (EndowPay-style layout, OnePlug green) ---------- */
 .ep-page { background: #f4f5f4; color: #0d100e; overflow-x: clip; }
 .ep-page img { max-width: 100%; }
 .ep-btn-primary {

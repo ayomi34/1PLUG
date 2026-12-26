@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Admin Panel — 1PLUG",
+  title: "Admin Panel — OnePlug",
   robots: { index: false, follow: false },
 };
 

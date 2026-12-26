@@ -63,7 +63,7 @@ export const DEFAULT_PLATFORM = {
   maintenanceMessage: "Maintenance in progress. Please try again shortly.",
   currency: "NGN",
   timezone: "Africa/Lagos",
-  siteName: "1PLUG",
+  siteName: "OnePlug",
   minFundingNgn: 100,
   maxFundingNgn: 0, // 0 = no extra cap beyond Paystack's own
   minPurchaseNgn: 50,

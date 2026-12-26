@@ -6,7 +6,7 @@ import { useEffect } from "react";
  *  The worker itself never caches API/wallet data — see public/sw.js. */
 export default function PwaRegister() {
   useEffect(() => {
-    // 1PLUG intentionally shows no install banner or prompt on any page.
+    // OnePlug intentionally shows no install banner or prompt on any page.
     const suppressInstallPrompt = (event: Event) => event.preventDefault();
     window.addEventListener("beforeinstallprompt", suppressInstallPrompt);
     if (

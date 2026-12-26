@@ -2,8 +2,8 @@
 
 // Landing page modelled on the EndowPay layout (hero, partner strip,
 // success banner, feature cards, future section, agent/API card, trust
-// card, testimonials carousel, dark footer) — recoloured 1PLUG green
-// with 1PLUG copy and imagery in the same slots.
+// card, testimonials carousel, dark footer) — recoloured OnePlug green
+// with OnePlug copy and imagery in the same slots.
 
 import { useEffect, useState } from "react";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
@@ -23,7 +23,7 @@ const SERVICE_LINKS = [
 function Logo({ light = false }: { light?: boolean }) {
   return (
     <a className="ep-logo" href="/">
-      <img src={light ? "/branding/logo-white.png" : "/branding/logo-green.png"} alt="1PLUG" style={{ height: 30, width: "auto", display: "block" }} />
+      <img src={light ? "/branding/logo-white.png" : "/branding/logo-green.png"} alt="OnePlug" style={{ height: 30, width: "auto", display: "block" }} />
     </a>
   );
 }
@@ -133,7 +133,7 @@ export default function Landing() {
             <a className="ep-btn-primary ep-btn-lg" style={W?.brandColor ? { background: W.brandColor } : undefined} href="/register">{W?.heroButton || "Get Started"}</a>
           </div>
           <div className="ep-hero-media">
-            <img src="/landing/hero-friends.webp" alt="Friends using 1PLUG on a phone" />
+            <img src="/landing/hero-friends.webp" alt="Friends using OnePlug on a phone" />
             <div className="ep-hero-notif">
               <span className="ep-hero-notif-ico"><IconCheckCircle size={20} /></span>
               <div>
@@ -147,7 +147,7 @@ export default function Landing() {
 
       {W?.promo?.enabled && W.promo.imageUrl && (
         <section className="ep-promo">
-          <a href={W.promo.linkUrl || "#"}><img src={W.promo.imageUrl} alt="1PLUG promotion" /></a>
+          <a href={W.promo.linkUrl || "#"}><img src={W.promo.imageUrl} alt="OnePlug promotion" /></a>
         </section>
       )}
 
@@ -187,7 +187,7 @@ export default function Landing() {
             </a>
           </div>
           <div className="ep-card-media">
-            <img src="/landing/pin-phone-v2.jpg" alt="Buying MTN airtime on 1PLUG" />
+            <img src="/landing/pin-phone-v2.jpg" alt="Buying MTN airtime on OnePlug" />
           </div>
         </article>
         )}
@@ -241,7 +241,7 @@ export default function Landing() {
         {show("pin") && (
         <article className="ep-card ep-card-flip">
           <div className="ep-card-media">
-            <img src="/landing/pin-illustration.jpg" alt="Illustration of entering a transaction PIN on 1PLUG" />
+            <img src="/landing/pin-illustration.jpg" alt="Illustration of entering a transaction PIN on OnePlug" />
           </div>
           <div className="ep-card-copy">
             <span className="ep-kicker">Transaction PIN</span>
@@ -261,7 +261,7 @@ export default function Landing() {
         <Plexus />
         <div className="ep-future-inner">
           <div className="ep-future-head">
-            <h2>Why 1PLUG</h2>
+            <h2>Why OnePlug</h2>
                         <a className="ep-btn-primary ep-btn-lg" href="/register">Create an account</a>
           </div>
           <hr className="ep-future-rule" />
@@ -303,7 +303,7 @@ export default function Landing() {
       <section className="ep-agentwrap">
         <article className="ep-card ep-card-flip">
           <div className="ep-card-media">
-            <img className="ep-agent-img" src="/landing/agent-v2.jpg" alt="A 1PLUG agent processing payments on the go" />
+            <img className="ep-agent-img" src="/landing/agent-v2.jpg" alt="A OnePlug agent processing payments on the go" />
           </div>
           <div className="ep-card-copy">
             <span className="ep-kicker">API Access</span>
@@ -359,7 +359,7 @@ export default function Landing() {
             <div>
               <h3>Company</h3>
               <a href="/register">Create account</a>
-              <a href="#future">Why 1PLUG</a>
+              <a href="#future">Why OnePlug</a>
               <a href="#trust">Security</a>
               <a href="/dashboard">Dashboard</a>
             </div>
@@ -384,7 +384,7 @@ export default function Landing() {
             <p className="ep-footer-legal">Airtime · Data · Cable · Electricity · Exam PINs. © {new Date().getFullYear()} {SITE_NAME}.</p>
           </div>
         </div>
-        <div className="ep-footer-mark" aria-hidden="true">1PLUG</div>
+        <div className="ep-footer-mark" aria-hidden="true">OnePlug</div>
       </footer>
     </div>
   );

@@ -156,7 +156,7 @@ export default function AdminLoginPage() {
       {error && <ErrorPopup message={error} onClose={() => setError(null)} />}
       <div className="auth-card">
         <div className="auth-brand">
-          <img src="/branding/logo-green.png" alt="1PLUG" style={{ height: 44, width: "auto", display: "block" }} />
+          <img src="/branding/logo-green.png" alt="OnePlug" style={{ height: 44, width: "auto", display: "block" }} />
         </div>
         <h1 style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <ShieldCheck size={22} style={{ color: "var(--green-600)" }} /> Admin Login

@@ -1,6 +1,6 @@
 // MZ auto top-up (SERVER ONLY).
 //
-// Flow (purchase-based): a customer funds their 1PLUG wallet via Paystack
+// Flow (purchase-based): a customer funds their OnePlug wallet via Paystack
 // and that money stays in the owner's Paystack balance. The owner seeds the
 // MZ float once (manually); completed MZ purchases deduct from that float.
 // Each completed MZ purchase queues ONLY MZ's exact charge (amountCharged
@@ -169,7 +169,7 @@ export async function processMzTopups(): Promise<MzTopupRun> {
       amountNaira: claimedAmount,
       recipientCode,
       reference: transferReference,
-      reason: "MZ Telecoms wallet top-up (1PLUG float)",
+      reason: "MZ Telecoms wallet top-up (OnePlug float)",
     });
     const { error: upErr } = await admin
       .from("mz_topups")

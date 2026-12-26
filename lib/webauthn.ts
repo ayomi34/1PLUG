@@ -14,7 +14,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 export type WaPurpose = "register" | "login" | "tx";
 const CHALLENGE_TTL_MS = 5 * 60_000;
 
-export const WA_RP_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "1PLUG";
+export const WA_RP_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "OnePlug";
 
 export function waHost(req: Request): string {
   const fwd = (req.headers.get("x-forwarded-host") || "").split(",")[0].trim();

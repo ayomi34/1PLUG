@@ -1,7 +1,7 @@
 // Single source of truth for branding — rename the site here (or via
 // NEXT_PUBLIC_SITE_NAME) and every page updates. Placeholder brand is taken
 // from the GitHub source project (Nova VTU); replace with your own name.
-export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "1PLUG";
+export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "OnePlug";
 export const SITE_TAGLINE =
   process.env.NEXT_PUBLIC_SITE_TAGLINE ||
   "Airtime, data, cable & electricity — delivered in seconds";

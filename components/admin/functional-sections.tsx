@@ -266,9 +266,9 @@ export function TransactionsSection({ notify, fail }: SectionProps) {
     if (tx.kind === "purchase") {
       if (tx.category === "airtime" || tx.category === "data") return "SMEPlug";
       if (["cable", "electricity", "exam", "nin-slip"].includes(tx.category)) return "MZ Telecoms";
-      return "1PLUG";
+      return "OnePlug";
     }
-    return "1PLUG Wallet";
+    return "OnePlug Wallet";
   };
 
   const statusDot = (s: string) => {

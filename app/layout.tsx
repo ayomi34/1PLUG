@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: `${SITE_NAME} — Buy Airtime, Data, Cable TV & Electricity`,
   description:
     "Instant Nigerian VTU: airtime top-up, cheap data bundles, DStv/GOtv/Startimes subscription, prepaid electricity tokens and exam PINs. Fund your wallet securely and get delivered in seconds.",
-  appleWebApp: { capable: true, title: "1PLUG", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "OnePlug", statusBarStyle: "default" },
 };
 
 // PWA: browser chrome/splash colour matches the brand dark green.

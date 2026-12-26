@@ -1,6 +1,6 @@
 // POST /api/password-reset/request { email }
 // Sends a password-reset email ONLY when the address belongs to a
-// registered 1PLUG account. Unregistered emails are rejected here, before
+// registered OnePlug account. Unregistered emails are rejected here, before
 // Supabase is ever asked to send anything — so strangers cannot use the
 // Forgot password form to request reset links/codes for addresses that
 // have no account. Rate-limited per email (5/hr) and per IP (20/hr).
