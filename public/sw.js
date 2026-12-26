@@ -11,8 +11,8 @@
  *
  * Bump STATIC_CACHE when the caching strategy itself changes.
  */
-const STATIC_CACHE = "oneplug-static-v9"; // v9: offline page uses cropped plug artwork
-const PRECACHE = ["/offline.html", "/offline-art.png", "/branding/logo-green.png", "/icons/icon-192.png"];
+const STATIC_CACHE = "oneplug-static-v10"; // v10: purge stale v9 logos/icons (OnePlug rebrand) — versioned asset URLs below
+const PRECACHE = ["/offline.html", "/offline-art.png", "/branding/logo-green.png?v=2", "/icons/icon-192.png?v=2"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
