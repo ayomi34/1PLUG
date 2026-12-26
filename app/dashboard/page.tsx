@@ -141,6 +141,7 @@ export default function DashboardPage() {
   const [userId, setUserId] = useState("");
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
+  const [userAvatar, setUserAvatar] = useState("");
   const [siteInfo, setSiteInfo] = useState<any>(null);
   useEffect(() => {
     fetch("/api/public/site").then((r) => r.json()).then(setSiteInfo).catch(() => {});
@@ -636,6 +637,7 @@ export default function DashboardPage() {
         setUserPhone(String(user.user_metadata?.phone || ""));
         setUserUsername(String(user.user_metadata?.username || ""));
         setUserAddress(String(user.user_metadata?.address || ""));
+        setUserAvatar(String(user.user_metadata?.avatar_url || user.user_metadata?.picture || ""));
         const { data: profile } = await sb.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
         setUserName(profile?.full_name || String(user.user_metadata?.full_name || "") || user.email || "there");
         await refreshLive(user.id);
@@ -1125,6 +1127,19 @@ export default function DashboardPage() {
       return data.status as string;
     } catch (e: any) { flashError(e?.message || "Requery failed."); return tx.status; }
     finally { setBusy(null); }
+  }
+
+  function openScan() {
+    setScanResult("");
+    setScanError(null);
+    setScanText("");
+    setScanNonce((n) => n + 1);
+    setScanMode("scan");
+    setPayCode("");
+    setPayDone(null);
+    setPayError(null);
+    setMyQr("");
+    setShowScan(true);
   }
 
   function openProfSheet(k: ProfSheet) {
@@ -1801,9 +1816,22 @@ export default function DashboardPage() {
       <div className="app-col">
         {view === "home" && (
         <div className="appbar">
-          <a className="logo" href="/">
-            <img src="/branding/logo-green.png" alt="1PLUG" style={{ height: 28, width: "auto", display: "block" }} />
-          </a>
+          <button type="button" className="app-user" onClick={() => goView("more")} aria-label="Your profile">
+            {userAvatar ? (
+              <img className="app-avatar-img" src={userAvatar} alt="" referrerPolicy="no-referrer" />
+            ) : (
+              <span className="app-avatar" aria-hidden>{initial}</span>
+            )}
+            <span className="app-hi">
+              Hi, {greetingName}
+              {kycStatus === "verified" && (
+                <svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Verified" style={{ flexShrink: 0 }}>
+                  <path fill="#1d9bf0" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" />
+                  <path fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="m8.8 12.2 2.1 2.1 4.2-4.3" />
+                </svg>
+              )}
+            </span>
+          </button>
           <nav className="app-nav">
             <button type="button" className={navActive.home ? "active" : ""} onClick={() => goView("home")}><IconHome size={17} /> Home</button>
             <button type="button" className={navActive.wallet ? "active" : ""} onClick={() => goView("wallet")}><IconWallet size={17} /> Wallet</button>
@@ -1812,14 +1840,13 @@ export default function DashboardPage() {
           </nav>
           <div className="appbar-actions">
             <button type="button" className="notif-btn" onClick={() => openProfSheet("support")} aria-label="Help and support">
-              <IconHeadset size={20} />
-              <span className="help-badge">HELP</span>
+              <IconHeadset size={23} />
             </button>
-            <button type="button" className="notif-btn" onClick={() => { setScanResult(""); setScanError(null); setScanText(""); setScanNonce((n) => n + 1); setScanMode("scan"); setPayCode(""); setPayDone(null); setPayError(null); setMyQr(""); setShowScan(true); }} aria-label="Scan QR code">
-              <IconScanQr size={20} />
+            <button type="button" className="notif-btn" onClick={() => openProfSheet("kyc")} aria-label="Account security and verification">
+              <IconShield size={23} />
             </button>
             <button type="button" className="notif-btn" onClick={() => setShowNotifs(true)} aria-label="Notifications">
-              <IconBell size={20} />
+              <IconBell size={23} />
               {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
             </button>
           </div>
@@ -1828,19 +1855,7 @@ export default function DashboardPage() {
 
         {view === "home" && (
           <>
-            <div className="greeting">
-              <h1>
-                Welcome, {greetingName}
-                {kycStatus === "verified" && (
-                  <svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Verified" style={{ marginLeft: 6, verticalAlign: "-3px", flexShrink: 0 }}>
-                    <path fill="#1d9bf0" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" />
-                    <path fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="m8.8 12.2 2.1 2.1 4.2-4.3" />
-                  </svg>
-                )}
-              </h1>
-            </div>
-
-            {walletCard(true)}
+{walletCard(true)}
 
             {siteInfo?.website?.announcement?.enabled && siteInfo.website.announcement.text && (
               <div className="site-announce">{siteInfo.website.announcement.text}</div>
@@ -2181,6 +2196,10 @@ export default function DashboardPage() {
                 {busy === "fund" ? <><Spinner size={16} /> Processing…</> : "Fund with Paystack"}
               </button>
                           </div>
+            <div style={{ height: 14 }} />
+            <button type="button" className="list-row" onClick={openScan}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}><IconScanQr size={17} /> Scan QR code</span><span className="v">PayMe ›</span>
+            </button>
             <div style={{ height: 14 }} />
             <button type="button" className="list-row" onClick={() => goView("history")}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}><IconReceipt size={17} /> Transaction history</span><span className="v">{txs.length} record{txs.length === 1 ? "" : "s"} ›</span>

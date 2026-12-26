@@ -114,7 +114,10 @@ export function DashboardSkeleton() {
     <div className="app-page">
       <div className="app-col">
         <div className="nv-sk-appbar">
-          <Skeleton width={118} height={34} radius={10} />
+          <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+            <Skeleton width={44} height={44} radius="50%" />
+            <Skeleton width={130} height={20} radius={8} />
+          </div>
           <Skeleton width={230} height={38} radius={10} className="nv-sk-hide-sm" />
           <Skeleton width={38} height={38} radius="50%" />
         </div>
