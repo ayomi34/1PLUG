@@ -1969,20 +1969,3 @@ body:has(.app-page){scroll-padding-top:96px}
 .vb-tip::after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#10201a}
 .profile-hero-ava-wrap{position:relative;flex:none;display:inline-flex}
 .profile-status.suspended{background:#eceff1;color:#37474f;border-color:#cfd8dc}
-.vfy-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:4px}
-.vfy-head{display:flex;align-items:center;gap:12px}
-.vfy-badge-empty{width:44px;height:44px;border-radius:50%;background:#eef4f0;color:#5b7a6a;display:grid;place-items:center;flex:none}
-.vfy-level{font-size:.98rem;font-weight:600;color:var(--ink);line-height:1.25}
-.vfy-sub{font-size:.8rem;color:var(--muted);margin-top:2px}
-.vfy-pill{margin-left:auto;flex:none;font-size:.72rem;font-weight:600;padding:5px 10px;border-radius:999px;background:#eef3f0;color:#5b6f64;border:1px solid #e3eae5}
-.vfy-pill.verified{background:#fdf3d7;color:#7a5200;border-color:#f0dfa8}
-.vfy-pill.pending{background:#fff4d6;color:#7a5b00;border-color:#f3e2ac}
-.vfy-pill.rejected{background:#fdeceb;color:#9b1c14;border-color:#f5c6c0}
-.vfy-pill.suspended{background:#eceff1;color:#37474f;border-color:#cfd8dc}
-.vfy-meta{margin-top:12px;font-size:.84rem;color:var(--muted);display:flex;flex-direction:column;gap:5px}
-.vfy-meta b{color:var(--ink);font-weight:600}
-.vfy-benefits{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:1px solid #eef3f0;display:flex;flex-direction:column;gap:7px}
-.vfy-benefits li{display:flex;gap:8px;align-items:flex-start;font-size:.86rem;color:#33463d;line-height:1.45}
-.vfy-benefits li svg{flex:none;margin-top:2px;color:#0a7a4d}
-.vfy-cta{margin-top:14px}
-.vfy-note{margin-top:12px;font-size:.84rem;line-height:1.55;color:var(--muted)}

@@ -23,6 +23,7 @@ import {
   WebsiteSection, SecuritySection, SettingsSection, Toggle,
 } from "@/components/admin/functional-sections";
 import { EmailSection } from "@/components/admin/email-section";
+import { VerificationBadge, VERIFICATION_LEVEL_LABELS, badgeLevelFor, type VerificationLevel } from "@/components/VerificationBadge";
 import { VerificationSection } from "@/components/admin/VerificationSection";
 
 /* ------------------------------------------------------------------ page */
@@ -765,6 +766,24 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
     }
   }
 
+  async function setBadgeLevel(level: string) {
+    if (!selectedId || !detail?.profile) return;
+    setBusy(true);
+    try {
+      await api("/api/admin/verification", {
+        method: "POST",
+        body: JSON.stringify({ userId: detail.profile.id, action: "set-level", level }),
+      });
+      notify(level === "none" ? "Verification badge removed" : `Badge level updated — ${VERIFICATION_LEVEL_LABELS[level as VerificationLevel]}`);
+      await loadDetail(selectedId);
+      await load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function sendEmailFor(id: string, action: "send_recovery" | "resend_confirmation") {
     setMenuId(null);
     setBusy(true);
@@ -1138,6 +1157,36 @@ function UsersSection({ notify, fail, focusUserId }: SectionProps & { focusUserI
                 <dd>{isBanned ? <Pill tone="bad">banned until {fmtDate(detail.auth.bannedUntil)}</Pill> : <Pill tone="ok">active</Pill>}</dd>
                 <dt>KYC</dt>
                 <dd>{detail.kyc ? <>{statusPill(detail.kyc.status)} <span className="muted">{String(detail.kyc.id_type || "").toUpperCase()}{detail.kyc.id_last4 ? ` ••••${detail.kyc.id_last4}` : ""} · {detail.kyc.legal_name || ""}</span></> : <span className="muted">Not submitted</span>}</dd>
+                <dt>Verification badge</dt>
+                <dd>
+                  {(() => {
+                    const lvl = badgeLevelFor(detail.profile?.verification_status, detail.profile?.verification_level, detail.kyc?.status);
+                    const vStatus = detail.profile?.verification_status || "unverified";
+                    return (
+                      <>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+                          {lvl && <VerificationBadge level={lvl} size={18} />}
+                          <span>{lvl ? VERIFICATION_LEVEL_LABELS[lvl] : "No badge"}</span>
+                          {detail.profile?.verification_status ? statusPill(detail.profile.verification_status) : <span className="muted">unverified</span>}
+                          <select
+                            className="input adm-sel adm-sel-sm" aria-label="Change badge level"
+                            value={detail.profile?.verification_level || "none"} disabled={busy}
+                            onChange={(e) => setBadgeLevel(e.target.value)}
+                          >
+                            <option value="none">No badge</option>
+                            <option value="standard">Standard</option>
+                            <option value="premium">Premium</option>
+                            <option value="elite">Elite</option>
+                          </select>
+                        </span>
+                        <div className="adm-cellsub">
+                          Level changes apply immediately; the badge shows on the customer&apos;s profile only while status is verified (currently {vStatus}).
+                          Approve/suspend/reject in User Management → Verification.
+                        </div>
+                      </>
+                    );
+                  })()}
+                </dd>
                 <dt>PalmPay account</dt>
                 <dd>{detail.palmpay?.virtual_account_no ? <span style={{ fontFamily: "monospace" }}>{detail.palmpay.virtual_account_no}</span> : <span className="muted">None yet</span>} {detail.palmpay?.status ? statusPill(detail.palmpay.status) : null}</dd>
               </dl>

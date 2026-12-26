@@ -66,6 +66,24 @@ export function VerificationSection({ notify, fail }: { notify: (m: string) => v
 
   useEffect(() => { load(); }, [load]);
 
+  async function changeLevel(c: any, level: string) {
+    setBusy(true);
+    try {
+      await api("/api/admin/verification", {
+        method: "POST",
+        body: JSON.stringify({ userId: c.id, action: "set-level", level }),
+      });
+      notify(level === "none" ? "Badge removed" : `Badge level upgraded — ${VERIFICATION_LEVEL_LABELS[level as VerificationLevel]}`);
+      await load();
+      if (selected?.id === c.id) setSelected((s2: any) => ({ ...s2, verificationLevel: level }));
+    } catch (e) {
+      fail(e);
+      load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function openReview(c: any) {
     setSelected(c);
     setSelLevel(c.verificationLevel && c.verificationLevel !== "none" ? c.verificationLevel : "standard");
@@ -104,6 +122,7 @@ export function VerificationSection({ notify, fail }: { notify: (m: string) => v
   if (!data) return <div className="adm-card cfg-card"><LoadingBlock label="Loading verification…" /></div>;
 
   const stats = data.stats || { totalVerified: 0, pending: 0, premium: 0, elite: 0, rejected: 0 };
+  const canManage = ["super_admin", "admin"].includes(data.me?.role || "");
   const pages = Math.max(1, Math.ceil((data.total || 0) / (data.limit || 25)));
 
   const statCards = [
@@ -163,7 +182,25 @@ export function VerificationSection({ notify, fail }: { notify: (m: string) => v
                     <div className="adm-cellsub">{c.email}</div>
                   </td>
                   <td>{statusPill(c.verificationStatus)}</td>
-                  <td>{levelCell(c)}</td>
+                  <td>
+                    {canManage ? (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                        {c.verificationStatus === "verified" && <VerificationBadge level={(["standard", "premium", "elite"].includes(c.verificationLevel) ? c.verificationLevel : "standard") as VerificationLevel} size={18} />}
+                        <select
+                          className="input adm-sel adm-sel-sm" aria-label="Change badge level"
+                          value={c.verificationLevel || "none"} disabled={busy}
+                          onChange={(e) => changeLevel(c, e.target.value)}
+                        >
+                          <option value="none">No badge</option>
+                          <option value="standard">Standard</option>
+                          <option value="premium">Premium</option>
+                          <option value="elite">Elite</option>
+                        </select>
+                      </span>
+                    ) : (
+                      levelCell(c)
+                    )}
+                  </td>
                   <td>{c.kycStatus ? statusPill(c.kycStatus === "pending" ? "pending" : c.kycStatus) : <span className="muted">Not submitted</span>}</td>
                   <td>{c.verifiedAt ? fmtDate(c.verifiedAt) : "—"}</td>
                   <td>

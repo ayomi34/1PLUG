@@ -16,7 +16,7 @@ import {
   IconHome, IconUser, IconCopy, IconCheckCircle, IconArrowLeft, IconChevronRight,
   IconPlusCircle, IconSearch, IconEye, IconEyeOff, IconBell, IconHeadset, IconScanQr, IconShield, IconSend, IconLock, IconKey, IconBank, IconChat, IconHelp, IconFileText, IconCode, IconLogout, IconRefresh, IconReceipt, IconGift, IconCheck, IconChevronLeft, IconChevronDown, IconContact, IconX, IconFilter, IconFingerprint, IconMoreVertical,
 } from "@/components/icons";
-import { VerificationBadge, badgeLevelFor, effectiveVerificationStatus, VERIFICATION_LEVEL_LABELS } from "@/components/VerificationBadge";
+import { VerificationBadge, badgeLevelFor, effectiveVerificationStatus } from "@/components/VerificationBadge";
 import { DashboardSkeleton, LoadingRow, PlanSkeleton, Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
 
@@ -544,11 +544,7 @@ export default function DashboardPage() {
   const initial = (userName.trim().charAt(0) || "N").toUpperCase();
   const badgeLevel = badgeLevelFor(vfyStatus, vfyLevel, kycStatus);
   const effVStatus = effectiveVerificationStatus(vfyStatus, kycStatus);
-  const vfyBenefits: string[] = !badgeLevel ? [] : badgeLevel === "standard"
-    ? ["Verified identity badge shown on your profile avatar", "Recognised as a verified 1PLUG customer"]
-    : badgeLevel === "premium"
-      ? ["Premium Verified gold badge shown on your profile avatar", "Premium customer recognition across 1PLUG"]
-      : ["Elite Verified black-and-gold badge on your profile avatar", "Elite customer status granted by 1PLUG administrators"];
+
   // Display ID: exactly 8 digits, derived deterministically from the
   // account UUID (digits only) so it is short and stable per user.
   const shortUserId = userId ? (userId.replace(/\D/g, "") + "00000000").slice(0, 8) : "";
@@ -2624,57 +2620,10 @@ const greetingName = (() => {
                 <div className="profile-hero-email">{userEmail}</div>
               </div>
               <span className={`profile-status ${effVStatus === "verified" || effVStatus === "pending" || effVStatus === "rejected" || effVStatus === "suspended" ? effVStatus : ""}`}>
-                {effVStatus === "verified" ? (badgeLevel ? VERIFICATION_LEVEL_LABELS[badgeLevel] : "Verified") : effVStatus === "pending" ? "Pending" : effVStatus === "rejected" ? "Rejected" : effVStatus === "suspended" ? "Suspended" : "Not verified"}
+                {effVStatus === "verified" ? "Verified" : effVStatus === "pending" ? "Pending" : effVStatus === "rejected" ? "Rejected" : effVStatus === "suspended" ? "Suspended" : "Not verified"}
               </span>
             </div>
 
-            <div className="prof-sec">Verification</div>
-            <div className="vfy-card">
-              <div className="vfy-head">
-                {badgeLevel ? (
-                  <VerificationBadge level={badgeLevel} size={44} />
-                ) : (
-                  <span className="vfy-badge-empty" aria-hidden="true"><IconShield size={20} /></span>
-                )}
-                <div style={{ minWidth: 0 }}>
-                  <div className="vfy-level">{badgeLevel ? VERIFICATION_LEVEL_LABELS[badgeLevel] : "Not verified yet"}</div>
-                  <div className="vfy-sub">
-                    {effVStatus === "verified" ? "Identity verified" : effVStatus === "pending" ? "Application under review" : effVStatus === "rejected" ? "Application rejected" : effVStatus === "suspended" ? "Verification suspended" : "Complete verification to earn your badge"}
-                  </div>
-                </div>
-                <span className={`vfy-pill ${effVStatus}`}>
-                  {effVStatus === "verified" ? "Verified" : effVStatus === "pending" ? "Pending" : effVStatus === "rejected" ? "Rejected" : effVStatus === "suspended" ? "Suspended" : "Unverified"}
-                </span>
-              </div>
-              {effVStatus === "verified" && vfyVerifiedAt && (
-                <div className="vfy-meta"><span>Verified on <b>{new Date(vfyVerifiedAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}</b></span></div>
-              )}
-              {badgeLevel && (
-                <ul className="vfy-benefits">
-                  {vfyBenefits.map((b) => (
-                    <li key={b}><IconShield size={15} /><span>{b}</span></li>
-                  ))}
-                </ul>
-              )}
-              {effVStatus !== "verified" && (
-                <>
-                  <p className="vfy-note">
-                    {effVStatus === "pending"
-                      ? "Your verification application is with our team. You'll receive your badge as soon as it's approved — usually within 24 hours."
-                      : effVStatus === "rejected"
-                        ? "Your last application didn't pass review. You can check the reason and submit a fresh application."
-                        : effVStatus === "suspended"
-                          ? "Your verification has been suspended. Please contact support if you believe this is a mistake."
-                          : "Verify your identity with BVN or NIN. Once approved, your account carries a verification badge everywhere on 1PLUG."}
-                  </p>
-                  <div className="vfy-cta">
-                    <button type="button" className="btn block" onClick={() => openProfSheet(effVStatus === "suspended" ? "support" : "kyc")}>
-                      {effVStatus === "pending" ? "View application" : effVStatus === "rejected" ? "Review & resubmit" : effVStatus === "suspended" ? "Contact support" : "Complete verification"}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
 
             <div className="prof-sec">Account</div>
             <div className="prof-group">
@@ -2779,7 +2728,7 @@ const greetingName = (() => {
             <span>Verification</span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
               {badgeLevel && <VerificationBadge level={badgeLevel} size={18} tooltip={false} />}
-              {badgeLevel ? VERIFICATION_LEVEL_LABELS[badgeLevel] : effVStatus === "pending" ? "Pending review" : effVStatus === "rejected" ? "Rejected" : effVStatus === "suspended" ? "Suspended" : "Not verified"}
+              {badgeLevel ? "Verified" : effVStatus === "pending" ? "Pending review" : effVStatus === "rejected" ? "Rejected" : effVStatus === "suspended" ? "Suspended" : "Not verified"}
             </span>
           </div>
           {effVStatus === "verified" && vfyVerifiedAt && (
