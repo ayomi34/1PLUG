@@ -10,6 +10,8 @@
 // 500s (probed live), so without a working provider every purchase safely
 // fails with a full refund — no customer can lose money on this service.
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
+import { supabaseAdmin } from "@/lib/supabase";
 import { getUserFromRequest, debitWallet, completeTransaction, failAndRefund } from "@/lib/wallet-server";
 import { getVtuServices, getPlatform } from "@/lib/settings";
 import { mzConfig, mzBalance, mzVerifyNinSlip, type MzNinSlipOutcome } from "@/lib/mztelecoms";
@@ -154,6 +156,30 @@ export async function POST(req: Request) {
       );
     }
 
+    // Archive the generated PDF in private storage so the customer can
+    // re-download/reprint it later from the Reprint page, instead of
+    // paying the provider to generate it again. Archival failure never
+    // fails the purchase — the PDF is still returned in this response.
+    let slipPath: string | null = null;
+    if (outcome.pdfBase64) {
+      try {
+        const admin = supabaseAdmin();
+        if (admin) {
+          const path = `${reference}.pdf`;
+          const { error } = await admin.storage.from("nin-slips").upload(path, Buffer.from(outcome.pdfBase64, "base64"), {
+            contentType: "application/pdf",
+            upsert: false,
+          });
+          if (!error) slipPath = path;
+        }
+      } catch {
+        slipPath = null;
+      }
+    }
+    // Hash of the lookup NIN (never the NIN itself) so the public Reprint
+    // page can verify "reference + NIN" without storing the NIN.
+    const lookupHash = createHash("sha256").update(`${reference}:${idNumber}`).digest("hex");
+
     const providerResponse = {
       provider: providerUsed,
       transId: outcome.transId || null,
@@ -163,6 +189,10 @@ export async function POST(req: Request) {
       // deliberately NOT stored in the transaction record.
       pdfFileName: outcome.pdfFileName || null,
       hasPdf: !!outcome.pdfBase64,
+      slipPath,
+      lookupHash,
+      slipType,
+      slipLabel: option.label,
       record: outcome.record || null,
       message: outcome.message,
     };

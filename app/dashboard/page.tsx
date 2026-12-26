@@ -7,7 +7,8 @@ import {
   type Category, type Plan,
 } from "@/lib/catalog";
 import { formatNgn, SITE_NAME, DEFAULT_HOME_BANNERS, type HomeBanner } from "@/lib/site";
-import { NIN_SLIP_OPTIONS } from "@/lib/id-slip";
+import { NIN_SLIP_OPTIONS, type NinSlipType } from "@/lib/id-slip";
+import NinSlipPreview from "@/components/NinSlipPreview";
 import { supabaseBrowser } from "@/lib/supabase";
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import type { WalletTx } from "@/lib/types";
@@ -2892,6 +2893,10 @@ const greetingName = (() => {
               {ninResult.slipUrl && (
                 <a className="btn block" href={ninResult.slipUrl} target="_blank" rel="noreferrer" style={{ marginTop: 12 }}>View official slip</a>
               )}
+              <p className="muted small" style={{ marginTop: 10, lineHeight: 1.6 }}>
+                Keep your reference — you can re-download or reprint this slip anytime on the{" "}
+                <a href="/reprint" target="_blank" rel="noreferrer" style={{ color: "#009E49", fontWeight: 700 }}>Reprint page</a>.
+              </p>
               <button type="button" className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setNinResult(null)}>Verify another</button>
             </div>
           ) : (
@@ -2907,6 +2912,12 @@ const greetingName = (() => {
                   ))}
                 </select>
                 <div className="hint">{NIN_SLIP_OPTIONS.find((o) => o.value === ninSlip)?.blurb}</div>
+              </div>
+              <div style={{ margin: "2px 0 14px" }}>
+                <NinSlipPreview type={ninSlip as NinSlipType} />
+                <div className="hint" style={{ marginTop: 6 }}>
+                  Sample {NIN_SLIP_OPTIONS.find((o) => o.value === ninSlip)?.label} — your downloaded slip will show your verified photo & details. You can reprint it anytime later.
+                </div>
               </div>
               <div className="field">
                 <label>{ninMethod === "nin" ? "NIN" : "Phone Number"}</label>
