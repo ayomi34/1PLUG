@@ -1800,22 +1800,9 @@ const balanceText = showBalance ? formatNgn(balance) : "****";
             <span className="wc-strip-desc">{latestTx.description}</span>
             <span className="wc-strip-amt">{(latestTx.kind === "deposit" || latestTx.kind === "payme_in" || latestTx.kind === "refund") ? "+" : "−"}{formatNgn(latestTx.amount)}</span>
           </span>
-          <span className="wc-strip-controls">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={showRecentTx}
-              aria-label="Recent transaction"
-              title="Recent transaction"
-              className={`pref-switch pref-switch-sm${showRecentTx ? " on" : ""}`}
-              onClick={() => toggleRecentTx(!showRecentTx)}
-            >
-              <span aria-hidden="true" />
-            </button>
-            <button type="button" className="wc-strip-link" onClick={() => goView("history")}>
-              Transactions <IconChevronRight size={15} />
-            </button>
-          </span>
+          <button type="button" className="wc-strip-link" onClick={() => goView("history")}>
+            Transactions <IconChevronRight size={15} />
+          </button>
         </div>
       )}
     </>

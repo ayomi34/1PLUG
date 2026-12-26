@@ -1847,10 +1847,6 @@ span.notif-recheck{display:inline-flex;margin-top:12px}
 }
 .pref-switch.on{background:#0f7a4d}
 .pref-switch.on span{transform:translateX(20px)}
-.pref-switch-sm{width:40px;height:23px}
-.pref-switch-sm span{width:17px;height:17px}
-.pref-switch-sm.on span{transform:translateX(17px)}
-.wc-strip-controls{display:inline-flex;align-items:center;gap:10px;flex:none}
 .home-slides{
   position:relative;overflow:hidden;border-radius:18px;margin:20px auto 0;max-width:860px;
   border:1px solid rgba(255,255,255,.16);
@@ -1937,4 +1933,35 @@ span.notif-recheck{display:inline-flex;margin-top:12px}
 @media (prefers-reduced-motion:reduce){
   .home-slides-track{transition:none}
   .home-slide-cta{transition:none}
+}
+
+/* sticky premium WHITE headers on inner pages (buy/wallet/history/profile/services/betting/notifications) */
+.buy-head{
+  position:sticky;top:0;z-index:50;background:#fff;
+  margin:0 -24px;padding:14px 24px 12px;
+  border-bottom:1px solid var(--line);
+  box-shadow:0 10px 24px rgba(16,40,30,.05);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+.tpl-head{
+  position:sticky;top:0;z-index:50;background:#fff;
+  margin:-16px -24px 0;padding:14px 24px 12px;
+  border-bottom:1px solid var(--line);
+  box-shadow:0 10px 24px rgba(16,40,30,.05);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+.tpl-title{font-weight:500}
+.notif-head{
+  position:sticky;top:0;z-index:50;background:#fff;
+  margin:-4px -24px 0;padding:12px 24px 14px;
+  border-bottom:1px solid var(--line);
+  box-shadow:0 10px 24px rgba(16,40,30,.05);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+.notif-menu{right:24px}
+@media (min-width:1024px){
+  .buy-head{margin-left:-40px;margin-right:-40px;padding-left:40px;padding-right:40px}
+  .tpl-head{margin-left:-40px;margin-right:-40px;padding-left:40px;padding-right:40px}
+  .notif-head{margin-left:-40px;margin-right:-40px;padding-left:40px;padding-right:40px}
+  .notif-menu{right:40px}
 }
