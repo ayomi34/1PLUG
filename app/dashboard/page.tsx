@@ -22,8 +22,8 @@ import { DashboardSkeleton, LoadingRow, PlanSkeleton, Spinner } from "@/componen
 import ErrorPopup from "@/components/ErrorPopup";
 
 interface Health { vtpassLive: boolean; paystackLive: boolean; supabaseConfigured: boolean; }
-type View = "home" | "buy" | "wallet" | "history" | "more" | "services" | "betting" | "notifications";
-type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api" | "idverify" | "biometric";
+type View = "home" | "buy" | "wallet" | "history" | "more" | "services" | "betting" | "notifications" | "idverify";
+type ProfSheet = "details" | "kyc" | "password" | "pin" | "payout" | "support" | "api" | "biometric";
 
 const BET_PLATFORMS = [
   { id: "bet9ja", label: "Bet9ja", logo: "/betting/bet9ja.png" },
@@ -523,10 +523,6 @@ export default function DashboardPage() {
   // funding
   const [fundAmount, setFundAmount] = useState("1000");
   const [palmPay, setPalmPay] = useState<{ configured: boolean; kycVerified: boolean; account: any | null } | null>(null);
-  const [dva, setDva] = useState<any | null>(null);
-  const [dvaBusy, setDvaBusy] = useState(false);
-  const [dvaCopied, setDvaCopied] = useState(false);
-  const [dvaNotice, setDvaNotice] = useState<string | null>(null);
   const [palmBusy, setPalmBusy] = useState(false);
   const [palmNotice, setPalmNotice] = useState<string | null>(null);
   const [palmCopied, setPalmCopied] = useState(false);
@@ -1154,60 +1150,8 @@ export default function DashboardPage() {
     }
   }
 
-  async function loadDva() {
-    try {
-      const headers = await authHeaders();
-      const res = await fetch("/api/paystack/virtual-account", { headers });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) setDva(data);
-    } catch { /* card stays hidden until next wallet visit */ }
-  }
-
-  async function createDvaAccount() {
-    setDvaBusy(true);
-    setDvaNotice(null);
-    setDvaCopied(false);
-    try {
-      const headers = await authHeaders();
-      const res = await fetch("/api/paystack/virtual-account", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify({}),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Could not generate your dedicated account. Please try again.");
-      setDva((d: any) => ({ ...(d || {}), configured: true, account: data.account || null }));
-      flashNotice("Your dedicated bank account is ready — transfer to it anytime to fund your wallet.");
-    } catch (e: any) {
-      setDvaNotice(e?.message || "Could not generate your dedicated account. Please try again.");
-    } finally {
-      setDvaBusy(false);
-    }
-  }
-
-  async function requeryDva() {
-    setDvaBusy(true);
-    setDvaNotice(null);
-    try {
-      const headers = await authHeaders();
-      const res = await fetch("/api/paystack/virtual-account", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify({ action: "requery" }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Could not check for pending transfers.");
-      flashNotice(data.message || "Checking for pending transfers — confirmed deposits will appear in your history shortly.");
-      loadDva();
-    } catch (e: any) {
-      setDvaNotice(e?.message || "Could not check for pending transfers. Please try again.");
-    } finally {
-      setDvaBusy(false);
-    }
-  }
-
   useEffect(() => {
-    if (view === "wallet") { loadPalmPay(); loadDva(); }
+    if (view === "wallet") loadPalmPay();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
@@ -1821,7 +1765,7 @@ export default function DashboardPage() {
       setCreatedApiKey(String(data.key || ""));
       setApiKeyName("");
       await loadApiKeys();
-      setApiNotice("API key created. Copy it now — it will not be shown again.");
+      setApiNotice("API key created — copy it now.");
     } catch (err: any) {
       setApiError(err?.message || "Could not create an API key.");
     } finally {
@@ -2133,7 +2077,7 @@ const greetingName = (() => {
                 </button>
               ))}
               {tileVisible("nin-slip") && (
-              <button type="button" className="qa-tile" onClick={() => { setNinError(null); setNinResult(null); setProfSheet("idverify"); }}>
+              <button type="button" className="qa-tile" onClick={() => { setNinError(null); setNinResult(null); goView("idverify"); }}>
                 <div className="qa-icon" style={{ background: "#0e7490" }}><IconShield size={20} /></div>
                 <span>ID Verify</span>
               </button>
@@ -2470,63 +2414,6 @@ const greetingName = (() => {
                 <div style={{ height: 14 }} />
               </>
             )}
-            {dva && ((dva.configured && dva.gatewayEnabled) || dva.account?.accountNumber) && (
-              <>
-                <div className="sheet-card" style={{ maxWidth: 680, margin: "0 auto" }}>
-                  <h3 style={{ fontSize: "1.05rem", marginBottom: 6 }}>Bank Transfer – Dedicated Account</h3>
-                  {dva.account?.accountNumber ? (
-                    <>
-                      <div className="summary-row"><span>Bank</span><span>{dva.account.bankName || "Paystack"}</span></div>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "10px 0" }}>
-                        <div>
-                          <div className="small muted">Account number</div>
-                          <div style={{ fontSize: "1.15rem", fontWeight: 600, letterSpacing: "0.04em" }}>{dva.account.accountNumber}</div>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn ghost sm"
-                          onClick={async () => {
-                            try { await navigator.clipboard.writeText(dva.account.accountNumber); setDvaCopied(true); setTimeout(() => setDvaCopied(false), 2000); } catch { setDvaNotice("Copy failed — long-press the number to copy it."); }
-                          }}
-                        >
-                          <IconCopy size={14} /> {dvaCopied ? "Copied" : "Copy"}
-                        </button>
-                      </div>
-                      {dva.account.accountName && <div className="summary-row"><span>Account name</span><span>{dva.account.accountName}</span></div>}
-                      <div className="summary-row"><span>Status</span><span>{dva.account.status === "active" ? "Enabled" : dva.account.status}</span></div>
-                      <p className="small muted" style={{ marginTop: 10 }}>
-                        Transfer any amount (minimum {formatNgn(Number(dva.limits?.minFundingNgn || 100))}{Number(dva.limits?.maxFundingNgn || 0) > 0 ? `, maximum ${formatNgn(Number(dva.limits.maxFundingNgn))}` : ""}) to this account from any bank app. Your wallet is credited automatically once the transfer is confirmed — usually within a few minutes.
-                      </p>
-                      {dva.recent?.length > 0 && (
-                        <div style={{ marginTop: 12 }}>
-                          <div className="small muted" style={{ marginBottom: 6 }}>Recent funding</div>
-                          {dva.recent.map((t: any) => (
-                            <div className="summary-row" key={t.id}>
-                              <span>{new Date(t.paidAt || t.createdAt).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
-                              <span>{formatNgn(Number(t.amount))} · {t.status === "completed" ? "Successful" : t.status === "failed" ? "Failed" : "Pending"}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      <button type="button" className="btn ghost block" style={{ marginTop: 12 }} disabled={dvaBusy} onClick={requeryDva}>
-                        {dvaBusy ? <><Spinner size={16} /> Checking…</> : "Check for pending transfers"}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <p className="small muted" style={{ marginBottom: 12 }}>
-                        Generate your permanent bank account number. Transfer to it from any bank app and your wallet is credited automatically. Minimum {formatNgn(Number(dva.limits?.minFundingNgn || 100))}{Number(dva.limits?.maxFundingNgn || 0) > 0 ? `, maximum ${formatNgn(Number(dva.limits.maxFundingNgn))}` : ""}.
-                      </p>
-                      <button type="button" className="btn block" disabled={dvaBusy} onClick={createDvaAccount}>
-                        {dvaBusy ? <><Spinner size={16} /> Generating…</> : "Generate Account"}
-                      </button>
-                    </>
-                  )}
-                  {dvaNotice && <div className="small" style={{ color: "#b42318", marginTop: 10 }}>{dvaNotice}</div>}
-                </div>
-                <div style={{ height: 14 }} />
-              </>
-            )}
             <div className="sheet-card" style={{ maxWidth: 680, margin: "0 auto" }}>
               <h3 style={{ fontSize: "1.05rem", marginBottom: 6 }}>Fund Wallet</h3>
               
@@ -2555,6 +2442,71 @@ const greetingName = (() => {
             <button type="button" className="list-row" onClick={() => goView("history")}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}><IconReceipt size={17} /> Transaction history</span><span className="v">{txs.length} record{txs.length === 1 ? "" : "s"} ›</span>
             </button>
+          </>
+        )}
+
+        {view === "idverify" && (
+          <>
+            {buyHead("ID Verify", undefined, true)}
+            <div className="sheet-card" style={{ maxWidth: 680, margin: "0 auto" }}>
+              {ninError && <div className="alert error">{ninError}</div>}
+              {ninResult ? (
+                <div>
+                  <div className="alert success">NIN verified — {ninResult.slipLabel} · {formatNgn(Number(ninResult.amount || 0))}.</div>
+                  {ninResult.record && (
+                    <>
+                      {([["Surname", ninResult.record.lastName], ["First Name", ninResult.record.firstName], ["Middle Name", ninResult.record.middleName], ["Full Name", ninResult.record.fullName], ["Gender", ninResult.record.gender], ["Date of Birth", ninResult.record.dob], ["Phone", ninResult.record.phone], ["Address", ninResult.record.address], ["State", ninResult.record.state], ["LGA", ninResult.record.lga]] as [string, any][]).filter(([, v]) => v).map(([k, v]) => (
+                        <div className="summary-row" key={k}><span>{k}</span><span>{String(v)}</span></div>
+                      ))}
+                    </>
+                  )}
+                  <div className="summary-row"><span>Reference</span><span style={{ fontSize: ".72rem" }}>{ninResult.reference}</span></div>
+                  {ninResult.transId && <div className="summary-row"><span>Transaction ID</span><span style={{ fontSize: ".72rem" }}>{ninResult.transId}</span></div>}
+                  {(ninResult.record || ninResult.pdfBase64) && (
+                    <button type="button" className="btn block" style={{ marginTop: 12 }} onClick={downloadSlip}>{ninResult.pdfBase64 ? "Download slip (PDF)" : "Download slip"}</button>
+                  )}
+                  {ninResult.slipUrl && (
+                    <a className="btn block" href={ninResult.slipUrl} target="_blank" rel="noreferrer" style={{ marginTop: 12 }}>View official slip</a>
+                  )}
+                  <p className="hint" style={{ marginTop: 10 }}>
+                    Keep your reference — reprint anytime on the{" "}
+                    <a href="/reprint" target="_blank" rel="noreferrer" style={{ color: "#009E49", fontWeight: 700 }}>Reprint page</a>.
+                  </p>
+                  <button type="button" className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setNinResult(null)}>Verify another</button>
+                </div>
+              ) : (
+                <form onSubmit={submitNinSlip}>
+                  <div className="field">
+                    <label>Slip Type</label>
+                    <select className="input" value={ninSlip} onChange={(e) => setNinSlip(e.target.value)}>
+                      {NIN_SLIP_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>{o.label} — {formatNgn(slipPriceOf(o.value))}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div style={{ margin: "6px 0 16px", textAlign: "center" }}>
+                    <NinSlipPreview type={ninSlip as NinSlipType} />
+                    <div className="hint" style={{ marginTop: 6 }}>Sample</div>
+                  </div>
+                  <div className="field">
+                    <label>NIN</label>
+                    <input className="input" required inputMode="numeric" maxLength={11} value={ninIdNumber} onChange={(e) => setNinIdNumber(e.target.value.replace(/\D/g, ""))} placeholder="Enter 11-digit NIN" />
+                  </div>
+                  <div className="field">
+                    <label>Amount</label>
+                    <input className="input" readOnly value={formatNgn(slipPriceOf(ninSlip))} />
+                  </div>
+                  <div className="field">
+                    <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400, lineHeight: 1.5 }}>
+                      <input type="checkbox" checked={ninConsent} onChange={(e) => setNinConsent(e.target.checked)} style={{ marginTop: 3 }} />
+                      <span>I have the data subject&rsquo;s consent.</span>
+                    </label>
+                  </div>
+                  <button className="btn block" disabled={ninBusy}>{ninBusy ? <><Spinner size={16} /> Verifying…</> : "VERIFY"}</button>
+                  <p className="hint" style={{ textAlign: "center", marginTop: 8 }}>Failed checks are refunded.</p>
+                </form>
+              )}
+            </div>
           </>
         )}
 
@@ -2767,7 +2719,7 @@ const greetingName = (() => {
                   <span>{c.label}</span>
                 </button>
               ))}
-              <button type="button" className="qa-tile" onClick={() => { setNinError(null); setNinResult(null); setProfSheet("idverify"); }}>
+              <button type="button" className="qa-tile" onClick={() => { setNinError(null); setNinResult(null); goView("idverify"); }}>
                 <div className="qa-icon" style={{ background: "#0e7490" }}><IconShield size={22} /></div>
                 <span>ID Verify</span>
               </button>
@@ -2985,74 +2937,7 @@ const greetingName = (() => {
           )}
         </>
       ))}
-      {profSheet === "idverify" && profSheetShell("Verify NIN", (
-        <>
-          {ninError && <div className="alert error">{ninError}</div>}
-          {ninResult ? (
-            <div>
-              <div className="alert success">NIN verified successfully — {ninResult.slipLabel} · {formatNgn(Number(ninResult.amount || 0))}.</div>
-              {ninResult.record && (
-                <>
-                  {([["Surname", ninResult.record.lastName], ["First Name", ninResult.record.firstName], ["Middle Name", ninResult.record.middleName], ["Full Name", ninResult.record.fullName], ["Gender", ninResult.record.gender], ["Date of Birth", ninResult.record.dob], ["Phone", ninResult.record.phone], ["Address", ninResult.record.address], ["State", ninResult.record.state], ["LGA", ninResult.record.lga]] as [string, any][]).filter(([, v]) => v).map(([k, v]) => (
-                    <div className="summary-row" key={k}><span>{k}</span><span>{String(v)}</span></div>
-                  ))}
-                </>
-              )}
-              <div className="summary-row"><span>Reference</span><span style={{ fontSize: ".72rem" }}>{ninResult.reference}</span></div>
-              {ninResult.transId && <div className="summary-row"><span>Transaction ID</span><span style={{ fontSize: ".72rem" }}>{ninResult.transId}</span></div>}
-              {(ninResult.record || ninResult.pdfBase64) && (
-                <button type="button" className="btn block" style={{ marginTop: 12 }} onClick={downloadSlip}>{ninResult.pdfBase64 ? "Download slip (PDF)" : "Download slip"}</button>
-              )}
-              {ninResult.slipUrl && (
-                <a className="btn block" href={ninResult.slipUrl} target="_blank" rel="noreferrer" style={{ marginTop: 12 }}>View official slip</a>
-              )}
-              <p className="muted small" style={{ marginTop: 10, lineHeight: 1.6 }}>
-                Keep your reference — you can re-download or reprint this slip anytime on the{" "}
-                <a href="/reprint" target="_blank" rel="noreferrer" style={{ color: "#009E49", fontWeight: 700 }}>Reprint page</a>.
-              </p>
-              <button type="button" className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setNinResult(null)}>Verify another</button>
-            </div>
-          ) : (
-            <form onSubmit={submitNinSlip}>
-              <p className="muted small" style={{ lineHeight: 1.65, marginBottom: 10 }}>
-                Failed verification is refunded automatically.
-              </p>
-              <div className="field">
-                <label>Slip Type</label>
-                <select className="input" value={ninSlip} onChange={(e) => setNinSlip(e.target.value)}>
-                  {NIN_SLIP_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label} — {formatNgn(slipPriceOf(o.value))}</option>
-                  ))}
-                </select>
-                <div className="hint">{NIN_SLIP_OPTIONS.find((o) => o.value === ninSlip)?.blurb}</div>
-              </div>
-              <div style={{ margin: "2px 0 14px" }}>
-                <NinSlipPreview type={ninSlip as NinSlipType} />
-                <div className="hint" style={{ marginTop: 6 }}>
-                  Sample {NIN_SLIP_OPTIONS.find((o) => o.value === ninSlip)?.label} — your downloaded slip will show your verified photo & details. You can reprint it anytime later.
-                </div>
-              </div>
-              <div className="field">
-                <label>{ninMethod === "nin" ? "NIN" : "Phone Number"}</label>
-                <input className="input" required inputMode="numeric" maxLength={11} value={ninIdNumber} onChange={(e) => setNinIdNumber(e.target.value.replace(/\D/g, ""))} placeholder={ninMethod === "nin" ? "Enter 11-digit NIN" : "Enter phone number linked to NIN"} />
-                <div className="hint">11 digits.</div>
-              </div>
-              <div className="field">
-                <label>Amount</label>
-                <input className="input" readOnly value={formatNgn(slipPriceOf(ninSlip))} />
-              </div>
-              <div className="field">
-                <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400, lineHeight: 1.5 }}>
-                  <input type="checkbox" checked={ninConsent} onChange={(e) => setNinConsent(e.target.checked)} style={{ marginTop: 3 }} />
-                  <span>I have the data subject&rsquo;s consent.</span>
-                </label>
-              </div>
-              <button className="btn block" disabled={ninBusy}>{ninBusy ? <><Spinner size={16} /> Verifying…</> : "VERIFY"}</button>
-            </form>
-          )}
-        </>
-      ))}
-      {profSheet === "biometric" && profSheetShell("Biometrics", (
+{profSheet === "biometric" && profSheetShell("Biometrics", (
         <>
           <p className="small muted" style={{ marginBottom: 12 }}>Use your fingerprint or Face ID to sign in without a password, and to authorize transactions instead of typing your PIN. Your PIN remains as a fallback.</p>
           {!webAuthnOk ? (
@@ -3169,22 +3054,22 @@ const greetingName = (() => {
       ))}
             {profSheet === "api" && profSheetShell("Developer — API Keys", (
         <div className="dev">
-          <p className="dev-intro">Connect your own app or server to OnePlug with a personal API key. Your key can spend from your wallet — treat it like a password and keep it server-side only.</p>
+          <p className="dev-intro">Your key can spend from your wallet — keep it secret and server-side only.</p>
           {apiError && <div className="alert error">{apiError}</div>}
           {apiNotice && <div className="alert success">{apiNotice}</div>}
           {createdApiKey && (
             <div className="dev-reveal">
-              <div className="dev-reveal-title"><IconCheckCircle size={18} /> Your new API key is ready</div>
+              <div className="dev-reveal-title"><IconCheckCircle size={18} /> New API key</div>
               <div className="dev-keybox">
                 <code>{createdApiKey}</code>
                 <button type="button" className="btn sm" onClick={copyCreatedApiKey}>Copy</button>
               </div>
-              <p className="small muted" style={{ marginTop: 8 }}>Shown once — save it now in a safe place.</p>
+              <p className="small muted" style={{ marginTop: 8 }}>Shown once — save it now.</p>
             </div>
           )}
           <form onSubmit={createApiKey} className="dev-create">
             <div className="field" style={{ flex: 1, marginBottom: 0 }}>
-              <label>New key name</label>
+              <label>Key name</label>
               <input className="input" value={apiKeyName} onChange={(e) => setApiKeyName(e.target.value)} placeholder="e.g. My Website Backend" />
             </div>
             <button type="submit" className="btn" disabled={apiBusy}>{apiBusy ? <><Spinner size={16} /> Creating…</> : "Create key"}</button>
@@ -3195,7 +3080,7 @@ const greetingName = (() => {
           ) : apiKeys.length === 0 ? (
             <div className="dev-empty">
               <span className="dev-empty-ico"><IconKey size={34} /></span>
-              <p>No API keys yet.<br />Create your first key above to get started.</p>
+              <p>No API keys yet.</p>
             </div>
           ) : (
             apiKeys.map((k) => (
@@ -3211,7 +3096,7 @@ const greetingName = (() => {
           )}
           <div className="dev-quick">
             <div className="dev-section-title">Quick start</div>
-            <p className="small">Base URL: <code>{typeof window !== "undefined" ? window.location.origin : ""}/api/v1</code>. Send your key on every request as the <code>x-api-key</code> header.</p>
+            <p className="small">Base URL <code>{typeof window !== "undefined" ? window.location.origin : ""}/api/v1</code> · Header <code>x-api-key</code></p>
             <pre className="dev-code">{`curl ${typeof window !== "undefined" ? window.location.origin : ""}/api/v1/wallet \
   -H "x-api-key: YOUR_KEY"`}</pre>
             <button type="button" className="btn sm" onClick={() => { try { navigator.clipboard?.writeText(`curl ${window.location.origin}/api/v1/wallet \
@@ -3317,12 +3202,11 @@ const greetingName = (() => {
         <div className="modal-overlay" onClick={() => !pinPadBusy && closePinPrompt()}>
           <div className="modal pinpad-modal" onClick={(e) => e.stopPropagation()}>
             <div className="pinpad-head">
-              <h2>{pinMode === "enter" ? "Confirm transaction PIN" : pinMode === "create" ? "Create transaction PIN" : "Confirm your new PIN"}</h2>
+              <h2>{pinMode === "enter" ? "Enter PIN" : pinMode === "create" ? "Create PIN" : "Confirm PIN"}</h2>
               <button type="button" className="btn ghost sm" onClick={closePinPrompt} disabled={pinPadBusy}>Cancel</button>
             </div>
-            <p className="pinpad-sub">{pinMode === "enter" ? "Enter your 4-digit PIN to authorize this transaction." : pinMode === "create" ? "Choose a 4-digit PIN for your purchases." : "Re-enter the same PIN to confirm."}</p>
-            <p className="pinpad-desc">{pinPrompt.description}</p>
             {pinPrompt.amountLabel && <div className="pinpad-amt">{pinPrompt.amountLabel}</div>}
+            <p className="pinpad-desc">{pinPrompt.description}</p>
             <div className={`pin-boxes${pinShake ? " shake" : ""}`}>
               {[0, 1, 2, 3].map((i) => (
                 <span key={i} className={pinEntry.length > i ? "filled" : ""}>{pinEntry.length > i ? "•" : ""}</span>
@@ -3337,7 +3221,7 @@ const greetingName = (() => {
               ))}
             </div>
             <button type="button" className="btn block" disabled={pinEntry.length !== 4 || pinPadBusy} onClick={() => void submitPinPad()}>
-              {pinPadBusy ? <><Spinner size={16} /> Please wait…</> : pinMode === "enter" ? `Confirm and Pay${pinPrompt.amountLabel ? ` ${pinPrompt.amountLabel}` : ""}` : pinMode === "create" ? "Continue" : `Set PIN & Pay${pinPrompt.amountLabel ? ` ${pinPrompt.amountLabel}` : ""}`}
+              {pinPadBusy ? <><Spinner size={16} /> Please wait…</> : pinMode === "enter" ? "Confirm" : pinMode === "create" ? "Continue" : "Set PIN"}
             </button>
             {webAuthnOk && !isDesktop && bioCreds.length > 0 && (
               <>
@@ -3347,7 +3231,6 @@ const greetingName = (() => {
                 </button>
               </>
             )}
-            <p className="small muted" style={{ textAlign: "center", marginTop: 10 }}>Your PIN authorizes this payment. Never share it with anyone.</p>
           </div>
         </div>
       )}
