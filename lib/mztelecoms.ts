@@ -337,6 +337,10 @@ export interface MzNinSlipOutcome {
   slip?: string;
   /** Direct slip/PDF URL when MZ returns one (http links only). */
   slipUrl?: string;
+  /** Base64 PDF slip when the provider generates one (ninslip.com). */
+  pdfBase64?: string;
+  /** Suggested download filename for pdfBase64. */
+  pdfFileName?: string;
   record?: MzIdentityRecord;
   raw: any;
 }

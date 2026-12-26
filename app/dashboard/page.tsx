@@ -1511,6 +1511,35 @@ export default function DashboardPage() {
     w.document.close();
   }
 
+  // Downloads the provider-generated PDF slip (ninslip.com) directly.
+  function downloadNinSlipPdf() {
+    const r = ninResult;
+    if (!r?.pdfBase64) return;
+    try {
+      const bin = atob(String(r.pdfBase64).replace(/\s/g, ""));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const blob = new Blob([bytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = String(r.pdfFileName || "OnePlug-NIN-Slip.pdf").replace(/[^\w.\-]+/g, "-");
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch {
+      void printNinSlip();
+    }
+  }
+
+  // Preferred slip download: provider PDF when available, otherwise the
+  // printable OnePlug slip generated from the verified record.
+  function downloadSlip() {
+    if (ninResult?.pdfBase64) downloadNinSlipPdf();
+    else void printNinSlip();
+  }
+
   async function submitNinSlip(e: React.FormEvent) {
     e.preventDefault();
     setNinError(null);
@@ -2855,8 +2884,8 @@ const greetingName = (() => {
               )}
               <div className="summary-row"><span>Reference</span><span style={{ fontSize: ".72rem" }}>{ninResult.reference}</span></div>
               {ninResult.transId && <div className="summary-row"><span>Transaction ID</span><span style={{ fontSize: ".72rem" }}>{ninResult.transId}</span></div>}
-              {ninResult.record && (
-                <button type="button" className="btn block" style={{ marginTop: 12 }} onClick={printNinSlip}>Download slip</button>
+              {(ninResult.record || ninResult.pdfBase64) && (
+                <button type="button" className="btn block" style={{ marginTop: 12 }} onClick={downloadSlip}>{ninResult.pdfBase64 ? "Download slip (PDF)" : "Download slip"}</button>
               )}
               {ninResult.slipUrl && (
                 <a className="btn block" href={ninResult.slipUrl} target="_blank" rel="noreferrer" style={{ marginTop: 12 }}>View official slip</a>

@@ -4,15 +4,17 @@
 // Flow mirrors /api/vtpass/pay: validate → server-side sell price → wallet
 // debit (pending tx) → identity lookup → complete, or fail + refund.
 // Provider chain: MZ Telecoms /nin/ first (skipped when its float clearly
-// can't cover the price), then slip.com.ng as fallback when SLIP_API_TOKEN
-// is configured. MZ's /nin/ currently returns HTTP 500s (probed live), so
-// without a working provider every purchase safely fails with a full
-// refund — no customer can lose money on this service.
+// can't cover the price), then ninslip.com PDF slip generation (same
+// account/token as slip.com.ng; returns a printable NIMC-style PDF), then
+// slip.com.ng data-only verification. MZ's /nin/ currently returns HTTP
+// 500s (probed live), so without a working provider every purchase safely
+// fails with a full refund — no customer can lose money on this service.
 import { NextResponse } from "next/server";
 import { getUserFromRequest, debitWallet, completeTransaction, failAndRefund } from "@/lib/wallet-server";
 import { getVtuServices, getPlatform } from "@/lib/settings";
 import { mzConfig, mzBalance, mzVerifyNinSlip, type MzNinSlipOutcome } from "@/lib/mztelecoms";
 import { slipConfig, slipVerifyNin } from "@/lib/slip";
+import { ninslipConfig, ninslipGenerateSlip } from "@/lib/ninslip";
 import { ninSlipOption, type NinSlipType, type NinVerifyMethod } from "@/lib/id-slip";
 import { effectiveSlipPrice } from "@/lib/pricing";
 
@@ -52,7 +54,7 @@ export async function POST(req: Request) {
 
   const user = await getUserFromRequest(req);
   if (!user) return NextResponse.json({ error: "You must be logged in to make a purchase" }, { status: 401 });
-  if (!mzConfig().live && !slipConfig().live) {
+  if (!mzConfig().live && !slipConfig().live && !ninslipConfig().live) {
     return NextResponse.json({ error: "ID verification is not configured on the server yet." }, { status: 503 });
   }
   const platform = await getPlatform();
@@ -95,7 +97,8 @@ export async function POST(req: Request) {
 
   try {
     // Provider chain: MZ first (its float pre-check avoids a doomed call),
-    // slip.com.ng fallback when MZ fails/is unfunded and it's configured.
+    // then ninslip.com PDF generation (printable NIMC-style slip), then
+    // slip.com.ng data-only fallback — each only when configured.
     let outcome: MzNinSlipOutcome | null = null;
     let providerUsed = "";
     let lastMessage = "NIN verification is temporarily unavailable right now.";
@@ -112,6 +115,12 @@ export async function POST(req: Request) {
       }
     }
 
+    if (!outcome && ninslipConfig().live) {
+      const o = await ninslipGenerateSlip({ idNumber, method, slipValue: slipType });
+      if (o.status === "completed") { outcome = o; providerUsed = "ninslip"; }
+      else lastMessage = o.message;
+    }
+
     if (!outcome && slipConfig().live) {
       const o = await slipVerifyNin({ idNumber, method });
       if (o.status === "completed") { outcome = o; providerUsed = "slip"; }
@@ -123,7 +132,7 @@ export async function POST(req: Request) {
         reference,
         description: `${description} — failed, refunded`,
         providerStatus: mzLowBalance && !slipConfig().live ? "mz_low_balance" : "failed",
-        providerResponse: { message: lastMessage, mzLowBalance, mzLive: mzConfig().live, slipLive: slipConfig().live },
+        providerResponse: { message: lastMessage, mzLowBalance, mzLive: mzConfig().live, slipLive: slipConfig().live, ninslipLive: ninslipConfig().live },
       });
       return NextResponse.json(
         { error: `${lastMessage} Your payment was refunded.`, reference },
@@ -136,6 +145,10 @@ export async function POST(req: Request) {
       transId: outcome.transId || null,
       slip: outcome.slip || null,
       slipUrl: outcome.slipUrl || null,
+      // PDF slips are returned to the customer in this response only and are
+      // deliberately NOT stored in the transaction record.
+      pdfFileName: outcome.pdfFileName || null,
+      hasPdf: !!outcome.pdfBase64,
       record: outcome.record || null,
       message: outcome.message,
     };
@@ -159,6 +172,8 @@ export async function POST(req: Request) {
       message: outcome.message,
       transId: outcome.transId || null,
       slipUrl: outcome.slipUrl || null,
+      pdfBase64: outcome.pdfBase64 || null,
+      pdfFileName: outcome.pdfFileName || null,
       record: outcome.record || null,
     });
   } catch (e) {
