@@ -6,6 +6,9 @@ import { useEffect } from "react";
  *  The worker itself never caches API/wallet data — see public/sw.js. */
 export default function PwaRegister() {
   useEffect(() => {
+    // 1PLUG intentionally shows no install banner or prompt on any page.
+    const suppressInstallPrompt = (event: Event) => event.preventDefault();
+    window.addEventListener("beforeinstallprompt", suppressInstallPrompt);
     if (
       typeof navigator !== "undefined" &&
       "serviceWorker" in navigator &&
@@ -15,6 +18,7 @@ export default function PwaRegister() {
         /* PWA is progressive enhancement — never break the app for it. */
       });
     }
+    return () => window.removeEventListener("beforeinstallprompt", suppressInstallPrompt);
   }, []);
   return null;
 }

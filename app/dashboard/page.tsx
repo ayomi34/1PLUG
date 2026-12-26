@@ -10,7 +10,6 @@ import { formatNgn, SITE_NAME } from "@/lib/site";
 import { NIN_SLIP_OPTIONS } from "@/lib/id-slip";
 import { supabaseBrowser } from "@/lib/supabase";
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import InstallApp from "@/components/InstallApp";
 import type { WalletTx } from "@/lib/types";
 import {
   IconSmartphone, IconSignal, IconBolt, IconTv, IconCap, IconWallet, IconList, IconGrid,
@@ -158,26 +157,29 @@ export default function DashboardPage() {
 
   const [balance, setBalance] = useState(0);
   const [showBalance, setShowBalance] = useState(true);
-  const [headerScrolled, setHeaderScrolled] = useState(false);
   const [notifFilter, setNotifFilter] = useState<"all" | "services" | "activities">("all");
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
-  const [notifPerm, setNotifPerm] = useState<string>("unsupported");
+  const [showRecentTx, setShowRecentTx] = useState(true);
+  const [homeSlide, setHomeSlide] = useState(0);
+  const [homeSlidePaused, setHomeSlidePaused] = useState(false);
   useEffect(() => {
-    setNotifPerm(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
-  }, []);
+    if (!userId) return;
+    try { setShowRecentTx(localStorage.getItem(`1plug-recent-tx:${userId}`) !== "off"); } catch { /* ignore */ }
+  }, [userId]);
+  // Android status bar mocks the header/section colour: solid white for the
+  // dashboard header (Home and other views), grey on the notifications page.
   useEffect(() => {
-    const onScroll = () => setHeaderScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  // Android status bar mocks the header colour per section: in the app the
-  // header blends into the white page background (transparent at the top,
-  // white when scrolled), so keep theme-color white here and restore the
-  // brand dark green for public pages on the way out.
+    const color = view === "notifications" ? "#f6f7f6" : "#ffffff";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
+  }, [view]);
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#ffffff");
-  }, [view, headerScrolled]);
+    if (view !== "home") setHomeSlidePaused(false);
+  }, [view]);
+  useEffect(() => {
+    if (view !== "home" || homeSlidePaused) return;
+    const id = window.setInterval(() => setHomeSlide((s) => (s + 1) % 4), 4500);
+    return () => window.clearInterval(id);
+  }, [view, homeSlidePaused]);
   useEffect(() => () => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0a3d2c");
   }, []);
@@ -1152,15 +1154,10 @@ export default function DashboardPage() {
     finally { setBusy(null); }
   }
 
-  async function turnOnNotifications() {
-    if (typeof Notification === "undefined") { flashError("This browser doesn't support notifications."); return; }
-    try {
-      const perm = await Notification.requestPermission();
-      setNotifPerm(perm);
-      if (perm === "granted") flashNotice("Notifications turned on");
-      else if (perm === "denied") flashError("Notifications are blocked — allow them in your browser settings.");
-    } catch {
-      flashError("Couldn't enable notifications just now.");
+  function toggleRecentTx(next: boolean) {
+    setShowRecentTx(next);
+    if (userId) {
+      try { localStorage.setItem(`1plug-recent-tx:${userId}`, next ? "on" : "off"); } catch { /* ignore */ }
     }
   }
 
@@ -1746,6 +1743,33 @@ const balanceText = showBalance ? formatNgn(balance) : "****";
     .filter((tx) => (tx.kind === "refund" || tx.kind === "payme_in") && tx.status === "completed" && new Date(tx.createdAt).toDateString() === new Date().toDateString())
     .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
   const latestTx = txs[0];
+  const homeSlides = [
+    {
+      id: "data", theme: "green", eyebrow: "Fast top-ups", title: "Airtime & data in seconds",
+      text: "Top up any network straight from your 1PLUG wallet.", cta: "Buy data",
+      chip: "Instant delivery", image: "/landing/hero-friends.webp",
+      icon: <IconSignal size={30} />, action: () => goBuy("data"),
+    },
+    {
+      id: "bills", theme: "teal", eyebrow: "Bills made easy", title: "Cable & electricity payments",
+      text: "Pay subscriptions and prepaid tokens without stress.", cta: "Pay bills",
+      chip: "Token in seconds", image: "/landing/bills-phone-v2.jpg",
+      icon: <IconBolt size={30} />, action: () => goBuy("cable"),
+    },
+    {
+      id: "payme", theme: "violet", eyebrow: "PayMe", title: "Send money with QR",
+      text: "Scan and pay friends instantly from your wallet.", cta: "Try PayMe",
+      chip: "QR payments", image: "/landing/transfer-hands-v2.jpg",
+      icon: <IconScanQr size={30} />, action: () => openScan(),
+    },
+    {
+      id: "verify", theme: "amber", eyebrow: "Verification", title: "Verify your NIN in minutes",
+      text: "Get your slip delivered straight to your dashboard.", cta: "Verify now",
+      chip: "Digital slip", image: "/landing/pin-illustration.jpg",
+      icon: <IconShield size={30} />,
+      action: () => { setNinError(null); setNinResult(null); setProfSheet("idverify"); },
+    },
+  ];
   const walletCard = (withActions: boolean) => (
     <>
       <div className={`wallet-card${withActions ? " wc-home" : ""}`}>
@@ -1769,16 +1793,29 @@ const balanceText = showBalance ? formatNgn(balance) : "****";
           )}
         </div>
       </div>
-      {withActions && latestTx && (
+      {withActions && showRecentTx && latestTx && (
         <div className="wc-strip">
           <span className="wc-strip-txt">
             <span style={{ color: "#0aa573", display: "inline-flex", flexShrink: 0 }}><IconCheckCircle size={20} /></span>
             <span className="wc-strip-desc">{latestTx.description}</span>
             <span className="wc-strip-amt">{(latestTx.kind === "deposit" || latestTx.kind === "payme_in" || latestTx.kind === "refund") ? "+" : "−"}{formatNgn(latestTx.amount)}</span>
           </span>
-          <button type="button" className="wc-strip-link" onClick={() => goView("history")}>
-            Transactions <IconChevronRight size={15} />
-          </button>
+          <span className="wc-strip-controls">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showRecentTx}
+              aria-label="Recent transaction"
+              title="Recent transaction"
+              className={`pref-switch pref-switch-sm${showRecentTx ? " on" : ""}`}
+              onClick={() => toggleRecentTx(!showRecentTx)}
+            >
+              <span aria-hidden="true" />
+            </button>
+            <button type="button" className="wc-strip-link" onClick={() => goView("history")}>
+              Transactions <IconChevronRight size={15} />
+            </button>
+          </span>
         </div>
       )}
     </>
@@ -1870,7 +1907,7 @@ const greetingName = (() => {
     <div className="app-page">
       <div className="app-col">
         {view === "home" && (
-        <div className={`appbar${headerScrolled ? " appbar-scrolled" : ""}`}>
+        <div className="appbar">
           <button type="button" className="app-user" onClick={() => goView("more")} aria-label="Your profile">
             <span className="app-avatar-wrap">
               {userAvatar ? (
@@ -1879,13 +1916,9 @@ const greetingName = (() => {
                 <span className="app-avatar" aria-hidden>{initial}</span>
               )}
               {kycStatus === "verified" && (
-                <span className="app-avatar-badge" aria-label="Verified account">
-                  <svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true">
-                    <polygon points="6.5,12 3.5,24.5 8,21 10.2,24.5 10.2,14" fill="#c9971c" />
-                    <polygon points="15.5,12 18.5,24.5 14,21 11.8,24.5 11.8,14" fill="#b07e14" />
-                    <circle cx="11" cy="9" r="7" fill="#e7c65a" stroke="#a97c12" strokeWidth="1.4" />
-                    <path d="M8 9.2 L10.2 11.4 L14.2 6.6" fill="none" stroke="#7a5200" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                <span className="app-avatar-badge" role="img" aria-label="Verified account" title="Verified account">
+                  <span className="app-avatar-badge-check" aria-hidden="true">✓</span>
+                  <span className="app-avatar-badge-spark" aria-hidden="true">✦</span>
                 </span>
               )}
             </span>
@@ -1924,7 +1957,6 @@ const greetingName = (() => {
               <div className="site-announce warn">{siteInfo.platform.maintenanceMessage}</div>
             )}
             {alerts}
-            <InstallApp />
 
             <div className="section-head"><h3>Quick Actions</h3></div>
             <div className="qa-grid">
@@ -1960,17 +1992,54 @@ const greetingName = (() => {
               </button>
             </div>
 
-            <div className="section-head">
-              <h3>Recent Transactions</h3>
-              <button type="button" onClick={() => goView("history")}>View All</button>
-            </div>
-            <div className="tx-list">
-              {txs.length === 0 ? (
-                <div className="empty">No transactions yet.</div>
-              ) : (
-                txs.slice(0, 5).map(txRow)
-              )}
-            </div>
+            <section
+              className="home-slides"
+              aria-roledescription="carousel"
+              aria-label="1PLUG highlights"
+              onPointerEnter={() => setHomeSlidePaused(true)}
+              onPointerLeave={() => setHomeSlidePaused(false)}
+              onFocus={() => setHomeSlidePaused(true)}
+              onBlur={() => setHomeSlidePaused(false)}
+            >
+              <div className="home-slides-track" style={{ transform: `translateX(-${homeSlide * 100}%)` }}>
+                {homeSlides.map((slide, index) => (
+                  <article
+                    key={slide.id}
+                    className={`home-slide home-slide-${slide.theme}`}
+                    aria-hidden={index !== homeSlide}
+                    aria-roledescription="slide"
+                    aria-label={`${index + 1} of ${homeSlides.length}: ${slide.title}`}
+                  >
+                    <div className="home-slide-copy">
+                      <span className="home-slide-eyebrow">{slide.eyebrow}</span>
+                      <h3>{slide.title}</h3>
+                      <p>{slide.text}</p>
+                      <button type="button" className="home-slide-cta" onClick={slide.action} tabIndex={index === homeSlide ? 0 : -1}>
+                        {slide.cta} <IconChevronRight size={15} />
+                      </button>
+                    </div>
+                    <div className="home-slide-art" aria-hidden="true">
+                      <span className="home-slide-ring" />
+                      <img className="home-slide-img" src={slide.image} alt="" loading="lazy" />
+                      <span className="home-slide-chip">{slide.chip}</span>
+                      <span className="home-slide-icon">{slide.icon}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <div className="home-slide-dots" aria-label="Choose banner">
+                {homeSlides.map((slide, index) => (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    className={index === homeSlide ? "on" : ""}
+                    onClick={() => setHomeSlide(index)}
+                    aria-label={`Show: ${slide.title}`}
+                    aria-current={index === homeSlide ? "true" : undefined}
+                  />
+                ))}
+              </div>
+            </section>
           </>
         )}
 
@@ -2324,18 +2393,6 @@ const greetingName = (() => {
               )}
             </div>
 
-            {notifPerm !== "granted" && (
-              <div className="notif-enable">
-                <span className="notif-enable-ico"><IconBell size={22} /></span>
-                <p>Enable notifications to get the latest from {SITE_NAME}</p>
-                {notifPerm === "denied" ? (
-                  <span className="notif-enable-denied">Blocked in browser</span>
-                ) : (
-                  <button type="button" onClick={() => void turnOnNotifications()}>Turn on</button>
-                )}
-              </div>
-            )}
-
             <div className="notif-filters" role="tablist" aria-label="Notification types">
               {([["all", "Transactions"], ["services", "Services"], ["activities", "Activities"]] as const).map(([k, label]) => (
                 <button
@@ -2514,10 +2571,9 @@ const greetingName = (() => {
                 <div className="profile-hero-name">
                   {userName}
                   {kycStatus === "verified" && (
-                    <svg width="17" height="17" viewBox="0 0 24 24" role="img" aria-label="Verified" style={{ flexShrink: 0 }}>
-                      <path fill="#1d9bf0" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" />
-                      <path fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="m8.8 12.2 2.1 2.1 4.2-4.3" />
-                    </svg>
+                    <span className="verified-badge" role="img" aria-label="Verified account" title="Verified account">
+                      <span aria-hidden="true">✓</span>
+                    </span>
                   )}
                 </div>
                 <div className="profile-hero-email">{userEmail}</div>
@@ -2558,6 +2614,20 @@ const greetingName = (() => {
                 <span className="prof-main"><b>Payout Account</b></span>
                 <span className="prof-chev"><IconChevronRight size={17} /></span>
               </button>
+              <div className="prof-row pref-row">
+                <span className="prof-ico" style={{ background: "#e9f7f0", color: "#0a7a4d" }}><IconReceipt size={19} /></span>
+                <span className="prof-main"><b>Recent transaction</b><span>Show the latest transaction under your wallet card</span></span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showRecentTx}
+                  aria-label="Recent transaction"
+                  className={`pref-switch${showRecentTx ? " on" : ""}`}
+                  onClick={() => toggleRecentTx(!showRecentTx)}
+                >
+                  <span aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             <div className="prof-sec">Support</div>
