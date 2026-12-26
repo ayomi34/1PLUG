@@ -15,7 +15,7 @@ import type { WalletTx } from "@/lib/types";
 import {
   IconSmartphone, IconSignal, IconBolt, IconTv, IconCap, IconWallet, IconList, IconGrid,
   IconHome, IconUser, IconCopy, IconCheckCircle, IconArrowLeft, IconChevronRight,
-  IconPlusCircle, IconSearch, IconEye, IconEyeOff, IconBell, IconHeadset, IconScanQr, IconShield, IconLock, IconKey, IconBank, IconChat, IconHelp, IconFileText, IconCode, IconLogout, IconRefresh, IconReceipt, IconGift, IconCheck, IconChevronLeft, IconChevronDown, IconContact, IconX, IconFilter, IconFingerprint,
+  IconPlusCircle, IconSearch, IconEye, IconEyeOff, IconBell, IconHeadset, IconScanQr, IconShield, IconSend, IconLock, IconKey, IconBank, IconChat, IconHelp, IconFileText, IconCode, IconLogout, IconRefresh, IconReceipt, IconGift, IconCheck, IconChevronLeft, IconChevronDown, IconContact, IconX, IconFilter, IconFingerprint, IconMoreVertical,
 } from "@/components/icons";
 import { DashboardSkeleton, LoadingRow, PlanSkeleton, Spinner } from "@/components/Loading";
 import ErrorPopup from "@/components/ErrorPopup";
@@ -59,7 +59,7 @@ const newRef = (cat: string) =>
 
 const CAT_COLOR: Record<string, string> = {
   airtime: "#a183e0", data: "#2f9df4", cable: "#ff5c7a",
-  electricity: "#ffa902", exam: "#12b981", wallet: "#14b8a6", payme: "#0e9f6e",
+  electricity: "#ffa902", exam: "#12b981", wallet: "#14b8a6", payme: "#0e9f6e", betting: "#db2777",
 };
 type PlanTab = "hot" | "sme" | "night" | "daily" | "weekly" | "monthly";
 const PLAN_TABS: { id: PlanTab; label: string }[] = [
@@ -78,6 +78,7 @@ const catIcon = (cat: string, size = 19) => {
     case "electricity": return <IconBolt size={size} />;
     case "exam": return <IconCap size={size} />;
     case "payme": return <IconScanQr size={size} />;
+    case "betting": return <IconGift size={size} />;
     default: return <IconWallet size={size} />;
   }
 };
@@ -158,6 +159,12 @@ export default function DashboardPage() {
   const [balance, setBalance] = useState(0);
   const [showBalance, setShowBalance] = useState(true);
   const [headerScrolled, setHeaderScrolled] = useState(false);
+  const [notifFilter, setNotifFilter] = useState<"all" | "services" | "activities">("all");
+  const [notifMenuOpen, setNotifMenuOpen] = useState(false);
+  const [notifPerm, setNotifPerm] = useState<string>("unsupported");
+  useEffect(() => {
+    setNotifPerm(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
+  }, []);
   useEffect(() => {
     const onScroll = () => setHeaderScrolled(window.scrollY > 8);
     onScroll();
@@ -1143,6 +1150,18 @@ export default function DashboardPage() {
       return data.status as string;
     } catch (e: any) { flashError(e?.message || "Requery failed."); return tx.status; }
     finally { setBusy(null); }
+  }
+
+  async function turnOnNotifications() {
+    if (typeof Notification === "undefined") { flashError("This browser doesn't support notifications."); return; }
+    try {
+      const perm = await Notification.requestPermission();
+      setNotifPerm(perm);
+      if (perm === "granted") flashNotice("Notifications turned on");
+      else if (perm === "denied") flashError("Notifications are blocked — allow them in your browser settings.");
+    } catch {
+      flashError("Couldn't enable notifications just now.");
+    }
   }
 
   function openScan() {
@@ -2288,49 +2307,135 @@ const greetingName = (() => {
         )}
 
         {view === "notifications" && (
-          <>
-            {buyHead("Notifications", pendingCount ? `${pendingCount} pending` : "All clear")}
-            {txs.length === 0 ? (
-              <div className="notif-empty">
-                <span className="notif-empty-ico"><IconBell size={26} /></span>
-                <h2>No notifications yet</h2>
-                <p>Purchases, funding and refunds will appear here.</p>
-              </div>
-            ) : (
-              <>
-                <div className="notif-stats">
-                  <div className="notif-stat">
-                    <span className="notif-stat-ico" style={{ background: "#fdf3e3", color: "#b45309" }}><IconRefresh size={17} /></span>
-                    <b>{pendingCount}</b><span>Pending</span>
-                  </div>
-                  <div className="notif-stat">
-                    <span className="notif-stat-ico" style={{ background: "#e7f6ee", color: "#067647" }}><IconCheckCircle size={17} /></span>
-                    <b>{txs.filter((t) => t.status === "completed").length}</b><span>Completed</span>
-                  </div>
-                  <div className="notif-stat">
-                    <span className="notif-stat-ico" style={{ background: "#fdecec", color: "#b42318" }}><IconX size={17} /></span>
-                    <b>{txs.filter((t) => t.status === "failed").length}</b><span>Failed</span>
-                  </div>
+          <div className="notif-page">
+            <div className="notif-head">
+              <button type="button" className="notif-back" onClick={() => goView("home")} aria-label="Back home">
+                <IconChevronLeft size={23} />
+              </button>
+              <h1 className="notif-title">Notifications</h1>
+              <button type="button" className="notif-back" onClick={() => setNotifMenuOpen((o) => !o)} aria-label="More options" aria-haspopup="menu" aria-expanded={notifMenuOpen}>
+                <IconMoreVertical size={21} />
+              </button>
+              {notifMenuOpen && (
+                <div className="notif-menu" role="menu">
+                  <button type="button" onClick={() => { setNotifMenuOpen(false); goView("history"); }}>Transaction history</button>
+                  <button type="button" onClick={() => { setNotifMenuOpen(false); goView("wallet"); }}>My wallet</button>
                 </div>
-                {(() => {
-                  const now = new Date();
-                  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-                  const startYesterday = startToday - 86400000;
-                  const groups = [
-                    { label: "Today", items: txs.filter((t) => new Date(t.createdAt).getTime() >= startToday) },
-                    { label: "Yesterday", items: txs.filter((t) => { const ts = new Date(t.createdAt).getTime(); return ts >= startYesterday && ts < startToday; }) },
-                    { label: "Earlier", items: txs.filter((t) => new Date(t.createdAt).getTime() < startYesterday) },
-                  ].filter((g) => g.items.length);
-                  return groups.map((g) => (
-                    <div key={g.label}>
-                      <div className="notif-group-label">{g.label}</div>
-                      <div className="tx-list">{g.items.map(txRow)}</div>
-                    </div>
-                  ));
-                })()}
-              </>
+              )}
+            </div>
+
+            {notifPerm !== "granted" && (
+              <div className="notif-enable">
+                <span className="notif-enable-ico"><IconBell size={22} /></span>
+                <p>Enable notifications to get the latest from {SITE_NAME}</p>
+                {notifPerm === "denied" ? (
+                  <span className="notif-enable-denied">Blocked in browser</span>
+                ) : (
+                  <button type="button" onClick={() => void turnOnNotifications()}>Turn on</button>
+                )}
+              </div>
             )}
-          </>
+
+            <div className="notif-filters" role="tablist" aria-label="Notification types">
+              {([["all", "Transactions"], ["services", "Services"], ["activities", "Activities"]] as const).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={notifFilter === k}
+                  className={`notif-pill${notifFilter === k ? " active" : ""}`}
+                  onClick={() => setNotifFilter(k)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {(() => {
+              const items = txs.filter((t) =>
+                notifFilter === "all" ? true : notifFilter === "services" ? t.kind === "purchase" : t.kind !== "purchase",
+              );
+              if (items.length === 0) {
+                return (
+                  <div className="notif-empty">
+                    <span className="notif-empty-ico"><IconBell size={26} /></span>
+                    <h2>{txs.length === 0 ? "No notifications yet" : "Nothing here yet"}</h2>
+                    <p>{txs.length === 0 ? "Purchases, funding and refunds will appear here." : "No notifications in this category yet."}</p>
+                  </div>
+                );
+              }
+              const fmtTime = (iso: string) => {
+                const d = new Date(iso);
+                const now = new Date();
+                const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                const time = d.toLocaleTimeString("en-GB", { hour12: false });
+                if (d.getTime() >= startToday) return `Today ${time}`;
+                if (d.getTime() >= startToday - 86400000) return `Yesterday ${time}`;
+                const day = d.getDate();
+                const suffix = day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th";
+                return `${d.toLocaleString("en-US", { month: "short" })} ${day}${suffix}, ${time}`;
+              };
+              const notifTitle = (t: WalletTx) => {
+                if (t.kind === "deposit") return "Wallet Funding";
+                if (t.kind === "payme_in") return "PayMe Received";
+                if (t.kind === "payme_out") return "PayMe Sent";
+                if (t.kind === "refund") return "Refund Received";
+                const byCat: Record<string, string> = {
+                  airtime: "Airtime Purchase", data: "Data Purchase", cable: "Cable Subscription",
+                  electricity: "Electricity Purchase", exam: "Exam PIN Purchase", wallet: "Wallet Purchase",
+                };
+                return byCat[t.category] || "Purchase";
+              };
+              const notifIcon = (t: WalletTx) => {
+                if (t.kind === "deposit") return { color: "#14b8a6", icon: <IconWallet size={18} /> };
+                if (t.kind === "payme_in") return { color: "#0e9f6e", icon: <IconScanQr size={18} /> };
+                if (t.kind === "payme_out") return { color: "#6941c6", icon: <IconSend size={18} /> };
+                if (t.kind === "refund") return { color: "#067647", icon: <IconRefresh size={18} /> };
+                return { color: CAT_COLOR[t.category] || "#5b7a89", icon: catIcon(t.category, 18) };
+              };
+              return items.map((tx) => {
+                const nic = notifIcon(tx);
+                const statusWord = tx.status.charAt(0).toUpperCase() + tx.status.slice(1);
+                const body = `${tx.description} · ${formatNgn(tx.amount)}${tx.recipient ? ` for ${tx.recipient}` : ""} · ${statusWord}${tx.pin ? " · PIN in receipt" : tx.token ? " · Token in receipt" : ""}`;
+                return (
+                  <button
+                    key={tx.id + tx.reference}
+                    type="button"
+                    className="notif-card"
+                    onClick={() => { setReceipt(tx); setCopied(false); }}
+                  >
+                    <div className="notif-card-top">
+                      <span className="notif-ico" style={{ border: `1.5px solid ${nic.color}`, color: nic.color }}>
+                        {nic.icon}
+                        {tx.status === "pending" && <span className="notif-dot" />}
+                      </span>
+                      <h3>{notifTitle(tx)}</h3>
+                    </div>
+                    <p>{body}</p>
+                    {tx.status === "pending" && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        className="btn ghost sm notif-recheck"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          const st = await requery(tx);
+                          setReceipt((prev) => (prev && prev.reference === tx.reference ? { ...prev, status: st as WalletTx["status"] } : prev));
+                        }}
+                        onKeyDown={(e) => { if (e.key === "Enter") e.stopPropagation(); }}
+                      >
+                        <IconRefresh size={14} /> Recheck status
+                      </span>
+                    )}
+                    <div className="notif-card-foot">
+                      <span>{fmtTime(tx.createdAt)}</span>
+                      <span className="notif-view">View <IconChevronRight size={14} /></span>
+                    </div>
+                  </button>
+                );
+              });
+            })()}
+          </div>
         )}
 
         {view === "betting" && (
