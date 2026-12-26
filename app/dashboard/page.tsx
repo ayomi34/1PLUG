@@ -178,6 +178,13 @@ export default function DashboardPage() {
 
   const [balance, setBalance] = useState(0);
   const [showBalance, setShowBalance] = useState(true);
+  const [headerScrolled, setHeaderScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setHeaderScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const [txs, setTxs] = useState<WalletTx[]>([]);
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyStatus, setHistoryStatus] = useState<"all" | WalletTx["status"]>("all");
@@ -1856,7 +1863,7 @@ const greetingName = (() => {
     <div className="app-page">
       <div className="app-col">
         {view === "home" && (
-        <div className="appbar">
+        <div className={`appbar${headerScrolled ? " appbar-scrolled" : ""}`}>
           <svg className="appbar-deco" viewBox="0 0 1200 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
             {HEADER_TREES.map((t, ti) => (
               <polygon key={ti} points={pinePoints(t.x, 90, t.h, t.h * 0.34)} fill="#0d5138" opacity={t.o} />
@@ -1873,7 +1880,14 @@ const greetingName = (() => {
                 <span className="app-avatar" aria-hidden>{initial}</span>
               )}
               {kycStatus === "verified" && (
-                <span className="app-avatar-badge" aria-label="Verified account"><IconCheck size={10} /></span>
+                <span className="app-avatar-badge" aria-label="Verified account">
+                  <svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true">
+                    <polygon points="6.5,12 3.5,24.5 8,21 10.2,24.5 10.2,14" fill="#c9971c" />
+                    <polygon points="15.5,12 18.5,24.5 14,21 11.8,24.5 11.8,14" fill="#b07e14" />
+                    <circle cx="11" cy="9" r="7" fill="#e7c65a" stroke="#a97c12" strokeWidth="1.4" />
+                    <path d="M8 9.2 L10.2 11.4 L14.2 6.6" fill="none" stroke="#7a5200" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
               )}
             </span>
             <span className="app-hi">Hi, {greetingName}</span>

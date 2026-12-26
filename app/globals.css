@@ -1744,3 +1744,21 @@ img, svg, video { max-width: 100%; }
 .wc-strip-link{background:none;border:none;color:var(--muted);font-weight:500;font-size:.9rem;cursor:pointer;display:inline-flex;gap:3px;align-items:center;flex:none;padding:0}
 @media (min-width:1024px){.appbar{margin:0 -40px;padding-left:40px;padding-right:40px}.wc-strip{max-width:none}}
 .wc-strip-amt{flex:none;font-weight:500}
+
+/* refinement pass — wallet radius/colour, type scale, sticky header, medal */
+.appbar{transition:background-color .35s ease,padding .35s ease,box-shadow .35s ease}
+.appbar .appbar-deco{transition:opacity .35s ease}
+.appbar-scrolled{background:rgba(255,255,255,.94);padding-top:12px;padding-bottom:14px;border-bottom:1px solid var(--line);box-shadow:0 6px 18px rgba(16,40,30,.07)}
+.appbar-scrolled .appbar-deco{opacity:0}
+.appbar-scrolled .app-avatar-badge{border-color:#fff}
+.app-hi{font-size:.98rem}
+.wallet-card{background:#0a3d2c;border-radius:14px;padding:20px 22px 18px;box-shadow:0 10px 22px rgba(10,61,44,.20)}
+.wc-label{font-size:.88rem}
+.wc-balance{font-size:1.32rem}
+.wc-add{font-size:.88rem;padding:8px 16px}
+.wc-earned{font-size:.85rem;color:#a8d8c2;margin-top:10px}
+.wc-strip{border-radius:12px;margin-bottom:18px}
+.section-head{margin-top:26px;scroll-margin-top:96px}
+.section-head h3{font-size:.94rem}
+.app-avatar-badge{width:22px;height:26px;background:none;border:none;right:-5px;bottom:-7px;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}
+@media (max-width:560px){.app-hi{font-size:.95rem}}
