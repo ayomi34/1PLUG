@@ -58,6 +58,7 @@ export default function AdminPage() {
   const [badges, setBadges] = useState({ kycPending: 0, ticketsOpen: 0, stuckPending: 0, emailFailed24h: 0 });
   const [topSearch, setTopSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [ipBlock, setIpBlock] = useState<{ ip: string | null; referenceId?: string; error?: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -85,6 +86,7 @@ export default function AdminPage() {
         const me = await api("/api/admin/me");
         setAdminEmail(me.email || "");
         setAuthorized(!!me.isAdmin);
+        if (me.ipBlocked) setIpBlock({ ip: me.ip || null, referenceId: me.referenceId, error: me.error });
       } catch {
         setAuthorized(false);
       } finally {
@@ -147,6 +149,21 @@ export default function AdminPage() {
           <ShieldCheck size={40} style={{ color: "#b42318" }} />
           <h2 style={{ marginTop: 10 }}>Admin access only</h2>
           <p className="muted">Admins only{adminEmail ? ` (${adminEmail})` : ""}. Sign in with the owner account.</p>
+          {ipBlock && (
+            <div style={{ marginTop: 16, textAlign: "left", border: "1px solid #f5d6d0", background: "#fdf3f1", borderRadius: 10, padding: 14 }}>
+              <p style={{ margin: "0 0 8px", fontWeight: 600, color: "#7a271a" }}>
+                {ipBlock.error || "Access denied. Your IP address is not authorized to access this administrative resource."}
+              </p>
+              <p style={{ margin: "0 0 6px", fontSize: 13 }}>
+                Your IP address: <span className="mono" style={{ background: "#fff", padding: "2px 7px", borderRadius: 6 }}>{ipBlock.ip || "could not be detected"}</span>
+              </p>
+              {ipBlock.referenceId && <p style={{ margin: "0 0 6px", fontSize: 12, color: "#8a5a50" }}>Reference ID: {ipBlock.referenceId}</p>}
+              <p style={{ margin: 0, fontSize: 12, color: "#8a5a50" }}>
+                If your approved IP changed, a Super Admin on an approved IP can approve the new address in
+                Security &amp; Admins → IP Access Control. There is no public bypass.
+              </p>
+            </div>
+          )}
           <div className="adm-row" style={{ justifyContent: "center", marginTop: 16 }}>
             <a className="btn adm-btn-sm" href="/dashboard">Go to dashboard</a>
             <a className="btn adm-btn-sm" href="/admin/login">Switch to admin login</a>

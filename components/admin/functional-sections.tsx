@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { api, authHeaders, fmtDate, Pill, statusPill, LoadingBlock, EmptyRow, type SectionProps } from "@/components/admin/shared";
 import { supabaseBrowser } from "@/lib/supabase";
+import { IpAccessControl } from "@/components/admin/IpAccessControl";
 import { formatNgn } from "@/lib/site";
 
 /* -------------------------------------------------------------- helpers */
@@ -1479,7 +1480,6 @@ export function SecuritySection({ notify, fail }: SectionProps) {
   const [settings, setSettings] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ title: string; text: string; label?: string; danger?: boolean; apply: () => void } | null>(null);
-  const [ipText, setIpText] = useState("");
   const [auditFilter, setAuditFilter] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [newRole, setNewRole] = useState("admin");
@@ -1492,7 +1492,6 @@ export function SecuritySection({ notify, fail }: SectionProps) {
       const [sec, set] = await Promise.all([api("/api/admin/security"), api("/api/admin/settings")]);
       setData(sec);
       setSettings(set);
-      setIpText((set.security?.ipAllowlist || []).join("\n"));
     } catch (e) {
       fail(e);
     }
@@ -1563,24 +1562,6 @@ export function SecuritySection({ notify, fail }: SectionProps) {
     setNewEmail("");
   }
 
-  function saveIps() {
-    const lines = ipText.split("\n").map((x) => x.trim()).filter(Boolean);
-    ask("Save IP allowlist?", lines.length
-      ? `Only these IPs can reach the admin panel. Your current IP (${data.myIp}) must stay in the list.`
-      : "Clearing the allowlist lets any IP reach the admin login page (password + 2FA still apply).",
-    async () => {
-      setBusy(true);
-      try {
-        await saveSettings("security", { ipAllowlist: lines });
-        notify("IP allowlist saved");
-        loadAll();
-      } catch (e) {
-        fail(e);
-      } finally {
-        setBusy(false);
-      }
-    }, lines.length === 0, "Save");
-  }
 
   /* 2FA self-service */
   async function enrollStart() {
@@ -1831,17 +1812,7 @@ export function SecuritySection({ notify, fail }: SectionProps) {
         </div>
       </div>
 
-      <div className="pg2-card">
-        <div className="pg2-chead"><span className="pg2-ico"><Globe size={15} /></span><h3>IP restrictions</h3></div>
-        <p className="pg2-note">One IP per line · Current IP: <span className="pg2-strong mono">{data.myIp}</span></p>
-        <textarea className="input" rows={4} value={ipText} disabled={!isSuper} placeholder="203.0.113.10"
-          onChange={(e) => setIpText(e.target.value)} />
-        {isSuper ? (
-          <div className="adm-actions" style={{ marginTop: 10 }}>
-            <button className="cfg-btn" onClick={saveIps} disabled={busy}>Save allowlist</button>
-          </div>
-        ) : null}
-      </div>
+      <IpAccessControl isSuper={isSuper} notify={notify} fail={fail} />
 
       <BlockedSignupsCard />
 

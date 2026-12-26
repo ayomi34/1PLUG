@@ -51,14 +51,14 @@ async function supplierStatus() {
 
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
   const suppliers = await supplierStatus();
   return NextResponse.json({ suppliers });
 }
 
 export async function POST(req: Request) {
   const auth = await requireRole(req, ["super_admin", "admin", "finance"]);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
 
   let body: any;
   try {

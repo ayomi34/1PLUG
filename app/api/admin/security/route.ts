@@ -7,13 +7,14 @@ import { NextResponse } from "next/server";
 import { requireRole, effectiveAdmins, clientIp } from "@/lib/admin";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getSecuritySettings, writeAudit } from "@/lib/settings";
+import { isProtectionEnabled } from "@/lib/admin-ip";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const auth = await requireRole(req, ["super_admin", "admin", "support"]);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
   const admin = supabaseAdmin();
   if (!admin) return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
 
@@ -84,7 +85,18 @@ export async function GET(req: Request) {
     if (n >= 5) alerts.push({ tone: "bad", text: `${n} failed admin logins for ${email} in the last hour` });
   }
   if ((failedCount?.count || 0) > 0) alerts.push({ tone: "warn", text: `${failedCount?.count} failed admin login(s) in the last 24 hours` });
-  if (!sec.ipAllowlist.length) alerts.push({ tone: "warn", text: "IP allowlist is off — admin login is reachable from any IP" });
+  if (!(await isProtectionEnabled())) {
+    alerts.push({ tone: "warn", text: "IP protection is off — the admin panel is reachable from any IP (password + 2FA still apply)" });
+  } else {
+    try {
+      const { count: blockedIpCount } = await admin
+        .from("admin_ip_access_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("access_status", "blocked")
+        .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString());
+      if ((blockedIpCount || 0) >= 5) alerts.push({ tone: "bad", text: `${blockedIpCount} blocked admin access attempt(s) by IP in the last 24 hours` });
+    } catch { /* alert is best-effort */ }
+  }
   const noTwoFactor = admins.filter((a) => !a.disabled && a.userId && !a.twoFactor);
   if (noTwoFactor.length) alerts.push({ tone: "warn", text: `${noTwoFactor.length} admin(s) without two-factor authentication` });
   const disabledCount = admins.filter((a) => a.disabled).length;
@@ -98,6 +110,7 @@ export async function GET(req: Request) {
     audit: audit || [],
     alerts,
     ipAllowlist: sec.ipAllowlist,
+    ipProtectionEnabled: await isProtectionEnabled(),
     myIp: clientIp(req),
     twoFactorBypassConfigured: !!(process.env.TWO_FACTOR_BYPASS_EMAILS || "").trim(),
   });
@@ -105,7 +118,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const auth = await requireRole(req, ["super_admin"]);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
   const admin = supabaseAdmin();
   if (!admin) return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
 

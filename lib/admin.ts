@@ -13,7 +13,18 @@
 // actual security boundary.
 import type { User } from "@supabase/supabase-js";
 import { getUserFromRequest, supabaseAdmin } from "./supabase";
-import { getRawSetting, getSecuritySettings } from "./settings";
+import { getRawSetting } from "./settings";
+import {
+  checkAdminIp,
+  isProtectionEnabled,
+  logIpAccess,
+  requestRoute,
+  trustedClientIp,
+  breakGlassEmails,
+  IP_BLOCKED_MESSAGE,
+} from "./admin-ip";
+
+export { clientIp, trustedClientIp } from "./admin-ip";
 
 const FALLBACK_ADMIN_EMAILS = ["akinolaayomide311@gmail.com", "mide.akinolaa@gmail.com"];
 
@@ -92,13 +103,6 @@ export async function effectiveAdmins(): Promise<AdminAccount[]> {
   return [...byEmail.values()];
 }
 
-export function clientIp(req: Request): string {
-  const fwd = req.headers.get("x-forwarded-for") || "";
-  const first = fwd.split(",")[0]?.trim();
-  const ip = first || req.headers.get("x-real-ip") || "unknown";
-  return ip.startsWith("::ffff:") ? ip.slice(7) : ip;
-}
-
 function twoFactorBypassEmails(): string[] {
   return (process.env.TWO_FACTOR_BYPASS_EMAILS || "")
     .split(",")
@@ -113,7 +117,7 @@ function twoFactorBypassEmails(): string[] {
  * getUserFromRequest, so decoding its payload claim here is safe.
  * TWO_FACTOR_BYPASS_EMAILS is the break-glass escape hatch.
  */
-async function passesTwoFactor(req: Request, user: User): Promise<boolean> {
+export async function passesTwoFactor(req: Request, user: User): Promise<boolean> {
   const email = (user.email || "").toLowerCase();
   if (twoFactorBypassEmails().includes(email)) return true;
   const admin = supabaseAdmin();
@@ -138,23 +142,88 @@ async function passesTwoFactor(req: Request, user: User): Promise<boolean> {
 }
 
 export type AdminCheck =
-  | { ok: true; user: User; email: string; role: AdminRole }
-  | { ok: false; status: 401 | 403; error: string };
+  | { ok: true; user: User; email: string; role: AdminRole; clientIp: string | null; ipViaBreakGlass?: boolean }
+  | { ok: false; status: 401 | 403; error: string; ip?: string | null; referenceId?: string; ipBlocked?: boolean };
 
+/**
+ * The one server-side admin gate. Enforcement order:
+ *   identify user → verify admin role → trusted client IP → protection
+ *   enabled? → active whitelist match? → allow/reject → log attempt →
+ *   two-factor (when enrolled).
+ * IP-blocked responses carry the detected IP + a reference ID (the access
+ * log row's correlation id) and never leak configuration details.
+ * Emergency recovery: a super_admin listed in ADMIN_IP_BREAKGLASS_EMAILS
+ * who also passes two-factor may proceed from an unapproved IP so they can
+ * approve their new IP through the audited recovery action — there is no
+ * public bypass URL, and every such pass is logged.
+ */
 export async function requireAdmin(req: Request): Promise<AdminCheck> {
+  const route = requestRoute(req);
+  const userAgent = req.headers.get("user-agent");
+  const detectedIp = trustedClientIp(req);
   const user = await getUserFromRequest(req);
-  if (!user) return { ok: false, status: 401, error: "You must be logged in" };
-  const acct = await resolveAdmin(user.email);
-  if (!acct) return { ok: false, status: 403, error: "Admin access only" };
-
-  const sec = await getSecuritySettings();
-  if (sec.ipAllowlist.length && !sec.ipAllowlist.includes(clientIp(req))) {
-    return { ok: false, status: 403, error: "IP address not allowed" };
+  if (!user) {
+    if (await isProtectionEnabled()) {
+      await logIpAccess({ ip: detectedIp, userId: null, route, status: "blocked", reason: "unauthenticated", userAgent });
+    }
+    return { ok: false, status: 401, error: "You must be logged in" };
   }
-  if (!(await passesTwoFactor(req, user))) {
+  const acct = await resolveAdmin(user.email);
+  if (!acct) {
+    if (await isProtectionEnabled()) {
+      await logIpAccess({ ip: detectedIp, userId: user.id, route, status: "blocked", reason: "not_admin", userAgent });
+    }
+    return { ok: false, status: 403, error: "Admin access only" };
+  }
+
+  const ipCheck = await checkAdminIp(req);
+  let viaBreakGlass = false;
+  let mfaPassed: boolean | null = null;
+  if (!ipCheck.allowed) {
+    const bgCandidate =
+      acct.role === "super_admin" && breakGlassEmails().includes(acct.email);
+    if (bgCandidate) {
+      mfaPassed = await passesTwoFactor(req, user);
+      if (mfaPassed) viaBreakGlass = true;
+    }
+    if (!viaBreakGlass) {
+      const referenceId = crypto.randomUUID();
+      await logIpAccess({ ip: ipCheck.clientIp, userId: user.id, route, status: "blocked", reason: ipCheck.reason, userAgent });
+      return {
+        ok: false,
+        status: 403,
+        error: IP_BLOCKED_MESSAGE,
+        ip: ipCheck.clientIp,
+        referenceId,
+        ipBlocked: true,
+      };
+    }
+  }
+  if (mfaPassed === null) mfaPassed = await passesTwoFactor(req, user);
+  if (!mfaPassed) {
+    if (ipCheck.enabled) {
+      await logIpAccess({ ip: ipCheck.clientIp, userId: user.id, route, status: "blocked", reason: "two_factor_required", userAgent });
+    }
     return { ok: false, status: 403, error: "Two-factor verification required" };
   }
-  return { ok: true, user, email: acct.email, role: acct.role };
+  if (ipCheck.enabled) {
+    await logIpAccess({
+      ip: ipCheck.clientIp,
+      userId: user.id,
+      route,
+      status: "allowed",
+      reason: viaBreakGlass ? "break_glass" : ipCheck.reason,
+      userAgent,
+    });
+  }
+  return {
+    ok: true,
+    user,
+    email: acct.email,
+    role: acct.role,
+    clientIp: ipCheck.clientIp,
+    ...(viaBreakGlass ? { ipViaBreakGlass: true } : {}),
+  };
 }
 
 export async function requireRole(req: Request, roles: AdminRole[]): Promise<AdminCheck> {

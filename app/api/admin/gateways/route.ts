@@ -15,7 +15,7 @@ const mask = (secret: string | undefined) => (secret ? `••••${secret.sli
 
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
   const admin = supabaseAdmin();
   const toggles = await getGateways();
 
@@ -66,7 +66,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const auth = await requireRole(req, ["super_admin", "admin", "finance"]);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
 
   let body: any;
   try {

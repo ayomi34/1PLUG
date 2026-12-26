@@ -42,7 +42,7 @@ async function mgmtFetch(path: string, init?: RequestInit) {
 
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
   if (auth.role !== "super_admin") {
     return NextResponse.json({ enabled: false, superAdminOnly: true });
   }
@@ -68,7 +68,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const auth = await requireAdmin(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
   if (auth.role !== "super_admin") {
     return NextResponse.json({ error: "Only a Super Admin can edit email templates" }, { status: 403 });
   }

@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, ctx: { params: Promise<{ reference: string }> }) {
   const auth = await requireAdmin(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
   const admin = supabaseAdmin();
   if (!admin) return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
   const { reference } = await ctx.params;
@@ -213,7 +213,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ reference: str
     action === "verify"
       ? await requireAdmin(req)
       : await requireRole(req, ["super_admin", "admin"]);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
 
   const { data: tx } = await admin
     .from("wallet_transactions")

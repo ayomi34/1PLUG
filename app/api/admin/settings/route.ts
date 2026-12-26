@@ -4,6 +4,8 @@
 //       website_draft | website_published | website_faqs
 import { NextResponse } from "next/server";
 import { requireAdmin, requireRole, effectiveAdmins, clientIp, type AdminRole } from "@/lib/admin";
+import { parseAllowEntry, ipMatchesEntry, normalizeIp } from "@/lib/ip-utils";
+import { getIpWhitelist, findMatchingEntry } from "@/lib/admin-ip";
 import {
   SETTING_KEYS,
   type SettingKey,
@@ -113,13 +115,16 @@ function sanitizePlatform(v: any) {
   };
 }
 
-function sanitizeSecurity(v: any) {
+function sanitizeSecurity(v: any, currentEnabled: boolean) {
   const list = Array.isArray(v?.ipAllowlist) ? v.ipAllowlist : [];
   const clean = list
-    .map((x: any) => (typeof x === "string" ? x.trim() : ""))
-    .filter((x: string) => x && x.length <= 64 && /^[0-9a-zA-Z.:-]+$/.test(x))
+    .map((x: any) => (typeof x === "string" ? parseAllowEntry(x)?.canonical || "" : ""))
+    .filter(Boolean)
     .slice(0, 50);
-  return { ipAllowlist: [...new Set(clean)] };
+  return {
+    ipAllowlist: [...new Set(clean)],
+    ipProtectionEnabled: typeof v?.ipProtectionEnabled === "boolean" ? v.ipProtectionEnabled : currentEnabled,
+  };
 }
 
 const ROLES: AdminRole[] = ["super_admin", "admin", "finance", "support"];
@@ -184,7 +189,7 @@ function sanitizeFaqs(v: any) {
 
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
   const [vtu, gateways, platform, security, accounts, draft, published, faqs] = await Promise.all([
     getVtuServices(),
     getGateways(),
@@ -219,7 +224,7 @@ export async function POST(req: Request) {
   if (!SETTING_KEYS.includes(key)) return NextResponse.json({ error: "Unknown settings key" }, { status: 400 });
 
   const auth = await requireRole(req, WRITE_ROLES[key]);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
 
   let value: any;
   switch (key) {
@@ -237,12 +242,20 @@ export async function POST(req: Request) {
       value = sanitizePlatform(body.value);
       break;
     case "security": {
-      value = sanitizeSecurity(body.value);
-      if (value.ipAllowlist.length && !value.ipAllowlist.includes(clientIp(req))) {
-        return NextResponse.json(
-          { error: `Your current IP (${clientIp(req)}) is not in the list — add it first or you'll lock yourself out` },
-          { status: 400 }
-        );
+      const current = await getSecuritySettings();
+      value = sanitizeSecurity(body.value, current.ipProtectionEnabled);
+      // Self-lockout guard: protection may only be ON if the caller's own
+      // current IP matches the submitted legacy list OR an active DB entry.
+      if (value.ipProtectionEnabled) {
+        const myIp = normalizeIp(clientIp(req));
+        const inSubmitted = myIp ? value.ipAllowlist.some((e: string) => ipMatchesEntry(myIp, e)) : false;
+        const inDb = findMatchingEntry(await getIpWhitelist(), myIp);
+        if (!inSubmitted && !inDb) {
+          return NextResponse.json(
+            { error: `Your current IP (${clientIp(req)}) is not approved — approve it first or you'll lock yourself out` },
+            { status: 400 }
+          );
+        }
       }
       break;
     }

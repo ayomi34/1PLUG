@@ -23,6 +23,7 @@ export default function AdminLoginPage() {
   const [totp, setTotp] = useState<{ factorId: string; challengeId: string } | null>(null);
   const [code, setCode] = useState("");
   const [totpBusy, setTotpBusy] = useState(false);
+  const [ipBlock, setIpBlock] = useState<{ ip: string | null; referenceId?: string } | null>(null);
 
   function recordAttempt(ok: boolean) {
     fetch("/api/admin/login-attempt", {
@@ -43,13 +44,17 @@ export default function AdminLoginPage() {
     return true;
   }
 
-  // "yes" | "no" | "error" — a network/server hiccup must never be
+  // "yes" | "no" | "error" | "ip-blocked" — a network/server hiccup must never be
   // misreported as "not an admin" (which would sign the user out).
-  async function checkIsAdmin(accessToken: string): Promise<"yes" | "no" | "error"> {
+  async function checkIsAdmin(accessToken: string): Promise<"yes" | "no" | "error" | "ip-blocked"> {
     try {
       const res = await fetch("/api/admin/me", { headers: { Authorization: `Bearer ${accessToken}` } });
       if (!res.ok) return "error";
       const data = await res.json().catch(() => ({}));
+      if (data.ipBlocked) {
+        setIpBlock({ ip: data.ip || null, referenceId: data.referenceId });
+        return "ip-blocked";
+      }
       return data.isAdmin ? "yes" : "no";
     } catch {
       return "error";
@@ -62,7 +67,13 @@ export default function AdminLoginPage() {
       if (!sb) { setChecking(false); return; }
       const { data } = await sb.auth.getSession();
       const token = data.session?.access_token;
-      if (token && (await checkIsAdmin(token)) === "yes") {
+      const verdict0 = token ? await checkIsAdmin(token) : "no";
+      if (token && verdict0 === "ip-blocked") {
+        await sb.auth.signOut().catch(() => {});
+        setChecking(false);
+        return;
+      }
+      if (token && verdict0 === "yes") {
         const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
         if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
           if (await startTotpChallenge(sb)) { setChecking(false); return; }
@@ -94,6 +105,11 @@ export default function AdminLoginPage() {
       }
       const token = data.session?.access_token || "";
       const verdict = token ? await checkIsAdmin(token) : "error";
+      if (verdict === "ip-blocked") {
+        recordAttempt(false);
+        await sb.auth.signOut().catch(() => {});
+        throw new Error("Access denied. Your IP address is not authorized to access this administrative resource. See the notice on this page for your detected IP and reference ID.");
+      }
       if (verdict === "error") {
         throw new Error("Signed in, but admin access couldn't be verified right now. Please check your connection and try again — if it keeps happening, the server may be missing ADMIN_EMAILS for your email.");
       }
@@ -145,6 +161,22 @@ export default function AdminLoginPage() {
         <h1 style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <ShieldCheck size={22} style={{ color: "var(--green-600)" }} /> Admin Login
         </h1>
+
+        {ipBlock && (
+          <div style={{ border: "1px solid #f5d6d0", background: "#fdf3f1", borderRadius: 10, padding: 14, marginBottom: 16 }}>
+            <p style={{ margin: "0 0 8px", fontWeight: 600, color: "#7a271a", fontSize: 14 }}>
+              Access denied. Your IP address is not authorized to access this administrative resource.
+            </p>
+            <p style={{ margin: "0 0 6px", fontSize: 13 }}>
+              Your IP address: <span className="mono" style={{ background: "#fff", padding: "2px 7px", borderRadius: 6 }}>{ipBlock.ip || "could not be detected"}</span>
+            </p>
+            {ipBlock.referenceId && <p style={{ margin: "0 0 6px", fontSize: 12, color: "#8a5a50" }}>Reference ID: {ipBlock.referenceId}</p>}
+            <p style={{ margin: 0, fontSize: 12, color: "#8a5a50" }}>
+              If your approved IP changed, a Super Admin on an approved IP can approve the new address in
+              Security &amp; Admins → IP Access Control. There is no public bypass.
+            </p>
+          </div>
+        )}
 
         {checking ? (
           <div style={{ textAlign: "center", padding: "28px 0" }}>

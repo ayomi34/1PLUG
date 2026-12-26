@@ -4,7 +4,12 @@
 //   vtu_services      service/provider ON-OFF switches enforced in /api/vtpass/pay
 //   gateways          Paystack/PalmPay switches + primary selection
 //   platform         maintenance, limits, automation, notification prefs
-//   security          IP allowlist for admin APIs
+//   security          IP protection toggle + legacy allowlist for admin APIs
+//                     ({ipProtectionEnabled, ipAllowlist[]}; the managed
+//                     whitelist rows live in admin_ip_whitelist — see
+//                     lib/admin-ip.ts. A legacy non-empty list with no
+//                     explicit toggle counts as protection ON, preserving
+//                     the pre-DB behaviour.)
 //   admin_accounts    RBAC roster [{email, role, disabled}] (env allowlist = super_admin fallback)
 //   website_draft     unpublished homepage/CMS edits
 //   website_published live homepage content (landing + SEO + legal + FAQs)
@@ -65,7 +70,7 @@ export const DEFAULT_PLATFORM = {
   notifications: { mzLow: true, stuck: true, kyc: true, tickets: true, topups: true },
 };
 
-export const DEFAULT_SECURITY = { ipAllowlist: [] as string[] };
+export const DEFAULT_SECURITY = { ipAllowlist: [] as string[], ipProtectionEnabled: false };
 
 /** Panel price regulation: null markup = fall back to PRICE_MARKUP_PERCENT env. */
 export interface PricingSettings {
@@ -198,7 +203,10 @@ export async function getPlatform(): Promise<typeof DEFAULT_PLATFORM> {
 export async function getSecuritySettings(): Promise<typeof DEFAULT_SECURITY> {
   const raw = await getRawSetting("security");
   const list = Array.isArray(raw?.ipAllowlist) ? raw.ipAllowlist.filter((x: any) => typeof x === "string" && x.trim()) : [];
-  return { ipAllowlist: list.slice(0, 50) };
+  // Back-compat: rows written before the DB-backed whitelist have no toggle;
+  // a non-empty legacy list meant "enforce", so keep enforcing.
+  const enabled = raw?.ipProtectionEnabled !== undefined ? raw.ipProtectionEnabled === true : list.length > 0;
+  return { ipAllowlist: list.slice(0, 50), ipProtectionEnabled: enabled };
 }
 
 export async function getPricing(): Promise<PricingSettings> {

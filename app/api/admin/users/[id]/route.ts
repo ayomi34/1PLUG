@@ -14,7 +14,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
   const admin = supabaseAdmin();
   if (!admin) return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
   const { id } = await ctx.params;
@@ -76,7 +76,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
   const admin = supabaseAdmin();
   if (!admin) return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
   const { id } = await ctx.params;
@@ -180,7 +180,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
 export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await requireAdmin(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
   if (!["super_admin", "admin"].includes(auth.role)) {
     return NextResponse.json({ error: "Insufficient permissions to delete users" }, { status: 403 });
   }
