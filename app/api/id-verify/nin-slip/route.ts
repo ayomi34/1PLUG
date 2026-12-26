@@ -1,5 +1,5 @@
 // POST /api/id-verify/nin-slip — paid NIN slip purchase (MZ-style ID Verify).
-// Body: { method: "nin"|"pnv", slipType: "information"|"regular"|"standard"|"premium",
+// Body: { method: "nin" (By Phone disabled), slipType: "information"|"regular"|"standard"|"premium",
 //         idNumber, consent: true }
 // Flow mirrors /api/vtpass/pay: validate → server-side sell price → wallet
 // debit (pending tx) → identity lookup → complete, or fail + refund.
@@ -32,7 +32,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const method: NinVerifyMethod = body.method === "pnv" ? "pnv" : body.method === "nin" ? "nin" : "" as NinVerifyMethod;
+  // By-phone verification is disabled (owner decision, 2026-12-26): the
+  // provider charges its 180 NGN phone lookup fee even when no record is
+  // found, so failed phone attempts burn owner float while the customer
+  // is refunded. Reject "pnv" up front; only By-NIN purchases proceed.
+  if (body.method === "pnv") {
+    return NextResponse.json({ error: "Verification by phone number is currently unavailable. Please use the 11-digit NIN." }, { status: 400 });
+  }
+  const method: NinVerifyMethod = body.method === "nin" ? "nin" : "" as NinVerifyMethod;
   const slipType = String(body.slipType || "") as NinSlipType;
   const option = ninSlipOption(slipType);
   const idNumber = String(body.idNumber || "").replace(/\D/g, "");

@@ -394,7 +394,9 @@ export default function DashboardPage() {
   const [kycNotice, setKycNotice] = useState<string | null>(null);
   const [kycConsent, setKycConsent] = useState(false);
   // NIN slip purchase (ID Verify)
-  const [ninMethod, setNinMethod] = useState<"nin" | "pnv">("nin");
+  // By-phone verification disabled (owner decision): the provider charges
+  // its phone lookup fee even on failure, so only By-NIN is offered.
+  const [ninMethod] = useState<"nin" | "pnv">("nin");
   const [ninSlip, setNinSlip] = useState<string>("regular");
   const [slipPriceMap, setSlipPriceMap] = useState<Record<string, number>>({});
   const slipPriceOf = (v: string) => slipPriceMap[v] ?? NIN_SLIP_OPTIONS.find((o) => o.value === v)?.price ?? 0;
@@ -2897,13 +2899,6 @@ const greetingName = (() => {
               <p className="muted small" style={{ lineHeight: 1.65, marginBottom: 10 }}>
                 Failed verification is refunded automatically.
               </p>
-              <div className="field">
-                <label>Method</label>
-                <select className="input" value={ninMethod} onChange={(e) => setNinMethod(e.target.value === "pnv" ? "pnv" : "nin")}>
-                  <option value="nin">BY NIN</option>
-                  <option value="pnv">BY PHONE NUMBER</option>
-                </select>
-              </div>
               <div className="field">
                 <label>Slip Type</label>
                 <select className="input" value={ninSlip} onChange={(e) => setNinSlip(e.target.value)}>
