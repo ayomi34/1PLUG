@@ -12,12 +12,12 @@ import {
   MoreHorizontal, Check, ArrowLeftRight, CalendarRange, ChevronDown, Wallet,
   ChartColumn, Zap, Clock, TrendingUp, TrendingDown, CircleCheck, Pause,
   ShoppingCart, Settings2, Pencil, EllipsisVertical, LayoutGrid, Layers, ListFilter,
-  CreditCard, Server, Tag, Megaphone, SlidersHorizontal, FileText, AlertTriangle, Gauge, Play, Signal, Tv, GraduationCap, IdCard, Bell,
+  CreditCard, Server, Tag, Megaphone, SlidersHorizontal, FileText, AlertTriangle, Gauge, Play, Signal, Tv, GraduationCap, IdCard, Bell, ImagePlus, Upload, ArrowUp, ArrowDown,
 } from "lucide-react";
 import { api, authHeaders, fmtDate, Pill, statusPill, LoadingBlock, EmptyRow, type SectionProps } from "@/components/admin/shared";
 import { supabaseBrowser } from "@/lib/supabase";
 import { IpAccessControl } from "@/components/admin/IpAccessControl";
-import { formatNgn } from "@/lib/site";
+import { formatNgn, HOME_BANNER_LINK_OPTIONS } from "@/lib/site";
 
 /* -------------------------------------------------------------- helpers */
 
@@ -1186,11 +1186,15 @@ const HOME_SECTION_LABELS: [string, string][] = [
   ["pin", "Exam PIN"], ["future", "Coming soon"], ["api", "Developer API"], ["trust", "Trust"],
 ];
 
-type WebsiteTab = "content" | "sections" | "contact" | "legal" | "faqs" | "preview";
+type WebsiteTab = "content" | "banners" | "sections" | "contact" | "legal" | "faqs" | "preview";
 
 export function WebsiteSection({ notify, fail }: SectionProps) {
   const [draft, setDraft] = useState<any>(null);
   const [faqs, setFaqs] = useState<any[]>([]);
+  const [banners, setBanners] = useState<any[]>([]);
+  const [bannerBusy, setBannerBusy] = useState(false);
+  const [bannerUrl, setBannerUrl] = useState("");
+  const bannerFileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<WebsiteTab>("content");
   const [busy, setBusy] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
@@ -1201,6 +1205,7 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
       const d = await api("/api/admin/settings");
       setDraft(d.website_draft);
       setFaqs(d.website_faqs || []);
+      setBanners(Array.isArray(d.home_banners) ? d.home_banners : []);
       publishedRef.current = JSON.stringify(d.website_published || {});
     } catch (e) {
       fail(e);
@@ -1234,6 +1239,49 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
     }
   }
 
+  async function persistBanners(next: any[]) {
+    setBanners(next);
+    setBannerBusy(true);
+    try {
+      await saveSettings("home_banners", next);
+      notify("Banners saved — live on the customer home page");
+    } catch (e) {
+      fail(e);
+      load();
+    } finally {
+      setBannerBusy(false);
+    }
+  }
+
+  async function uploadBanner(file: File) {
+    setBannerBusy(true);
+    try {
+      const headers = await authHeaders();
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/banners", { method: "POST", headers, body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+      const next = [...banners, { imageUrl: data.url, title: "", link: "" }];
+      await saveSettings("home_banners", next);
+      setBanners(next);
+      notify("Banner uploaded — live on the customer home page");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBannerBusy(false);
+      if (bannerFileRef.current) bannerFileRef.current.value = "";
+    }
+  }
+
+  function moveBanner(i: number, dir: -1 | 1) {
+    const j = i + dir;
+    if (j < 0 || j >= banners.length) return;
+    const next = [...banners];
+    [next[i], next[j]] = [next[j], next[i]];
+    persistBanners(next);
+  }
+
   if (!draft) return <div className="adm-card"><LoadingBlock label="Loading website settings…" /></div>;
 
   const dirty = JSON.stringify(draft) !== publishedRef.current;
@@ -1248,7 +1296,7 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
   );
 
   const tabs: [WebsiteTab, string][] = [
-    ["content", "Content"], ["sections", "Sections"], ["contact", "Contact & SEO"],
+    ["content", "Content"], ["banners", "Home Banners"], ["sections", "Sections"], ["contact", "Contact & SEO"],
     ["legal", "Legal"], ["faqs", "FAQs"], ["preview", "Preview"],
   ];
 
@@ -1392,6 +1440,101 @@ export function WebsiteSection({ notify, fail }: SectionProps) {
           <button type="button" className="cfg-btn-ghost" onClick={() => setFaqs((prev) => [...prev, { q: "", a: "" }])}>
             <Plus size={14} /> Add FAQ
           </button>
+        </>
+      )}
+
+      {tab === "banners" && (
+        <>
+          <p style={{ fontSize: 13, color: "#475467", margin: "0 0 12px" }}>
+            Full-width ad slides shown at the top of the customer dashboard home page. Recommended size
+            1344 × 756 (16:9), JPG/PNG/WEBP up to 3 MB. Up to 12 banners. Changes go live immediately.
+          </p>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 14 }}>
+            <input
+              ref={bannerFileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              style={{ display: "none" }}
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadBanner(f); }}
+            />
+            <button
+              type="button"
+              className="cfg-btn"
+              disabled={bannerBusy || banners.length >= 12}
+              onClick={() => bannerFileRef.current?.click()}
+            >
+              <Upload size={14} /> {bannerBusy ? "Working…" : "Upload banner image"}
+            </button>
+            <input
+              className="input"
+              style={{ flex: 1, minWidth: 220 }}
+              placeholder="…or paste an image URL (https://…)"
+              value={bannerUrl}
+              onChange={(e) => setBannerUrl(e.target.value)}
+            />
+            <button
+              type="button"
+              className="cfg-btn-ghost"
+              disabled={bannerBusy || banners.length >= 12 || !bannerUrl.trim()}
+              onClick={() => {
+                const u = bannerUrl.trim();
+                if (!u.startsWith("/") && !/^https:\/\//i.test(u)) { fail(new Error("Enter a valid image URL starting with https://")); return; }
+                void persistBanners([...banners, { imageUrl: u, title: "", link: "" }]);
+                setBannerUrl("");
+              }}
+            >
+              <Plus size={14} /> Add URL
+            </button>
+          </div>
+
+          {banners.length === 0 && (
+            <div className="adm-empty" style={{ padding: "18px 0" }}>
+              <ImagePlus size={22} style={{ marginBottom: 6 }} />
+              <div>No custom banners yet — the bundled promo set is showing. Upload your first banner above.</div>
+            </div>
+          )}
+
+          {banners.map((b: any, i: number) => (
+            <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0", borderTop: "1px solid #eaecf0" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={b.imageUrl} alt="" style={{ width: 168, height: 94, objectFit: "cover", borderRadius: 8, flex: "none", background: "#0a3d2c" }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <input
+                  className="input"
+                  style={{ marginBottom: 6 }}
+                  placeholder="Title / alt text (e.g. Buy data at best rates)"
+                  defaultValue={b.title || ""}
+                  onBlur={(e) => {
+                    const v = e.target.value.trim();
+                    if (v !== (b.title || "")) void persistBanners(banners.map((x: any, j: number) => (j === i ? { ...x, title: v } : x)));
+                  }}
+                />
+                <select
+                  className="input"
+                  value={b.link || ""}
+                  aria-label="Banner tap action"
+                  onChange={(e) => void persistBanners(banners.map((x: any, j: number) => (j === i ? { ...x, link: e.target.value } : x)))}
+                >
+                  {HOME_BANNER_LINK_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+                <div style={{ fontSize: 11, color: "#98a2b3", marginTop: 4, wordBreak: "break-all" }}>{b.imageUrl}</div>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "none" }}>
+                <button type="button" className="adm-icon-btn" aria-label="Move banner up" title="Move up" disabled={bannerBusy || i === 0} onClick={() => moveBanner(i, -1)}>
+                  <ArrowUp size={15} />
+                </button>
+                <button type="button" className="adm-icon-btn" aria-label="Move banner down" title="Move down" disabled={bannerBusy || i === banners.length - 1} onClick={() => moveBanner(i, 1)}>
+                  <ArrowDown size={15} />
+                </button>
+                <button type="button" className="adm-icon-btn" aria-label="Delete banner" title="Delete" disabled={bannerBusy} onClick={() => void persistBanners(banners.filter((_: any, j: number) => j !== i))}>
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            </div>
+          ))}
         </>
       )}
 

@@ -6,7 +6,7 @@ import {
   detectNetwork, networkById,
   type Category, type Plan,
 } from "@/lib/catalog";
-import { formatNgn, SITE_NAME } from "@/lib/site";
+import { formatNgn, SITE_NAME, DEFAULT_HOME_BANNERS, type HomeBanner } from "@/lib/site";
 import { NIN_SLIP_OPTIONS } from "@/lib/id-slip";
 import { supabaseBrowser } from "@/lib/supabase";
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser";
@@ -179,9 +179,12 @@ export default function DashboardPage() {
   }, [view]);
   useEffect(() => {
     if (view !== "home" || homeSlidePaused) return;
-    const id = window.setInterval(() => setHomeSlide((s) => (s + 1) % 4), 4500);
+    const raw = siteInfo?.homeBanners;
+    const n = Array.isArray(raw) && raw.length ? raw.length : DEFAULT_HOME_BANNERS.length;
+    if (n <= 1) return;
+    const id = window.setInterval(() => setHomeSlide((s) => (s + 1) % n), 4500);
     return () => window.clearInterval(id);
-  }, [view, homeSlidePaused]);
+  }, [view, homeSlidePaused, siteInfo]);
   useEffect(() => () => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0a3d2c");
   }, []);
@@ -1755,33 +1758,25 @@ const balanceText = showBalance ? formatNgn(balance) : "****";
     .filter((tx) => (tx.kind === "refund" || tx.kind === "payme_in") && tx.status === "completed" && new Date(tx.createdAt).toDateString() === new Date().toDateString())
     .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
   const latestTx = txs[0];
-  const homeSlides = [
-    {
-      id: "data", theme: "green", eyebrow: "Fast top-ups", title: "Airtime & data in seconds",
-      text: "Top up any network straight from your 1PLUG wallet.", cta: "Buy data",
-      chip: "Instant delivery", image: "/landing/hero-friends.webp",
-      icon: <IconSignal size={30} />, action: () => goBuy("data"),
-    },
-    {
-      id: "bills", theme: "teal", eyebrow: "Bills made easy", title: "Cable & electricity payments",
-      text: "Pay subscriptions and prepaid tokens without stress.", cta: "Pay bills",
-      chip: "Token in seconds", image: "/landing/bills-phone-v2.jpg",
-      icon: <IconBolt size={30} />, action: () => goBuy("cable"),
-    },
-    {
-      id: "payme", theme: "violet", eyebrow: "PayMe", title: "Send money with QR",
-      text: "Scan and pay friends instantly from your wallet.", cta: "Try PayMe",
-      chip: "QR payments", image: "/landing/transfer-hands-v2.jpg",
-      icon: <IconScanQr size={30} />, action: () => openScan(),
-    },
-    {
-      id: "verify", theme: "amber", eyebrow: "Verification", title: "Verify your NIN in minutes",
-      text: "Get your slip delivered straight to your dashboard.", cta: "Verify now",
-      chip: "Digital slip", image: "/landing/pin-illustration.jpg",
-      icon: <IconShield size={30} />,
-      action: () => { setNinError(null); setNinResult(null); setProfSheet("idverify"); },
-    },
-  ];
+  const homeBanners: HomeBanner[] = (() => {
+    const raw = siteInfo?.homeBanners;
+    if (Array.isArray(raw)) {
+      const clean = raw.filter((b: any) => b && typeof b.imageUrl === "string" && b.imageUrl.trim());
+      if (clean.length) return clean as HomeBanner[];
+    }
+    return DEFAULT_HOME_BANNERS;
+  })();
+  const slideIdx = Math.min(homeSlide, Math.max(homeBanners.length - 1, 0));
+  const bannerAction = (link: HomeBanner["link"]) => {
+    if (link === "wallet") { setView("wallet"); return; }
+    if (link) goBuy(link as Category);
+  };
+  const homeSlides = homeBanners.map((b, i) => ({
+    id: `banner-${i}`,
+    title: b.title || "1PLUG promo",
+    image: b.imageUrl,
+    link: b.link,
+  }));
   const walletCard = (withActions: boolean) => (
     <>
       <div className={`wallet-card${withActions ? " wc-home" : ""}`}>
@@ -2046,29 +2041,28 @@ const greetingName = (() => {
               onFocus={() => setHomeSlidePaused(true)}
               onBlur={() => setHomeSlidePaused(false)}
             >
-              <div className="home-slides-track" style={{ transform: `translateX(-${homeSlide * 100}%)` }}>
+              <div className="home-slides-track" style={{ transform: `translateX(-${slideIdx * 100}%)` }}>
                 {homeSlides.map((slide, index) => (
                   <article
                     key={slide.id}
-                    className={`home-slide home-slide-${slide.theme}`}
-                    aria-hidden={index !== homeSlide}
+                    className="home-slide home-slide-banner"
+                    aria-hidden={index !== slideIdx}
                     aria-roledescription="slide"
                     aria-label={`${index + 1} of ${homeSlides.length}: ${slide.title}`}
                   >
-                    <div className="home-slide-copy">
-                      <span className="home-slide-eyebrow">{slide.eyebrow}</span>
-                      <h3>{slide.title}</h3>
-                      <p>{slide.text}</p>
-                      <button type="button" className="home-slide-cta" onClick={slide.action} tabIndex={index === homeSlide ? 0 : -1}>
-                        {slide.cta} <IconChevronRight size={15} />
+                    {slide.link ? (
+                      <button
+                        type="button"
+                        className="home-slide-banner-btn"
+                        onClick={() => bannerAction(slide.link)}
+                        tabIndex={index === slideIdx ? 0 : -1}
+                        aria-label={slide.title}
+                      >
+                        <img className="home-slide-banner-img" src={slide.image} alt={slide.title} loading={index === 0 ? "eager" : "lazy"} draggable={false} />
                       </button>
-                    </div>
-                    <div className="home-slide-art" aria-hidden="true">
-                      <span className="home-slide-ring" />
-                      <img className="home-slide-img" src={slide.image} alt="" loading="lazy" />
-                      <span className="home-slide-chip">{slide.chip}</span>
-                      <span className="home-slide-icon">{slide.icon}</span>
-                    </div>
+                    ) : (
+                      <img className="home-slide-banner-img" src={slide.image} alt={slide.title} loading={index === 0 ? "eager" : "lazy"} draggable={false} />
+                    )}
                   </article>
                 ))}
               </div>
@@ -2077,10 +2071,10 @@ const greetingName = (() => {
                   <button
                     key={slide.id}
                     type="button"
-                    className={index === homeSlide ? "on" : ""}
+                    className={index === slideIdx ? "on" : ""}
                     onClick={() => setHomeSlide(index)}
                     aria-label={`Show: ${slide.title}`}
-                    aria-current={index === homeSlide ? "true" : undefined}
+                    aria-current={index === slideIdx ? "true" : undefined}
                   />
                 ))}
               </div>

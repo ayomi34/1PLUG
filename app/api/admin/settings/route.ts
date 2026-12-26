@@ -20,6 +20,7 @@ import {
   getWebsiteDraft,
   getWebsitePublished,
   getPublishedFaqs,
+  getHomeBanners,
   setRawSetting,
   writeAudit,
 } from "@/lib/settings";
@@ -37,6 +38,7 @@ const WRITE_ROLES: Record<SettingKey, AdminRole[]> = {
   website_published: ["super_admin", "admin"],
   website_faqs: ["super_admin", "admin"],
   pricing: ["super_admin", "admin", "finance"],
+  home_banners: ["super_admin", "admin"],
 };
 
 /* ------------------------------------------------------------ sanitizers */
@@ -185,12 +187,29 @@ function sanitizeFaqs(v: any) {
     .filter((f) => f.q && f.a);
 }
 
+const BANNER_LINKS = ["", "airtime", "data", "cable", "electricity", "exam", "wallet"];
+function sanitizeBanners(v: any) {
+  const list = Array.isArray(v) ? v : [];
+  return list
+    .slice(0, 12)
+    .map((b: any) => {
+      const imageUrl = typeof b?.imageUrl === "string" ? b.imageUrl.trim().slice(0, 600) : "";
+      if (!imageUrl || !(imageUrl.startsWith("/") || /^https:\/\//i.test(imageUrl))) return null;
+      return {
+        imageUrl,
+        title: str(b?.title, 80),
+        link: BANNER_LINKS.includes(b?.link) ? b.link : "",
+      };
+    })
+    .filter(Boolean);
+}
+
 /* ------------------------------------------------------------------ routes */
 
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
   if (!auth.ok) return NextResponse.json({ error: auth.error, ip: auth.ip ?? undefined, referenceId: auth.referenceId ?? undefined }, { status: auth.status });
-  const [vtu, gateways, platform, security, accounts, draft, published, faqs] = await Promise.all([
+  const [vtu, gateways, platform, security, accounts, draft, published, faqs, homeBanners] = await Promise.all([
     getVtuServices(),
     getGateways(),
     getPlatform(),
@@ -199,6 +218,7 @@ export async function GET(req: Request) {
     getWebsiteDraft(),
     getWebsitePublished(),
     getPublishedFaqs(),
+    getHomeBanners(),
   ]);
   return NextResponse.json({
     me: { email: auth.email, role: auth.role },
@@ -210,6 +230,7 @@ export async function GET(req: Request) {
     website_draft: draft,
     website_published: published,
     website_faqs: faqs ?? [],
+    home_banners: homeBanners,
   });
 }
 
@@ -276,6 +297,9 @@ export async function POST(req: Request) {
       break;
     case "website_faqs":
       value = sanitizeFaqs(body.value);
+      break;
+    case "home_banners":
+      value = sanitizeBanners(body.value);
       break;
   }
 

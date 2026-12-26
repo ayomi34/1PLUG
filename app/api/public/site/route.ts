@@ -7,21 +7,24 @@ import {
   getPublishedFaqs,
   getVtuServices,
   getPlatform,
+  getHomeBanners,
 } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [website, faqs, services, platform] = await Promise.all([
+  const [website, faqs, services, platform, homeBanners] = await Promise.all([
     getWebsitePublished(),
     getPublishedFaqs(),
     getVtuServices(),
     getPlatform(),
+    getHomeBanners(),
   ]);
   return NextResponse.json({
     website,
     faqs,
+    homeBanners,
     services: {
       enabled: services.enabled,
       airtime: services.airtime,

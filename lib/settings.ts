@@ -20,6 +20,7 @@
 // which sanitizes and writes an audit row (writeAudit below).
 
 import { supabaseAdmin } from "./supabase";
+import { DEFAULT_HOME_BANNERS, type HomeBanner } from "./site";
 
 export const SETTING_KEYS = [
   "vtu_services",
@@ -31,6 +32,7 @@ export const SETTING_KEYS = [
   "website_published",
   "website_faqs",
   "pricing",
+  "home_banners",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
@@ -255,6 +257,20 @@ export async function getPublishedFaqs(): Promise<{ q: string; a: string }[] | n
   const raw = await getRawSetting("website_faqs");
   if (!Array.isArray(raw) || raw.length === 0) return null;
   return raw.filter((f) => f && typeof f.q === "string" && typeof f.a === "string").slice(0, 100);
+}
+
+export async function getHomeBanners(): Promise<HomeBanner[]> {
+  const raw = await getRawSetting("home_banners");
+  if (!Array.isArray(raw)) return DEFAULT_HOME_BANNERS;
+  const clean = raw
+    .filter((b: any) => b && typeof b.imageUrl === "string" && b.imageUrl.trim())
+    .map((b: any) => ({
+      imageUrl: String(b.imageUrl).trim().slice(0, 600),
+      title: typeof b.title === "string" ? b.title.trim().slice(0, 80) : "",
+      link: (["", "airtime", "data", "cable", "electricity", "exam", "wallet"] as const).includes(b.link) ? b.link : "",
+    }))
+    .slice(0, 12);
+  return clean.length ? clean : DEFAULT_HOME_BANNERS;
 }
 
 /* ----------------------------------------------------------------- checks */
