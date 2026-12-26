@@ -23,7 +23,7 @@ const SERVICE_LINKS = [
 function Logo({ light = false }: { light?: boolean }) {
   return (
     <a className="ep-logo" href="/">
-      <img src={light ? "/branding/logo-white.png" : "/branding/logo-green.png"} alt="OnePlug" style={{ height: 30, width: "auto", display: "block" }} />
+      <img src={light ? "/branding/logo-white.png" : "/branding/logo-green.png"} alt="OnePlug" style={{ height: 24, width: "auto", display: "block" }} />
     </a>
   );
 }

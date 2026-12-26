@@ -16,7 +16,7 @@ export default function SiteHeader() {
     <header className="topnav">
       <div className="wrap topnav-inner">
         <a className="logo" href="/">
-          <img src={site?.website?.logoUrl || "/branding/logo-green.png"} alt="OnePlug" style={{ height: 30, width: "auto", display: "block" }} />
+          <img src={site?.website?.logoUrl || "/branding/logo-green.png"} alt="OnePlug" style={{ height: 24, width: "auto", display: "block" }} />
         </a>
         <nav className="navlinks">
           {(site?.website?.navLinks || []).filter((l: any) => l.visible).length ? (
